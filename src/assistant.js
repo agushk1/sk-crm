@@ -66,7 +66,8 @@ async function draft(convId) {
     'додай після тексту рядок, що починається з «ДЛЯ ВАДИМА:». Якщо відповідати не треба (клієнт подякував, попрощався) - поверни лише «-».\n\n' + knowledge();
   const user = `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.`;
   const text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
-  if (!text || text === '-') return;
+  // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
+  if (!text || text === '-') { db.prepare('UPDATE conversations SET alerted_at=?, unread=0 WHERE id=?').run(9e15, convId); hub.bus.emit('update', { convId }); return; }
   const lastIn = db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId);
   db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(convId);
   const r = db.prepare('INSERT INTO drafts (conv_id,text,created_at,for_msg_id) VALUES (?,?,?,?)').run(convId, text, Date.now(), lastIn?.id);

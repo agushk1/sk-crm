@@ -57,7 +57,7 @@ function ingest(channel, externalId, who, msg) {
   if (!r.changes) return null;
   if (msg.direction === 'in') {
     db.prepare(`UPDATE conversations SET last_in_at=MAX(IFNULL(last_in_at,0),?), last_text=?, unread=unread+1,
-                archived=0 WHERE id=?`).run(ts, msg.text || '', conv.id);
+                archived=0, alerted_at=NULL WHERE id=?`).run(ts, msg.text || '', conv.id);
   } else {
     db.prepare(`UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),?), last_text=?, unread=0, alerted_at=NULL
                 WHERE id=?`).run(ts, msg.text || '', conv.id);
