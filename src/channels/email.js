@@ -8,6 +8,7 @@ const db = require('../db');
 
 module.exports = async function startEmail() {
   const MAIL_USER = cfg.get('MAIL_USER'), MAIL_PASS = cfg.get('MAIL_PASS');
+  const OWN = /^support@(smart-keys\.com\.ua|buykey\.com\.ua)$/i;
   if (!MAIL_USER || !MAIL_PASS) return console.log('[email] не налаштовано, пропускаю');
   const host = cfg.get('MAIL_IMAP_HOST') || 'imap.gmail.com';
   const smtp = nodemailer.createTransport({ host: cfg.get('MAIL_SMTP_HOST') || 'smtp.gmail.com', port: 465, secure: true, auth: { user: MAIL_USER, pass: MAIL_PASS } });
@@ -34,11 +35,13 @@ module.exports = async function startEmail() {
         const p = await simpleParser(msg.source);
         const from = p.from?.value?.[0] || {};
         const addr = (from.address || '').toLowerCase();
-        if (!addr || addr === MAIL_USER.toLowerCase() || ignore.some(i => addr.includes(i))) continue;
+        if (!addr || addr === MAIL_USER.toLowerCase() || OWN.test(addr) || ignore.some(i => addr.includes(i))) continue;
+        // На яку нашу адресу писав клієнт - з неї ж і відповідаємо (SK - support@smart-keys.com.ua, BK - support@buykey.com.ua)
+        const ours = [...(p.to?.value || []), ...(p.cc?.value || [])].map(a => (a.address || '').toLowerCase()).find(a => OWN.test(a));
         const text = `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${(p.text || '').split(/\n>|\nOn .+wrote:|\n.+пише:/)[0].trim()}`;
         hub.ingest('email', addr, { email: addr, name: from.name || addr }, {
           direction: 'in', text, ts: (p.date || new Date()).getTime(), externalId: p.messageId,
-          meta: { subject: p.subject, messageId: p.messageId },
+          meta: { subject: p.subject, messageId: p.messageId, to: ours || null },
         });
       }
       db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(key, String(last));
@@ -55,7 +58,7 @@ module.exports = async function startEmail() {
       const meta = lastIn ? JSON.parse(lastIn.meta) : {};
       const subj = meta.subject ? (/^re:/i.test(meta.subject) ? meta.subject : 'Re: ' + meta.subject) : 'Smart Keys';
       const info = await smtp.sendMail({
-        from: `Smart Keys <${MAIL_USER}>`, to: conv.external_id, subject: subj, text,
+        from: `Роман · онлайн-підтримка <${meta.to || MAIL_USER}>`, to: conv.external_id, subject: subj, text,
         inReplyTo: meta.messageId, references: meta.messageId,
       });
       return info.messageId;
