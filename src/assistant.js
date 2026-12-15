@@ -53,6 +53,27 @@ async function viaApi(system, user) {
   return res.content.filter(b => b.type === 'text').map(b => b.text).join('');
 }
 
+// Відгук клієнта -> бот автовидачі (Apps Script) робить чернетку з кнопками ⭐ і публікує на сайт лише після натискання Вадима
+async function review(convId, text) {
+  const url = cfg.get('REVIEW_URL'), secret = cfg.get('REVIEW_SECRET');
+  if (!url || !secret || text.length < 8) return;
+  const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
+  const key = 'review:' + convId + ':' + (db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId) || {}).id;
+  if (db.prepare('SELECT 1 FROM settings WHERE key=?').get(key)) return;
+  // номер замовлення: з теми листа / листування, інакше останнє замовлення клієнта
+  const all = db.prepare('SELECT text, meta FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 40').all(convId);
+  let id = null, site = null;
+  for (const m of all) { const n = (m.text || '').match(/(?:Замовлення|замовлення|заказ|Заказ|№)\s*[#№]?\s*(\d{3,6})/); if (n) { id = n[1]; break; } }
+  const meta = all.map(m => { try { return JSON.parse(m.meta || '{}'); } catch { return {}; } }).find(x => x.to);
+  if (meta) site = /buykey/i.test(meta.to) ? 'BK' : 'SK';
+  if (!id && conv.client_id) { const o = db.prepare('SELECT shop, number FROM orders WHERE client_id=? ORDER BY created_at DESC LIMIT 1').get(conv.client_id); if (o) { id = o.number; site = site || o.shop; } }
+  const cl = conv.client_id ? db.prepare('SELECT name FROM clients WHERE id=?').get(conv.client_id) : null;
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
+    body: JSON.stringify({ t: 'crm_review', secret, site, id, name: (cl && cl.name || '').split(/\s+/)[0], text }) });
+  db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(key, String(Date.now()));
+  console.log('[review]', convId, site, id, r.status);
+}
+
 async function draft(convId) {
   const { conv, cl, orders, msgs } = context(convId);
   if (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored) return;
@@ -63,9 +84,13 @@ async function draft(convId) {
   const system = 'Ти - Роман, підтримка інтернет-магазину ліцензійних ключів Smart Keys (smart-keys.com.ua, buykey.com.ua). ' +
     'Готуєш чернетку відповіді клієнту; її перегляне власник Вадим перед відправкою. ' +
     'Поверни ЛИШЕ текст відповіді клієнту, без лапок і пояснень. Якщо треба щось сказати Вадиму (не впевнений у факті, потрібна його дія), ' +
-    'додай після тексту рядок, що починається з «ДЛЯ ВАДИМА:». Якщо відповідати не треба (клієнт подякував, попрощався) - поверни лише «-».\n\n' + knowledge();
+    'додай після тексту рядок, що починається з «ДЛЯ ВАДИМА:». Якщо відповідати не треба (клієнт подякував, попрощався) - поверни лише «-». ' +
+    'Якщо в останніх повідомленнях клієнт пише щось схоже на відгук (будь-що позитивне про покупку, ключ, швидкість чи підтримку, навіть коротке «дякую, все працює» чи «дякую, ключ підійшов»; не додавай лише для голого «дякую» чи емодзі без слів), ' +
+    'додай в самому кінці окремий рядок «ВІДГУК: <слова клієнта як є, без привітання, підпису і цитат листа, мовою клієнта>». Відгук додавай і тоді, коли відповідь «-».\n\n' + knowledge();
   const user = `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.`;
-  const text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
+  let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
+  const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);
+  if (rv) { text = text.slice(0, rv.index).trim(); await review(convId, rv[1].trim()).catch(e => console.error('[review]', e.message)); }
   // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
   if (!text || text === '-') { db.prepare('UPDATE conversations SET alerted_at=?, unread=0 WHERE id=?').run(9e15, convId); hub.bus.emit('update', { convId }); return; }
   const lastIn = db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId);
