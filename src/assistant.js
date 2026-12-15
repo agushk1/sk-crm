@@ -138,4 +138,4 @@ function start() {
 // Текст чернетки без примітки для Вадима
 const clientPart = t => t.split(/\n*ДЛЯ ВАДИМА:/)[0].trim();
 const status = () => ({ mode });
-module.exports = { start, draft, clientPart, status };
+module.exports = { start, draft, clientPart, status, sheetOrders };

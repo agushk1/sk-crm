@@ -117,6 +117,8 @@ app.post('/api/agent/open', agentKey, (req, res) => {
   res.json({ conv_id: conv.id });
 });
 // Службові налаштування, які Claude може змінити сам (без секретів у git)
+// Замовлення з таблиці бота автовидачі: ?ids=2790,2814&email=...
+app.get('/api/agent/orders', agentKey, async (req, res) => res.json({ rows: await require('./assistant').sheetOrders(String(req.query.ids || '').split(',').map(x => x.trim()).filter(Boolean), String(req.query.email || '') || null) }));
 app.put('/api/agent/config', agentKey, (req, res) => {
   const allowed = ['REVIEW_URL', 'REVIEW_SECRET', 'ORDERS_LOOKUP', 'ALERT_MINUTES', 'ALERT_REPEAT_MINUTES', 'DRAFT_DELAY_SEC'];
   const { key, value } = req.body || {};
