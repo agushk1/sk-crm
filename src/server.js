@@ -53,7 +53,12 @@ app.post('/api/orders', apiKey, (req, res) => {
 require('./channels/viber')(app); // webhook Viber - теж без кукі
 
 // ---- API для Claude (перевірки за розкладом і на прохання Вадима), ключ AGENT_KEY
-const agentKey = (req, res, next) => (process.env.AGENT_KEY && req.get('X-Api-Key') === process.env.AGENT_KEY ? next() : res.sendStatus(403));
+const agentKey = (req, res, next) => {
+  const k = req.get('X-Api-Key') || '';
+  const ok = (process.env.AGENT_KEY && k === process.env.AGENT_KEY) ||
+    (process.env.AGENT_KEY_SHA256 && crypto.createHash('sha256').update(k).digest('hex') === process.env.AGENT_KEY_SHA256);
+  return ok ? next() : res.sendStatus(403);
+};
 // Логи службових скриптів (scripts/ops) і стан сервісу
 app.get('/api/agent/ops', agentKey, (req, res) => {
   const fs = require('fs'); const dir = path.join(__dirname, '..', 'data', 'ops'); const out = {};
