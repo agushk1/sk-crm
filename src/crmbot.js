@@ -32,10 +32,13 @@ function head(convId) {
 
 async function offerDraft(draftId) {
   const d = db.prepare('SELECT * FROM drafts WHERE id=?').get(draftId);
-  const sent = await notify(`${head(d.conv_id)}\n\nЧернетка:\n${d.text}`, { reply_markup: { inline_keyboard: [[
+  const { clientPart } = require('./assistant');
+  const note = (d.text.split(/\n*ДЛЯ ВАДИМА:/)[1] || '').trim();
+  const sent = await notify(`${head(d.conv_id)}\n\nЧернетка клієнту:\n${clientPart(d.text)}`, { reply_markup: { inline_keyboard: [[
     { text: 'Надіслати', callback_data: `send:${d.id}` }, { text: 'Змінити', callback_data: `edit:${d.id}` }, { text: 'Пропустити', callback_data: `skip:${d.id}` }]] } });
   const first = (sent || []).find(Boolean);
   if (first) db.prepare('UPDATE drafts SET tg_message_id=? WHERE id=?').run(first.message_id, d.id);
+  if (note) await notify(`Для тебе (клієнт цього не побачить):\n${note}`);
 }
 
 async function sendDraft(d, text, who) {

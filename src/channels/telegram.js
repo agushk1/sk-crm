@@ -5,6 +5,7 @@ const { TelegramClient, Api } = require('telegram');
 const { StringSession } = require('telegram/sessions');
 const { NewMessage } = require('telegram/events');
 const hub = require('../hub');
+const media = require('../media');
 
 const QRCode = require('qrcode');
 const login = { status: 'idle', qr: null, needPassword: false, error: null, _pw: null };
@@ -64,9 +65,11 @@ async function startTelegram(existing) {
     };
     let text = m.message || '';
     if (m.media) text = (text ? text + '\n' : '') + '[вкладення]';
+    let files = [];
+    if (!m.out && m.photo) { try { const b = await client.downloadMedia(m, {}); const f = media.save('telegram', `${m.id}.jpg`, b); if (f) files = [f]; } catch (e) { console.error('[telegram] фото', e.message); } }
     hub.ingest('telegram', who.id, who, {
       direction: m.out ? 'out' : 'in', text, ts: m.date * 1000, externalId: m.id,
-      author: m.out ? 'телефон/Telegram' : who.name,
+      author: m.out ? 'телефон/Telegram' : who.name, meta: files.length ? { files } : undefined,
     });
   };
   client.addEventHandler(handle, new NewMessage({}));

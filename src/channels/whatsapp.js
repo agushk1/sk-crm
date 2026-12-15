@@ -4,6 +4,7 @@ const cfg = require('../config');
 const path = require('path');
 const QRCode = require('qrcode');
 const hub = require('../hub');
+const media = require('../media');
 
 let state = { qr: null, connected: false };
 let started = false;
@@ -30,7 +31,7 @@ module.exports = async function startWhatsApp(force) {
         else console.log('[whatsapp] вийшли з акаунта - треба новий QR');
       }
     });
-    sock.ev.on('messages.upsert', ({ messages, type }) => {
+    sock.ev.on('messages.upsert', async ({ messages, type }) => {
       if (type !== 'notify' && type !== 'append') return;
       if (process.env.WA_DEBUG) for (const m of messages) console.log('[whatsapp] upsert', type, JSON.stringify(m.key));
       for (const m of messages) {
@@ -44,9 +45,13 @@ module.exports = async function startWhatsApp(force) {
         if (msg.imageMessage || msg.documentMessage || msg.audioMessage || msg.videoMessage) text = (text ? text + ' ' : '') + '[вкладення]';
         if (!text) continue;
         const phone = jid.endsWith('@s.whatsapp.net') ? jid.split('@')[0] : null;
+        let files = [];
+        if (!m.key.fromMe && msg.imageMessage) {
+          try { const b = await baileys.downloadMediaMessage(m, 'buffer', {}); const f = media.save('whatsapp', `${m.key.id}.jpg`, b); if (f) files = [f]; } catch (e) { console.error('[whatsapp] фото', e.message); }
+        }
         hub.ingest('whatsapp', jid, { id: jid, phone, name: m.pushName }, {
           direction: m.key.fromMe ? 'out' : 'in', text, ts: Number(m.messageTimestamp) * 1000,
-          externalId: m.key.id, author: m.key.fromMe ? 'телефон/WhatsApp' : m.pushName,
+          externalId: m.key.id, author: m.key.fromMe ? 'телефон/WhatsApp' : m.pushName, meta: files.length ? { files } : undefined,
         });
       }
     });

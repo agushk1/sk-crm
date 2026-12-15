@@ -5,6 +5,7 @@ const { simpleParser } = require('mailparser');
 const nodemailer = require('nodemailer');
 const hub = require('../hub');
 const db = require('../db');
+const media = require('../media');
 
 module.exports = async function startEmail() {
   const MAIL_USER = cfg.get('MAIL_USER'), MAIL_PASS = cfg.get('MAIL_PASS');
@@ -39,9 +40,11 @@ module.exports = async function startEmail() {
         // На яку нашу адресу писав клієнт - з неї ж і відповідаємо (SK - support@smart-keys.com.ua, BK - support@buykey.com.ua)
         const ours = [...(p.to?.value || []), ...(p.cc?.value || [])].map(a => (a.address || '').toLowerCase()).find(a => OWN.test(a));
         const text = `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${(p.text || '').split(/\n>|\nOn .+wrote:|\n.+пише:/)[0].trim()}`;
+        const files = (p.attachments || []).filter(a => media.isImage(a.contentType, a.filename)).slice(0, 6)
+          .map(a => media.save('email', a.filename || 'image.png', a.content)).filter(Boolean);
         hub.ingest('email', addr, { email: addr, name: from.name || addr }, {
           direction: 'in', text, ts: (p.date || new Date()).getTime(), externalId: p.messageId,
-          meta: { subject: p.subject, messageId: p.messageId, to: ours || null },
+          meta: { subject: p.subject, messageId: p.messageId, to: ours || null, files },
         });
       }
       db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(key, String(last));

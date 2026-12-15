@@ -31,7 +31,7 @@ function context(convId) {
 function viaCli(system, user) {
   return new Promise((resolve, reject) => {
     const dir = path.join(__dirname, '..', 'data', 'claude-run'); fs.mkdirSync(dir, { recursive: true });
-    const p = spawn('claude', ['-p', '--output-format', 'text', '--append-system-prompt', system, '--disallowedTools', 'Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch,Task,NotebookEdit,TodoWrite'],
+    const p = spawn('claude', ['-p', '--output-format', 'text', '--append-system-prompt', system, '--allowedTools', 'Read', '--add-dir', require('./media').DIR, '--disallowedTools', 'Bash,Edit,Write,Glob,Grep,WebFetch,WebSearch,Task,NotebookEdit,TodoWrite'],
       { cwd: dir, env: { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: cfg.get('CLAUDE_CODE_OAUTH_TOKEN'), ANTHROPIC_API_KEY: '' } });
     let out = '', err = ''; const t = setTimeout(() => p.kill('SIGKILL'), 5 * 60e3);
     p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
@@ -74,21 +74,40 @@ async function review(convId, text) {
   console.log('[review]', convId, site, id, r.status);
 }
 
+// Замовлення з таблиці бота автовидачі (Apps Script): за номерами з листування і поштою клієнта
+const COLS = ['сайт', 'номер', 'дата', 'імʼя', 'пошта', 'телефон', 'артикул', 'товар', 'к-сть', 'к-сть2', 'сума', 'статус', 'ключі/дані', 'нотатка', 'оплачено', 'видано', 'оплата'];
+async function sheetOrders(ids, email) {
+  const url = cfg.get('REVIEW_URL'), secret = cfg.get('REVIEW_SECRET');
+  if (!url || !secret || (!ids.length && !email)) return [];
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
+      body: JSON.stringify({ t: 'crm_order', secret, ids, email }) });
+    const j = JSON.parse(await r.text());
+    return (j.rows || []).slice(0, 8).map(v => v.slice(0, COLS.length).map((x, i) => x === '' || x == null ? null : `${COLS[i]}: ${String(x).slice(0, 300)}`).filter(Boolean).join('; ')
+      + (v.products ? `; товари: ${v.products}` : ''));
+  } catch (e) { console.error('[orders]', e.message); return []; }
+}
+
 async function draft(convId) {
   const { conv, cl, orders, msgs } = context(convId);
   if (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored) return;
   const card = cl ? `Клієнт: ${cl.name || '-'}, тел. ${cl.phone || '-'}, пошта ${cl.email || '-'}, статус «${cl.status}». Нотатки: ${cl.notes || '-'}. Поля: ${cl.fields}` : 'Клієнт невідомий';
-  const ord = orders.length ? orders.map(o => `${o.shop} №${o.number}: ${o.product || ''} ${o.amount ?? ''} грн, ${o.status || ''}, ${new Date(o.created_at).toLocaleDateString('uk')}`).join('\n') : 'Замовлень у CRM немає';
+  const ids = [...new Set(msgs.map(m => [...(m.text || '').matchAll(/(?:№|#|Замовлення|замовлення|заказ)\s*[#№]?\s*(\d{3,6})/g)].map(x => x[1])).flat())].slice(-5);
+  const sheet = await sheetOrders(ids, cl && cl.email);
+  const files = db.prepare(`SELECT meta FROM messages WHERE conv_id=? AND direction='in' AND meta LIKE '%files%' ORDER BY ts DESC LIMIT 6`).all(convId)
+    .flatMap(m => { try { return JSON.parse(m.meta).files || []; } catch { return []; } }).filter(f => fs.existsSync(f)).slice(0, 4);
+  const ord0 = orders.length ? orders.map(o => `${o.shop} №${o.number}: ${o.product || ''} ${o.amount ?? ''} грн, ${o.status || ''}, ${new Date(o.created_at).toLocaleDateString('uk')}`).join('\n') : '';
+  const ord = ord0 + (sheet.length ? '\nЗ таблиці бота автовидачі:\n' + sheet.join('\n') : '');
   const chat = msgs.map(m => `${m.direction === 'in' ? 'КЛІЄНТ' : 'МИ'} (${new Date(m.ts).toLocaleString('uk', { timeZone: 'Europe/Kyiv' })}): ${m.text}`).join('\n');
 
   const system = 'Ти - Роман, підтримка інтернет-магазину ліцензійних ключів Smart Keys (smart-keys.com.ua, buykey.com.ua). ' +
     'Готуєш чернетку відповіді клієнту; її перегляне власник Вадим перед відправкою. ' +
-    'Поверни ЛИШЕ текст відповіді клієнту, без лапок і пояснень. Якщо треба щось сказати Вадиму (не впевнений у факті, потрібна його дія), ' +
+    'Поверни ЛИШЕ текст відповіді клієнту, без лапок і пояснень. Ніколи не пиши клієнту про CRM, таблиці чи «не знаходимо замовлення», не проси номер замовлення, якщо він є в темі листа чи листуванні, і не пиши, що скріншот не дійшов, якщо фото є нижче. Якщо даних про замовлення бракує - відповідай по суті, а прогалину опиши лише в рядку для Вадима. Якщо треба щось сказати Вадиму (не впевнений у факті, потрібна його дія), ' +
     'додай після тексту рядок, що починається з «ДЛЯ ВАДИМА:». Якщо відповідати не треба (клієнт подякував, попрощався) - поверни лише «-». ' +
     'Якщо в останніх повідомленнях клієнт пише щось схоже на відгук (будь-що позитивне про покупку, ключ, швидкість чи підтримку, навіть коротке «дякую, все працює» чи «дякую, ключ підійшов»; не додавай лише для голого «дякую» чи емодзі без слів), ' +
     'додай в самому кінці окремий рядок «ВІДГУК: <слова клієнта як є, без привітання, підпису і цитат листа, мовою клієнта>». Відгук додавай і тоді, коли відповідь «-».\n\n' + knowledge();
   const grp = String(conv.external_id).startsWith('-') ? 'УВАГА: це робоча група Telegram з маркетологом Дімою (Google Ads), а не клієнт. Відповідай коротко від Романа, фактами й цифрами, без підпису; змін у рекламі, бюджетів і стратегій не погоджуй - рішення за Вадимом. Рядок ВІДГУК тут не додавай.\n' : '';
-  const user = grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.`;
+  const user = grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
   let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
   const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);
   if (rv) { text = text.slice(0, rv.index).trim(); await review(convId, rv[1].trim()).catch(e => console.error('[review]', e.message)); }
