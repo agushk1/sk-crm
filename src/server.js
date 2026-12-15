@@ -106,7 +106,7 @@ app.post('/api/agent/draft', agentKey, async (req, res) => {
 });
 // Надіслати клієнту напряму - лише коли Вадим уже погодив текст (його слово в розмові з Claude)
 app.post('/api/agent/send', agentKey, async (req, res) => {
-  try { await hub.send(Number(req.body.conv_id), String(req.body.text || '').trim(), 'Claude (погоджено Вадимом)'); res.json({ ok: true }); }
+  try { await hub.send(Number(req.body.conv_id), String(req.body.text || '').trim(), 'Claude (погоджено Вадимом)', { subject: req.body.subject }); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 // Відкрити розмову, якої ще немає в CRM (напр. WhatsApp за номером): {channel, external_id, name, phone}

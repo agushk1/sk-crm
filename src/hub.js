@@ -68,12 +68,12 @@ function ingest(channel, externalId, who, msg) {
   return conv.id;
 }
 
-async function send(convId, text, author) {
+async function send(convId, text, author, opts = {}) {
   const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
   if (!conv) throw new Error('Розмову не знайдено');
   const ch = channels[conv.channel];
   if (!ch) throw new Error(`Канал ${conv.channel} не підключено`);
-  const extId = await ch.send(conv, text);
+  const extId = await ch.send(conv, text, opts);
   ingest(conv.channel, conv.external_id, null, { direction: 'out', text, externalId: extId || ('local-' + now()), author });
 }
 

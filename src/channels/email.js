@@ -53,10 +53,10 @@ module.exports = async function startEmail() {
   client.idle?.().catch(() => {});
 
   hub.channels.email = {
-    async send(conv, text) {
+    async send(conv, text, opts = {}) {
       const lastIn = db.prepare(`SELECT meta FROM messages WHERE conv_id=? AND direction='in' AND meta IS NOT NULL ORDER BY ts DESC LIMIT 1`).get(conv.id);
       const meta = lastIn ? JSON.parse(lastIn.meta) : {};
-      const subj = meta.subject ? (/^re:/i.test(meta.subject) ? meta.subject : 'Re: ' + meta.subject) : 'Smart Keys';
+      const subj = opts.subject ? opts.subject : meta.subject ? (/^re:/i.test(meta.subject) ? meta.subject : 'Re: ' + meta.subject) : 'Smart Keys';
       const info = await smtp.sendMail({
         from: `Роман · онлайн-підтримка <${meta.to || cfg.get("MAIL_FROM") || "support@smart-keys.com.ua"}>`, to: conv.external_id, subject: subj, text,
         inReplyTo: meta.messageId, references: meta.messageId,
