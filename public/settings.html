@@ -15,7 +15,7 @@ button{padding:8px 14px;border-radius:6px;border:0;background:#111827;color:#fff
 const $=s=>document.querySelector(s);const api=(u,o={})=>fetch(u,{headers:{'Content-Type':'application/json'},...o,body:o.body&&JSON.stringify(o.body)}).then(r=>r.json());
 const FIELDS=[['CRM_BOT_TOKEN','Токен бота CRM (з @BotFather)'],['CRM_ADMIN_IDS','Твій Telegram id (бот скаже на /id), через кому'],['ALERT_MINUTES','Нагадувати, якщо без відповіді, хв'],
  ['MAIL_USER','Пошта підтримки'],['MAIL_PASS','Пароль застосунку пошти (myaccount.google.com/apppasswords)'],['MAIL_IGNORE','Не показувати листи від (через кому)'],
- ['TG_API_ID','Telegram api_id (my.telegram.org)'],['TG_API_HASH','Telegram api_hash'],['VIBER_SEND_URL','e-chat: адреса відправки'],['VIBER_API_KEY','e-chat: API-ключ номера'],['PUBLIC_URL','Адреса CRM (https://...)']];
+ ['TG_API_ID','Telegram api_id (my.telegram.org)'],['TG_API_HASH','Telegram api_hash'],['VIBER_SEND_URL','e-chat: адреса відправки'],['VIBER_API_KEY','e-chat: API-ключ номера'],['PUBLIC_URL','Адреса CRM (https://...)'],['CLAUDE_CODE_OAUTH_TOKEN','Токен Claude (claude setup-token)']];
 let st;
 async function load(){st=await api('/api/setup');const v=st.values,s=st.status;
  if(!$('#f').dataset.done){$('#f').innerHTML=FIELDS.map(([k,l])=>`<label>${l}</label><input name="${k}" value="${(v[k]||'').replace(/"/g,'&quot;')}">`).join('')+'<button>Зберегти і перезапустити</button>';$('#f').dataset.done=1}
