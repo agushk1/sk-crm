@@ -118,7 +118,7 @@ app.post('/api/agent/open', agentKey, (req, res) => {
 });
 // Службові налаштування, які Claude може змінити сам (без секретів у git)
 app.put('/api/agent/config', agentKey, (req, res) => {
-  const allowed = ['REVIEW_URL', 'REVIEW_SECRET', 'ALERT_MINUTES', 'ALERT_REPEAT_MINUTES', 'DRAFT_DELAY_SEC'];
+  const allowed = ['REVIEW_URL', 'REVIEW_SECRET', 'ORDERS_LOOKUP', 'ALERT_MINUTES', 'ALERT_REPEAT_MINUTES', 'DRAFT_DELAY_SEC'];
   const { key, value } = req.body || {};
   if (!allowed.includes(key)) return res.status(400).json({ error: 'key' });
   require('./config').set(key, value); res.json({ ok: true });

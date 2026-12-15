@@ -78,7 +78,8 @@ async function review(convId, text) {
 const COLS = ['сайт', 'номер', 'дата', 'імʼя', 'пошта', 'телефон', 'артикул', 'товар', 'к-сть', 'к-сть2', 'сума', 'статус', 'ключі/дані', 'нотатка', 'оплачено', 'видано', 'оплата'];
 async function sheetOrders(ids, email) {
   const url = cfg.get('REVIEW_URL'), secret = cfg.get('REVIEW_SECRET');
-  if (!url || !secret || (!ids.length && !email)) return [];
+  // Вмикається лише після того, як у боті автовидачі є обробник crm_order (інакше запит падає Вадиму як «нове замовлення»)
+  if (cfg.get('ORDERS_LOOKUP') !== '1' || !url || !secret || (!ids.length && !email)) return [];
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
       body: JSON.stringify({ t: 'crm_order', secret, ids, email }) });
