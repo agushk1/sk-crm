@@ -109,6 +109,13 @@ app.post('/api/agent/send', agentKey, async (req, res) => {
   try { await hub.send(Number(req.body.conv_id), String(req.body.text || '').trim(), 'Claude (погоджено Вадимом)'); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
+// Відкрити розмову, якої ще немає в CRM (напр. WhatsApp за номером): {channel, external_id, name, phone}
+app.post('/api/agent/open', agentKey, (req, res) => {
+  const { channel, external_id, name, phone } = req.body || {};
+  if (!channel || !external_id) return res.status(400).json({ error: 'channel, external_id' });
+  const conv = hub.getConv(channel, external_id, { id: external_id, name, phone });
+  res.json({ conv_id: conv.id });
+});
 app.put('/api/agent/client/:id', agentKey, (req, res) => {
   const b = req.body || {};
   for (const k of ['name', 'phone', 'email', 'status', 'notes']) if (k in b) db.prepare(`UPDATE clients SET ${k}=? WHERE id=?`).run(k === 'phone' ? hub.normPhone(b[k]) : k === 'email' ? hub.normEmail(b[k]) : b[k], req.params.id);

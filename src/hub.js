@@ -77,4 +77,4 @@ async function send(convId, text, author) {
   ingest(conv.channel, conv.external_id, null, { direction: 'out', text, externalId: extId || ('local-' + now()), author });
 }
 
-module.exports = { bus, channels, ingest, send, findOrCreateClient, normPhone, normEmail };
+module.exports = { bus, channels, ingest, send, getConv, findOrCreateClient, normPhone, normEmail };
