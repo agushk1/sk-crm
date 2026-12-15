@@ -7,6 +7,7 @@ const LABEL = { telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber', emai
 
 const TOKEN = () => cfg.get('CRM_BOT_TOKEN');
 const ADMINS = () => (cfg.get('CRM_ADMIN_IDS') || '').split(',').map(s => s.trim()).filter(Boolean);
+const state = { running: false, username: null, error: null, admins: 0 };
 const editWait = new Map(); // id повідомлення «напиши свій текст» -> draftId
 
 async function tg(method, body) {
@@ -85,16 +86,19 @@ async function onUpdate(u) {
 async function poll() {
   let offset = 0;
   await tg('deleteWebhook', {}).catch(() => {});
+  try { state.username = (await tg('getMe', {})).username; } catch (e) { state.error = e.message; }
   for (;;) {
     try {
       const ups = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] });
       for (const u of ups) { offset = u.update_id + 1; await onUpdate(u).catch(e => console.error('[bot]', e.message)); }
-    } catch (e) { console.error('[bot]', e.message); await new Promise(r => setTimeout(r, 5000)); }
+      state.error = null;
+    } catch (e) { state.error = e.message; console.error('[bot]', e.message); await new Promise(r => setTimeout(r, 5000)); }
   }
 }
 
 function start() {
   if (!TOKEN()) return console.log('[bot] CRM_BOT_TOKEN немає - нагадування лише в лог');
-  poll(); console.log('[bot] запущено');
+  state.running = true; poll(); console.log('[bot] запущено');
 }
-module.exports = { start, notify, offerDraft };
+const status = () => ({ ...state, token: !!TOKEN(), admins: ADMINS().length });
+module.exports = { start, notify, offerDraft, status };

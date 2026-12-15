@@ -76,7 +76,7 @@ app.get('/login/once', (req, res) => {
 app.get('/api/agent/ops', agentKey, (req, res) => {
   const fs = require('fs'); const dir = path.join(__dirname, '..', 'data', 'ops'); const out = {};
   try { for (const f of fs.readdirSync(dir)) out[f] = fs.readFileSync(path.join(dir, f), 'utf8').slice(-20000); } catch {}
-  res.json({ uptime: process.uptime(), channels: Object.keys(hub.channels), logs: out });
+  res.json({ uptime: process.uptime(), channels: Object.keys(hub.channels), bot: require('./crmbot').status(), logs: out });
 });
 app.get('/api/agent/waiting', agentKey, (req, res) => {
   res.json(db.prepare(`SELECT c.id, c.channel, c.title, c.last_text, c.last_in_at, c.last_out_at, cl.id AS client_id, cl.name, cl.status,
@@ -244,8 +244,9 @@ const PORT = Number(process.env.PORT || 3000);
 app.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`CRM на порту ${PORT}`));
 
 (async () => {
+  // Канали стартують паралельно і не блокують бота й нагадування
   for (const [n, f] of [['telegram', './channels/telegram'], ['whatsapp', './channels/whatsapp'], ['email', './channels/email']]) {
-    try { await require(f)(); } catch (e) { console.error(`[${n}] помилка запуску:`, e.message); }
+    Promise.resolve().then(() => require(f)()).catch(e => console.error(`[${n}] помилка запуску:`, e.message));
   }
   require('./alerts').start();
   require('./crmbot').start();
