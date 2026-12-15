@@ -28,6 +28,8 @@ async function loginQr() {
   }).catch(e => Object.assign(login, { status: 'error', error: e.message }));
 }
 
+const groups = () => String(cfg.get('TG_GROUPS') || '-5486922418').split(',').map(x => x.trim()).filter(Boolean);
+
 async function startTelegram(existing) {
   const TG_API_ID = cfg.get('TG_API_ID'), TG_API_HASH = cfg.get('TG_API_HASH'), TG_SESSION = cfg.get('TG_SESSION');
   if (!existing && (!TG_API_ID || !TG_SESSION)) return console.log('[telegram] не налаштовано, пропускаю');
@@ -39,7 +41,20 @@ async function startTelegram(existing) {
 
   const handle = async (event) => {
     const m = event.message;
-    if (!m.isPrivate) return; // лише особисті чати, без груп і каналів
+    // Групи - лише з білого списку TG_GROUPS (id через кому, напр. -5486922418 «Smart Keys – ADS»)
+    if (!m.isPrivate) {
+      const gid = String(m.chatId);
+      if (!groups().includes(gid)) return;
+      const chat = await m.getChat().catch(() => null);
+      const sender = await m.getSender().catch(() => null);
+      const sname = sender ? ([sender.firstName, sender.lastName].filter(Boolean).join(' ') || sender.username || sender.title) : '';
+      let gt = m.message || ''; if (m.media) gt = (gt ? gt + '\n' : '') + '[вкладення]';
+      hub.ingest('telegram', gid, { id: gid, name: (chat && chat.title) || 'Група' }, {
+        direction: m.out ? 'out' : 'in', text: m.out ? gt : `${sname}: ${gt}`, ts: m.date * 1000, externalId: m.id,
+        author: m.out ? 'телефон/Telegram' : sname,
+      });
+      return;
+    }
     const peer = await m.getChat().catch(() => null);
     if (!peer || peer.bot) return;
     const who = {
