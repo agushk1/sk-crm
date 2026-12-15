@@ -32,14 +32,18 @@ module.exports = async function startWhatsApp(force) {
     });
     sock.ev.on('messages.upsert', ({ messages, type }) => {
       if (type !== 'notify' && type !== 'append') return;
+      if (process.env.WA_DEBUG) for (const m of messages) console.log('[whatsapp] upsert', type, JSON.stringify(m.key));
       for (const m of messages) {
-        const jid = m.key.remoteJid || '';
-        if (!jid.endsWith('@s.whatsapp.net')) continue; // без груп і статусів
+        // Нові чати WhatsApp приходять з @lid (прихований id) - справжній номер у remoteJidAlt/senderPn
+        const raw = m.key.remoteJid || '';
+        if (!raw.endsWith('@s.whatsapp.net') && !raw.endsWith('@lid')) continue; // без груп і статусів
+        const alt = [m.key.remoteJidAlt, m.key.senderPn, m.key.participantPn].find(j => j && j.endsWith('@s.whatsapp.net'));
+        const jid = raw.endsWith('@lid') && alt ? alt : raw;
         const msg = m.message || {};
         let text = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.documentMessage?.fileName || '';
         if (msg.imageMessage || msg.documentMessage || msg.audioMessage || msg.videoMessage) text = (text ? text + ' ' : '') + '[вкладення]';
         if (!text) continue;
-        const phone = jid.split('@')[0];
+        const phone = jid.endsWith('@s.whatsapp.net') ? jid.split('@')[0] : null;
         hub.ingest('whatsapp', jid, { id: jid, phone, name: m.pushName }, {
           direction: m.key.fromMe ? 'out' : 'in', text, ts: Number(m.messageTimestamp) * 1000,
           externalId: m.key.id, author: m.key.fromMe ? 'телефон/WhatsApp' : m.pushName,
