@@ -55,8 +55,8 @@ async function viaApi(system, user) {
 
 // Відгук клієнта -> бот автовидачі (Apps Script) робить чернетку з кнопками ⭐ і публікує на сайт лише після натискання Вадима
 async function review(convId, text) {
-  const url = cfg.get('REVIEW_URL'), secret = cfg.get('REVIEW_SECRET');
-  if (!url || !secret || text.length < 8) return;
+  const url = cfg.get('REVIEW_URL');
+  if (!url || text.length < 8) return;
   const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
   const key = 'review:' + convId + ':' + (db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId) || {}).id;
   if (db.prepare('SELECT 1 FROM settings WHERE key=?').get(key)) return;
@@ -69,7 +69,7 @@ async function review(convId, text) {
   if (!id && conv.client_id) { const o = db.prepare('SELECT shop, number FROM orders WHERE client_id=? ORDER BY created_at DESC LIMIT 1').get(conv.client_id); if (o) { id = o.number; site = site || o.shop; } }
   const cl = conv.client_id ? db.prepare('SELECT name FROM clients WHERE id=?').get(conv.client_id) : null;
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
-    body: JSON.stringify({ t: 'crm_review', secret, site, id, name: (cl && cl.name || '').split(/\s+/)[0], text }) });
+    body: JSON.stringify({ t: 'crm_review', nonce: require('./nonce').issue(), site, id, name: (cl && cl.name || '').split(/\s+/)[0], text }) });
   db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(key, String(Date.now()));
   console.log('[review]', convId, site, id, r.status);
 }
@@ -77,15 +77,15 @@ async function review(convId, text) {
 // Замовлення з таблиці бота автовидачі (Apps Script): за номерами з листування і поштою клієнта
 const COLS = ['сайт', 'номер', 'дата', 'імʼя', 'пошта', 'телефон', 'артикул', 'товар', 'к-сть', 'к-сть2', 'сума', 'статус', 'ключі/дані', 'нотатка', 'оплачено', 'видано', 'оплата'];
 async function sheetOrders(ids, email) {
-  const url = cfg.get('REVIEW_URL'), secret = cfg.get('REVIEW_SECRET');
+  const url = cfg.get('REVIEW_URL');
   // Вмикається лише після того, як у боті автовидачі є обробник crm_order (інакше запит падає Вадиму як «нове замовлення»)
-  if (cfg.get('ORDERS_LOOKUP') !== '1' || !url || !secret || (!ids.length && !email)) return [];
+  if (cfg.get('ORDERS_LOOKUP') !== '1' || !url || (!ids.length && !email)) return [];
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
-      body: JSON.stringify({ t: 'crm_order', secret, ids, email }) });
+      body: JSON.stringify({ t: 'crm_order', nonce: require('./nonce').issue(), ids, email }) });
     const j = JSON.parse(await r.text());
-    return (j.rows || []).slice(0, 8).map(v => v.slice(0, COLS.length).map((x, i) => x === '' || x == null ? null : `${COLS[i]}: ${String(x).slice(0, 300)}`).filter(Boolean).join('; ')
-      + (v.products ? `; товари: ${v.products}` : ''));
+    return (j.rows || []).slice(0, 8).map(r => { const v = Array.isArray(r) ? r : (r.v || []); return v.slice(0, COLS.length).map((x, i) => x === '' || x == null ? null : `${COLS[i]}: ${String(x).slice(0, 300)}`).filter(Boolean).join('; ')
+      + (r.products ? `; товари: ${r.products}` : ''); });
   } catch (e) { console.error('[orders]', e.message); return []; }
 }
 

@@ -132,6 +132,9 @@ app.put('/api/agent/client/:id', agentKey, (req, res) => {
   hub.bus.emit('update', {}); res.json({ ok: true });
 });
 
+// Бот автовидачі перевіряє, що запит crm_order/crm_review справді від CRM
+app.get('/hooks/crm-verify/:n', (req, res) => res.json({ ok: require('./nonce').check(String(req.params.n)) }));
+
 // ---- далі лише для залогінених
 app.use((req, res, next) => {
   const u = authed(req);
