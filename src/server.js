@@ -60,6 +60,19 @@ const agentKey = (req, res, next) => {
   return ok ? next() : res.sendStatus(403);
 };
 // Логи службових скриптів (scripts/ops) і стан сервісу
+// Одноразове посилання входу (10 хв), щоб Claude відкрив CRM у браузері Вадима без пароля
+const loginLinks = new Map();
+app.post('/api/agent/login-link', agentKey, (req, res) => {
+  const t = crypto.randomBytes(24).toString('hex'); loginLinks.set(t, { user: req.body?.user || 'Вадим', exp: Date.now() + 10 * 60e3 });
+  res.json({ url: `${process.env.PUBLIC_URL || ''}/login/once?t=${t}` });
+});
+app.get('/login/once', (req, res) => {
+  const l = loginLinks.get(String(req.query.t || '')); loginLinks.delete(String(req.query.t || ''));
+  if (!l || l.exp < Date.now()) return res.redirect('/login.html?e=1');
+  const v = sign(`${encodeURIComponent(l.user)}:${Date.now() + 30 * 864e5}`);
+  res.setHeader('Set-Cookie', `crm=${encodeURIComponent(v)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax${process.env.PUBLIC_URL?.startsWith('https') ? '; Secure' : ''}`);
+  res.redirect('/settings.html');
+});
 app.get('/api/agent/ops', agentKey, (req, res) => {
   const fs = require('fs'); const dir = path.join(__dirname, '..', 'data', 'ops'); const out = {};
   try { for (const f of fs.readdirSync(dir)) out[f] = fs.readFileSync(path.join(dir, f), 'utf8').slice(-20000); } catch {}
