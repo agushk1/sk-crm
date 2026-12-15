@@ -58,7 +58,7 @@ module.exports = async function startEmail() {
       const meta = lastIn ? JSON.parse(lastIn.meta) : {};
       const subj = meta.subject ? (/^re:/i.test(meta.subject) ? meta.subject : 'Re: ' + meta.subject) : 'Smart Keys';
       const info = await smtp.sendMail({
-        from: `Роман · онлайн-підтримка <${meta.to || MAIL_USER}>`, to: conv.external_id, subject: subj, text,
+        from: `Роман · онлайн-підтримка <${meta.to || cfg.get("MAIL_FROM") || "support@smart-keys.com.ua"}>`, to: conv.external_id, subject: subj, text,
         inReplyTo: meta.messageId, references: meta.messageId,
       });
       return info.messageId;
