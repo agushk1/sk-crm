@@ -65,7 +65,14 @@ async function onUpdate(u) {
     }
     return;
   }
-  const m = u.message; if (!m || !m.text || !ADMINS().includes(String(m.from.id))) return;
+  const m = u.message; if (!m || !m.text) return;
+  // Перший, хто напише /start, поки адмінів немає, стає адміном (налаштування без пошуку свого id)
+  if (!ADMINS().length && m.text === '/start' && m.chat.type === 'private') {
+    cfg.set('CRM_ADMIN_IDS', String(m.from.id));
+    return tg('sendMessage', { chat_id: m.chat.id, text: `Готово, ти адмін CRM (id ${m.from.id}). Сюди приходитимуть чернетки й нагадування.` });
+  }
+  if (m.text === '/id') return tg('sendMessage', { chat_id: m.chat.id, text: `Твій id: ${m.from.id}` });
+  if (!ADMINS().includes(String(m.from.id))) return;
   if (m.text === '/start' || m.text === '/id') return tg('sendMessage', { chat_id: m.chat.id, text: `CRM на зв'язку. Твій id: ${m.from.id}` });
   const draftId = m.reply_to_message && editWait.get(m.reply_to_message.message_id);
   if (draftId) {
