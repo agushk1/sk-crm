@@ -1,0 +1,55 @@
+// WhatsApp на номер +380967363663 (Baileys, вхід QR-кодом як WhatsApp Web).
+const cfg = require('../config');
+// Лише відповіді клієнтам, без розсилок - так ризик блоку мінімальний.
+const path = require('path');
+const QRCode = require('qrcode');
+const hub = require('../hub');
+
+let state = { qr: null, connected: false };
+let started = false;
+module.exports = async function startWhatsApp(force) {
+  if (!force && cfg.get('WA_ENABLED') !== '1') return console.log('[whatsapp] вимкнено (увімкнути на сторінці налаштувань)');
+  if (started) return; started = true;
+  const baileys = await import('@whiskeysockets/baileys');
+  const makeWASocket = baileys.default;
+  const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
+  const authDir = path.join(__dirname, '..', '..', 'data', 'wa-auth');
+
+  async function connect() {
+    const { state: auth, saveCreds } = await useMultiFileAuthState(authDir);
+    const { version } = await fetchLatestBaileysVersion();
+    const sock = makeWASocket({ version, auth, printQRInTerminal: false, syncFullHistory: false, markOnlineOnConnect: false });
+    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('connection.update', async (u) => {
+      if (u.qr) { state.qr = await QRCode.toDataURL(u.qr); console.log('[whatsapp] потрібен QR: відкрий /wa-qr у CRM'); }
+      if (u.connection === 'open') { state = { qr: null, connected: true }; console.log('[whatsapp] підключено'); }
+      if (u.connection === 'close') {
+        state.connected = false;
+        const code = u.lastDisconnect?.error?.output?.statusCode;
+        if (code !== DisconnectReason.loggedOut) setTimeout(connect, 5000);
+        else console.log('[whatsapp] вийшли з акаунта - треба новий QR');
+      }
+    });
+    sock.ev.on('messages.upsert', ({ messages, type }) => {
+      if (type !== 'notify' && type !== 'append') return;
+      for (const m of messages) {
+        const jid = m.key.remoteJid || '';
+        if (!jid.endsWith('@s.whatsapp.net')) continue; // без груп і статусів
+        const msg = m.message || {};
+        let text = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.documentMessage?.fileName || '';
+        if (msg.imageMessage || msg.documentMessage || msg.audioMessage || msg.videoMessage) text = (text ? text + ' ' : '') + '[вкладення]';
+        if (!text) continue;
+        const phone = jid.split('@')[0];
+        hub.ingest('whatsapp', jid, { id: jid, phone, name: m.pushName }, {
+          direction: m.key.fromMe ? 'out' : 'in', text, ts: Number(m.messageTimestamp) * 1000,
+          externalId: m.key.id, author: m.key.fromMe ? 'телефон/WhatsApp' : m.pushName,
+        });
+      }
+    });
+    hub.channels.whatsapp = {
+      async send(conv, text) { const r = await sock.sendMessage(conv.external_id, { text }); return r.key.id; },
+    };
+  }
+  await connect();
+};
+module.exports.state = () => state;

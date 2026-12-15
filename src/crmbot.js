@@ -1,0 +1,93 @@
+// Бот CRM у Telegram (окремий бот від @BotFather, щоб не чіпати бота автовидачі).
+const cfg = require('./config');
+// Шле Вадиму: нагадування про чати без відповіді і чернетки Claude з кнопками.
+const db = require('./db');
+const hub = require('./hub');
+const LABEL = { telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber', email: 'Пошта' };
+
+const TOKEN = () => cfg.get('CRM_BOT_TOKEN');
+const ADMINS = () => (cfg.get('CRM_ADMIN_IDS') || '').split(',').map(s => s.trim()).filter(Boolean);
+const editWait = new Map(); // id повідомлення «напиши свій текст» -> draftId
+
+async function tg(method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${TOKEN()}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json(); if (!j.ok) throw new Error(`${method}: ${j.description}`); return j.result;
+}
+
+async function notify(text, extra = {}) {
+  if (!TOKEN() || !ADMINS().length) return console.log('[bot]', text);
+  const out = [];
+  for (const chat of ADMINS()) out.push(await tg('sendMessage', { chat_id: chat, text, disable_web_page_preview: true, ...extra }).catch(e => console.error('[bot]', e.message)));
+  return out;
+}
+
+function head(convId) {
+  const c = db.prepare('SELECT c.*, cl.name AS client_name FROM conversations c LEFT JOIN clients cl ON cl.id=c.client_id WHERE c.id=?').get(convId);
+  const lastIn = db.prepare(`SELECT text FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 3`).all(convId).reverse().map(m => m.text).join('\n');
+  const url = cfg.get('PUBLIC_URL') ? `\n${cfg.get('PUBLIC_URL')}/#c${convId}` : '';
+  return `${LABEL[c.channel]} · ${c.client_name || c.title}${url}\nКлієнт: «${lastIn.slice(0, 600)}»`;
+}
+
+async function offerDraft(draftId) {
+  const d = db.prepare('SELECT * FROM drafts WHERE id=?').get(draftId);
+  const sent = await notify(`${head(d.conv_id)}\n\nЧернетка:\n${d.text}`, { reply_markup: { inline_keyboard: [[
+    { text: 'Надіслати', callback_data: `send:${d.id}` }, { text: 'Змінити', callback_data: `edit:${d.id}` }, { text: 'Пропустити', callback_data: `skip:${d.id}` }]] } });
+  const first = (sent || []).find(Boolean);
+  if (first) db.prepare('UPDATE drafts SET tg_message_id=? WHERE id=?').run(first.message_id, d.id);
+}
+
+async function sendDraft(d, text, who) {
+  await hub.send(d.conv_id, text, who);
+  db.prepare(`UPDATE drafts SET status='sent' WHERE id=?`).run(d.id);
+}
+
+async function onUpdate(u) {
+  if (u.callback_query) {
+    const q = u.callback_query; const from = String(q.from.id);
+    if (!ADMINS().includes(from)) return;
+    const [act, id] = q.data.split(':'); const d = db.prepare('SELECT * FROM drafts WHERE id=?').get(id);
+    const done = async (t) => {
+      await tg('answerCallbackQuery', { callback_query_id: q.id, text: t }).catch(() => {});
+      await tg('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+      await tg('sendMessage', { chat_id: q.message.chat.id, text: t, reply_to_message_id: q.message.message_id }).catch(() => {});
+    };
+    if (!d) return done('Чернетку не знайдено');
+    if (d.status !== 'new') return done(d.status === 'sent' ? 'Вже надіслано' : 'Чернетка застаріла: клієнту вже відповіли або він написав ще');
+    if (act === 'send') {
+      try { await sendDraft(d, require('./assistant').clientPart(d.text), q.from.first_name); await done('Надіслано клієнту'); }
+      catch (e) { await done('Не надіслано: ' + e.message); }
+    } else if (act === 'skip') { db.prepare(`UPDATE drafts SET status='skipped' WHERE id=?`).run(d.id); await done('Пропущено'); }
+    else if (act === 'edit') {
+      await tg('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
+      const m = await tg('sendMessage', { chat_id: q.message.chat.id, text: 'Напиши свій текст відповіддю на це повідомлення - я надішлю його клієнту.', reply_markup: { force_reply: true } });
+      editWait.set(m.message_id, d.id);
+    }
+    return;
+  }
+  const m = u.message; if (!m || !m.text || !ADMINS().includes(String(m.from.id))) return;
+  if (m.text === '/start' || m.text === '/id') return tg('sendMessage', { chat_id: m.chat.id, text: `CRM на зв'язку. Твій id: ${m.from.id}` });
+  const draftId = m.reply_to_message && editWait.get(m.reply_to_message.message_id);
+  if (draftId) {
+    const d = db.prepare('SELECT * FROM drafts WHERE id=?').get(draftId);
+    try { await sendDraft(d, m.text, m.from.first_name); editWait.delete(m.reply_to_message.message_id); await tg('sendMessage', { chat_id: m.chat.id, text: 'Надіслано клієнту' }); }
+    catch (e) { await tg('sendMessage', { chat_id: m.chat.id, text: 'Не надіслано: ' + e.message }); }
+  }
+}
+
+async function poll() {
+  let offset = 0;
+  await tg('deleteWebhook', {}).catch(() => {});
+  for (;;) {
+    try {
+      const ups = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] });
+      for (const u of ups) { offset = u.update_id + 1; await onUpdate(u).catch(e => console.error('[bot]', e.message)); }
+    } catch (e) { console.error('[bot]', e.message); await new Promise(r => setTimeout(r, 5000)); }
+  }
+}
+
+function start() {
+  if (!TOKEN()) return console.log('[bot] CRM_BOT_TOKEN немає - нагадування лише в лог');
+  poll(); console.log('[bot] запущено');
+}
+module.exports = { start, notify, offerDraft };

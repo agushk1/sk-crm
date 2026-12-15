@@ -1,0 +1,10 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Вхід - CRM Smart Keys</title><style>
+body{font-family:system-ui,sans-serif;background:#f3f4f6;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
+form{background:#fff;padding:28px;border-radius:12px;box-shadow:0 2px 12px #0001;width:280px}
+input,button{width:100%;box-sizing:border-box;padding:10px;font-size:16px;margin-top:10px;border:1px solid #d1d5db;border-radius:8px}
+button{background:#111827;color:#fff;border:0;cursor:pointer}.e{color:#dc2626;font-size:14px}</style></head>
+<body><form method="post" action="/login"><b>CRM Smart Keys</b>
+<input type="password" name="password" placeholder="Пароль" autofocus>
+<button>Увійти</button><div class="e" id="e"></div></form>
+<script>if(location.search.includes('e=1'))e.textContent='Невірний пароль'</script></body></html>

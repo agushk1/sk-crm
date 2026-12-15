@@ -1,0 +1,229 @@
+require('dotenv').config();
+const express = require('express');
+const crypto = require('crypto');
+const path = require('path');
+const db = require('./db');
+const hub = require('./hub');
+
+const app = express();
+app.use(express.json({ limit: '2mb' }));
+
+// ---- вхід паролем (CRM_PASSWORD), кука на 30 днів
+const SECRET = process.env.SESSION_SECRET || (() => { // стабільний між перезапусками
+  const r = db.prepare("SELECT value FROM settings WHERE key='session_secret'").get(); if (r) return r.value;
+  const v = crypto.randomBytes(32).toString('hex'); db.prepare("INSERT INTO settings (key,value) VALUES ('session_secret',?)").run(v); return v; })();
+const sign = v => v + '.' + crypto.createHmac('sha256', SECRET).update(v).digest('hex').slice(0, 32);
+const authed = req => {
+  const c = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('crm='));
+  if (!c) return false; const v = decodeURIComponent(c.slice(4)); const [u, exp] = v.split('.')[0].split(':');
+  return sign(v.split('.')[0]) === v && Number(exp) > Date.now() && u;
+};
+app.post('/login', express.urlencoded({ extended: false }), (req, res) => {
+  const users = JSON.parse(process.env.CRM_USERS || '{}'); // {"Вадим":"пароль","Менеджер":"..."}
+  const name = Object.keys(users).find(n => users[n] && users[n] === req.body.password);
+  if (!name) return res.redirect('/login.html?e=1');
+  const v = sign(`${encodeURIComponent(name)}:${Date.now() + 30 * 864e5}`);
+  res.setHeader('Set-Cookie', `crm=${encodeURIComponent(v)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax${process.env.PUBLIC_URL?.startsWith('https') ? '; Secure' : ''}`);
+  res.redirect('/');
+});
+app.get('/logout', (req, res) => { res.setHeader('Set-Cookie', 'crm=; Path=/; Max-Age=0'); res.redirect('/login.html'); });
+app.get('/login.html', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'login.html')));
+
+// ---- API для бота автовидачі (ключ API_KEY), без кукі
+const apiKey = (req, res, next) => (req.get('X-Api-Key') === process.env.API_KEY && process.env.API_KEY ? next() : res.sendStatus(403));
+
+// Замовлення: бот шле після створення/оплати/видачі. Повторний виклик оновлює.
+// {shop:"SK", number:"2701", product:"Windows 11 Pro", amount:599, status:"Видано", email, phone, name, client_status?}
+app.post('/api/orders', apiKey, (req, res) => {
+  const o = req.body || {};
+  if (!o.number) return res.status(400).json({ error: 'number' });
+  const clientId = hub.findOrCreateClient('order', { email: o.email, phone: o.phone, name: o.name });
+  db.prepare(`INSERT INTO orders (client_id,shop,number,product,amount,status,email,phone,name,created_at,raw)
+              VALUES (@client_id,@shop,@number,@product,@amount,@status,@email,@phone,@name,@t,@raw)
+              ON CONFLICT(shop,number) DO UPDATE SET status=IFNULL(excluded.status,status), product=IFNULL(excluded.product,product),
+              amount=IFNULL(excluded.amount,amount), raw=excluded.raw`)
+    .run({ client_id: clientId, shop: o.shop || 'SK', number: String(o.number), product: o.product || null, amount: o.amount ?? null,
+           status: o.status || null, email: hub.normEmail(o.email), phone: hub.normPhone(o.phone), name: o.name || null, t: Date.now(), raw: JSON.stringify(o) });
+  const st = o.client_status || ({ 'Оплачено': 'Оплачено', 'Видано': 'Видано', 'Повернення': 'Повернення' })[o.status];
+  if (st) db.prepare('UPDATE clients SET status=?, updated_at=? WHERE id=?').run(st, Date.now(), clientId);
+  hub.bus.emit('update', {});
+  res.json({ ok: true, client_id: clientId });
+});
+
+require('./channels/viber')(app); // webhook Viber - теж без кукі
+
+// ---- API для Claude (перевірки за розкладом і на прохання Вадима), ключ AGENT_KEY
+const agentKey = (req, res, next) => (process.env.AGENT_KEY && req.get('X-Api-Key') === process.env.AGENT_KEY ? next() : res.sendStatus(403));
+app.get('/api/agent/waiting', agentKey, (req, res) => {
+  res.json(db.prepare(`SELECT c.id, c.channel, c.title, c.last_text, c.last_in_at, c.last_out_at, cl.id AS client_id, cl.name, cl.status,
+    (SELECT COUNT(*) FROM drafts d WHERE d.conv_id=c.id AND d.status='new') AS has_draft
+    FROM conversations c LEFT JOIN clients cl ON cl.id=c.client_id
+    WHERE c.ignored=0 AND c.last_in_at > IFNULL(c.last_out_at,0) ORDER BY c.last_in_at`).all());
+});
+app.get('/api/agent/conv/:id', agentKey, (req, res) => {
+  const c = db.prepare('SELECT * FROM conversations WHERE id=?').get(req.params.id); if (!c) return res.sendStatus(404);
+  const cl = c.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(c.client_id) : null;
+  res.json({ conv: c, client: cl, orders: cl ? db.prepare('SELECT * FROM orders WHERE client_id=? ORDER BY created_at DESC').all(cl.id) : [],
+    messages: db.prepare('SELECT direction,text,ts,author FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT ?').all(c.id, Number(req.query.limit || 40)).reverse() });
+});
+app.get('/api/agent/search', agentKey, (req, res) => {
+  const q = `%${req.query.q || ''}%`;
+  res.json(db.prepare(`SELECT c.id AS conv_id, c.channel, cl.* FROM clients cl LEFT JOIN conversations c ON c.client_id=cl.id
+    WHERE cl.name LIKE ? OR cl.phone LIKE ? OR cl.email LIKE ? OR cl.tg_username LIKE ? LIMIT 30`).all(q, q, q, q));
+});
+// Чернетка від Claude -> Вадиму в бот з кнопками «Надіслати / Змінити / Пропустити»
+app.post('/api/agent/draft', agentKey, async (req, res) => {
+  const { conv_id, text } = req.body || {}; if (!conv_id || !text) return res.status(400).json({ error: 'conv_id, text' });
+  db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(conv_id);
+  const r = db.prepare('INSERT INTO drafts (conv_id,text,created_at) VALUES (?,?,?)').run(conv_id, text, Date.now());
+  hub.bus.emit('update', { convId: conv_id });
+  try { await require('./crmbot').offerDraft(r.lastInsertRowid); res.json({ ok: true, draft_id: r.lastInsertRowid }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+// Надіслати клієнту напряму - лише коли Вадим уже погодив текст (його слово в розмові з Claude)
+app.post('/api/agent/send', agentKey, async (req, res) => {
+  try { await hub.send(Number(req.body.conv_id), String(req.body.text || '').trim(), 'Claude (погоджено Вадимом)'); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put('/api/agent/client/:id', agentKey, (req, res) => {
+  const b = req.body || {};
+  for (const k of ['name', 'phone', 'email', 'status', 'notes']) if (k in b) db.prepare(`UPDATE clients SET ${k}=? WHERE id=?`).run(k === 'phone' ? hub.normPhone(b[k]) : k === 'email' ? hub.normEmail(b[k]) : b[k], req.params.id);
+  if (b.fields) { const c = db.prepare('SELECT fields FROM clients WHERE id=?').get(req.params.id);
+    db.prepare('UPDATE clients SET fields=? WHERE id=?').run(JSON.stringify({ ...JSON.parse(c?.fields || '{}'), ...b.fields }), req.params.id); }
+  db.prepare('UPDATE clients SET updated_at=? WHERE id=?').run(Date.now(), req.params.id);
+  hub.bus.emit('update', {}); res.json({ ok: true });
+});
+
+// ---- далі лише для залогінених
+app.use((req, res, next) => {
+  const u = authed(req);
+  if (u) { req.user = decodeURIComponent(u); return next(); }
+  if (req.path.startsWith('/api/')) return res.sendStatus(401);
+  res.redirect('/login.html');
+});
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
+app.get('/api/me', (req, res) => res.json({ user: req.user, channels: Object.keys(hub.channels) }));
+app.get('/api/statuses', (req, res) => res.json(db.prepare('SELECT * FROM statuses ORDER BY sort').all()));
+app.post('/api/statuses', (req, res) => {
+  const { name, color } = req.body; if (!name) return res.sendStatus(400);
+  db.prepare('INSERT OR IGNORE INTO statuses (name,color,sort) VALUES (?,?,(SELECT IFNULL(MAX(sort),0)+1 FROM statuses))').run(name, color || '#888');
+  res.json({ ok: true });
+});
+
+app.get('/api/conversations', (req, res) => {
+  const { filter = 'all', q = '', channel = '' } = req.query;
+  let where = ['1=1']; const p = {};
+  if (filter === 'unanswered') where.push('c.last_in_at > IFNULL(c.last_out_at,0) AND c.ignored=0');
+  if (filter === 'ignored') where.push('c.ignored=1'); else where.push('c.ignored=0');
+  if (channel) { where.push('c.channel=@channel'); p.channel = channel; }
+  if (q) { where.push('(cl.name LIKE @q OR cl.phone LIKE @q OR cl.email LIKE @q OR c.title LIKE @q OR cl.tg_username LIKE @q)'); p.q = `%${q}%`; }
+  if (req.query.status) { where.push('cl.status=@status'); p.status = req.query.status; }
+  res.json(db.prepare(`SELECT c.*, cl.name AS client_name, cl.status AS client_status
+    FROM conversations c LEFT JOIN clients cl ON cl.id=c.client_id WHERE ${where.join(' AND ')}
+    ORDER BY MAX(IFNULL(c.last_in_at,0),IFNULL(c.last_out_at,0)) DESC LIMIT 300`).all(p));
+});
+app.get('/api/conversations/:id/messages', (req, res) => {
+  db.prepare('UPDATE conversations SET unread=0 WHERE id=?').run(req.params.id);
+  res.json(db.prepare('SELECT * FROM messages WHERE conv_id=? ORDER BY ts, id').all(req.params.id));
+});
+app.post('/api/conversations/:id/send', async (req, res) => {
+  try { await hub.send(Number(req.params.id), String(req.body.text || '').trim(), req.user); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/conversations/:id/done', (req, res) => { // «відповів в іншому місці»
+  db.prepare('UPDATE conversations SET last_out_at=?, unread=0, alerted_at=NULL WHERE id=?').run(Date.now(), req.params.id);
+  hub.bus.emit('update', {}); res.json({ ok: true });
+});
+app.post('/api/conversations/:id/ignore', (req, res) => {
+  db.prepare('UPDATE conversations SET ignored=? WHERE id=?').run(req.body.ignored ? 1 : 0, req.params.id);
+  hub.bus.emit('update', {}); res.json({ ok: true });
+});
+app.post('/api/conversations/:id/link', (req, res) => { // прив'язати розмову до іншого клієнта (об'єднання)
+  const target = Number(req.body.client_id); const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(req.params.id);
+  if (!conv || !db.prepare('SELECT id FROM clients WHERE id=?').get(target)) return res.sendStatus(404);
+  db.transaction(() => {
+    const old = conv.client_id;
+    db.prepare('UPDATE conversations SET client_id=? WHERE id=?').run(target, conv.id);
+    if (old && old !== target && !db.prepare('SELECT 1 FROM conversations WHERE client_id=?').get(old)) {
+      const o = db.prepare('SELECT * FROM clients WHERE id=?').get(old); const t = db.prepare('SELECT * FROM clients WHERE id=?').get(target);
+      for (const k of ['name', 'phone', 'email', 'tg_id', 'tg_username', 'wa_id', 'viber_id']) if (!t[k] && o[k]) db.prepare(`UPDATE clients SET ${k}=? WHERE id=?`).run(o[k], target);
+      db.prepare('UPDATE orders SET client_id=? WHERE client_id=?').run(target, old);
+      db.prepare('DELETE FROM clients WHERE id=?').run(old);
+    }
+  })();
+  hub.bus.emit('update', {}); res.json({ ok: true });
+});
+
+app.get('/api/clients', (req, res) => {
+  const q = `%${req.query.q || ''}%`;
+  res.json(db.prepare('SELECT * FROM clients WHERE name LIKE ? OR phone LIKE ? OR email LIKE ? ORDER BY updated_at DESC LIMIT 50').all(q, q, q));
+});
+app.get('/api/clients/:id', (req, res) => {
+  const c = db.prepare('SELECT * FROM clients WHERE id=?').get(req.params.id); if (!c) return res.sendStatus(404);
+  c.fields = JSON.parse(c.fields || '{}');
+  c.orders = db.prepare('SELECT * FROM orders WHERE client_id=? ORDER BY created_at DESC').all(c.id);
+  c.conversations = db.prepare('SELECT id,channel,title FROM conversations WHERE client_id=?').all(c.id);
+  res.json(c);
+});
+app.put('/api/clients/:id', (req, res) => {
+  const b = req.body, allowed = ['name', 'phone', 'email', 'status', 'notes'];
+  for (const k of allowed) if (k in b) db.prepare(`UPDATE clients SET ${k}=? WHERE id=?`).run(k === 'phone' ? hub.normPhone(b[k]) : k === 'email' ? hub.normEmail(b[k]) : b[k], req.params.id);
+  if (b.fields) db.prepare('UPDATE clients SET fields=? WHERE id=?').run(JSON.stringify(b.fields), req.params.id);
+  db.prepare('UPDATE clients SET updated_at=? WHERE id=?').run(Date.now(), req.params.id);
+  hub.bus.emit('update', {}); res.json({ ok: true });
+});
+
+app.get('/api/conversations/:id/draft', (req, res) => {
+  const d = db.prepare(`SELECT * FROM drafts WHERE conv_id=? AND status='new' ORDER BY id DESC LIMIT 1`).get(req.params.id);
+  res.json(d || null);
+});
+app.post('/api/conversations/:id/redraft', async (req, res) => {
+  try { await require('./assistant').draft(Number(req.params.id)); res.json({ ok: true }); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/templates', (req, res) => res.json(db.prepare('SELECT * FROM templates ORDER BY title').all()));
+app.post('/api/templates', (req, res) => { db.prepare('INSERT INTO templates (title,text) VALUES (?,?)').run(req.body.title, req.body.text); res.json({ ok: true }); });
+app.delete('/api/templates/:id', (req, res) => { db.prepare('DELETE FROM templates WHERE id=?').run(req.params.id); res.json({ ok: true }); });
+
+// ---- Налаштування (сторінка /settings.html)
+const cfg = require('./config');
+const SETUP_KEYS = ['PUBLIC_URL', 'CRM_BOT_TOKEN', 'CRM_ADMIN_IDS', 'ALERT_MINUTES', 'TG_API_ID', 'TG_API_HASH', 'MAIL_USER', 'MAIL_PASS', 'MAIL_IGNORE', 'VIBER_SEND_URL', 'VIBER_API_KEY'];
+const SECRET_KEYS = ['CRM_BOT_TOKEN', 'TG_API_HASH', 'MAIL_PASS', 'VIBER_API_KEY'];
+app.get('/api/setup', (req, res) => {
+  const values = {}; for (const k of SETUP_KEYS) { const v = cfg.get(k) || ''; values[k] = SECRET_KEYS.includes(k) && v ? '••••••' + v.slice(-3) : v; }
+  res.json({ values, status: {
+    telegram: require('./channels/telegram').loginState(), whatsapp: require('./channels/whatsapp').state(),
+    email: !!hub.channels.email, viber: !!hub.channels.viber, bot: !!cfg.get('CRM_BOT_TOKEN'),
+    viber_webhook: (cfg.get('PUBLIC_URL') || '') + '/hooks/viber?key=' + (process.env.HOOK_KEY || '') } });
+});
+app.post('/api/setup', (req, res) => {
+  for (const [k, v] of Object.entries(req.body || {})) if (SETUP_KEYS.includes(k) && !String(v).startsWith('••••••')) cfg.set(k, String(v).trim());
+  res.json({ ok: true, restarting: true });
+  setTimeout(() => process.exit(0), 500); // systemd підніме з новими налаштуваннями
+});
+app.post('/api/setup/tg/qr', async (req, res) => { try { await require('./channels/telegram').loginQr(); res.json({ ok: true }); } catch (e) { res.status(400).json({ error: e.message }); } });
+app.post('/api/setup/tg/password', (req, res) => { require('./channels/telegram').submitPassword(String(req.body.password || '')); res.json({ ok: true }); });
+app.post('/api/setup/wa/start', async (req, res) => { cfg.set('WA_ENABLED', '1'); require('./channels/whatsapp')(true).catch(e => console.error('[whatsapp]', e.message)); res.json({ ok: true }); });
+
+app.get('/api/wa-qr', (req, res) => res.json(require('./channels/whatsapp').state()));
+
+// живі оновлення сторінки
+app.get('/api/events', (req, res) => {
+  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' }); res.flushHeaders();
+  const f = d => res.write(`data: ${JSON.stringify(d)}\n\n`);
+  hub.bus.on('update', f); const ka = setInterval(() => res.write(': ka\n\n'), 25e3);
+  req.on('close', () => { hub.bus.off('update', f); clearInterval(ka); });
+});
+
+const PORT = Number(process.env.PORT || 3000);
+app.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`CRM на порту ${PORT}`));
+
+(async () => {
+  for (const [n, f] of [['telegram', './channels/telegram'], ['whatsapp', './channels/whatsapp'], ['email', './channels/email']]) {
+    try { await require(f)(); } catch (e) { console.error(`[${n}] помилка запуску:`, e.message); }
+  }
+  require('./alerts').start();
+  require('./crmbot').start();
+  require('./assistant').start();
+})();

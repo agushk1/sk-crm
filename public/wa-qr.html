@@ -1,0 +1,3 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp QR</title></head>
+<body style="font-family:system-ui;text-align:center;padding:20px"><h3>WhatsApp → Пов'язані пристрої → Прив'язати пристрій</h3><div id="s">Завантаження…</div><img id="q" style="max-width:320px">
+<script>async function t(){const r=await fetch('/api/wa-qr').then(r=>r.json());if(r.connected){s.textContent='WhatsApp підключено';q.src=''}else if(r.qr){s.textContent='Скануй QR';q.src=r.qr}else s.textContent='Чекаю QR… (WA_ENABLED=1?)';setTimeout(t,3000)}t()</script></body></html>

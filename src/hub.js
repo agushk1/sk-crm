@@ -1,0 +1,80 @@
+// Центр: усі канали складають сюди вхідні/вихідні повідомлення.
+const db = require('./db');
+const { EventEmitter } = require('events');
+const bus = new EventEmitter();
+bus.setMaxListeners(100);
+const channels = {}; // name -> { send(conv, text) }
+
+const now = () => Date.now();
+const normPhone = p => (p ? String(p).replace(/\D/g, '').replace(/^0(\d{9})$/, '380$1') : null) || null;
+const normEmail = e => (e ? String(e).trim().toLowerCase() : null) || null;
+
+function findOrCreateClient(channel, who) {
+  const phone = normPhone(who.phone), email = normEmail(who.email);
+  const key = { telegram: 'tg_id', whatsapp: 'wa_id', viber: 'viber_id' }[channel];
+  let c = null;
+  if (key && who.id) c = db.prepare(`SELECT * FROM clients WHERE ${key}=?`).get(String(who.id));
+  if (!c && phone) c = db.prepare('SELECT * FROM clients WHERE phone=?').get(phone);
+  if (!c && email) c = db.prepare('SELECT * FROM clients WHERE email=?').get(email);
+  if (!c) {
+    const r = db.prepare('INSERT INTO clients (name,phone,email,created_at,updated_at) VALUES (?,?,?,?,?)')
+      .run(who.name || null, phone, email, now(), now());
+    c = db.prepare('SELECT * FROM clients WHERE id=?').get(r.lastInsertRowid);
+  }
+  // доповнюємо відсутні дані, нічого не затираємо
+  const upd = {};
+  if (key && who.id && !c[key]) upd[key] = String(who.id);
+  if (channel === 'telegram' && who.username && !c.tg_username) upd.tg_username = who.username;
+  if (phone && !c.phone) upd.phone = phone;
+  if (email && !c.email) upd.email = email;
+  if (who.name && !c.name) upd.name = who.name;
+  if (Object.keys(upd).length) {
+    const sets = Object.keys(upd).map(k => `${k}=@${k}`).join(',');
+    db.prepare(`UPDATE clients SET ${sets}, updated_at=@t WHERE id=@id`).run({ ...upd, t: now(), id: c.id });
+  }
+  return c.id;
+}
+
+function getConv(channel, externalId, who) {
+  let conv = db.prepare('SELECT * FROM conversations WHERE channel=? AND external_id=?').get(channel, String(externalId));
+  if (!conv) {
+    const clientId = findOrCreateClient(channel, who || {});
+    const r = db.prepare('INSERT INTO conversations (client_id,channel,external_id,title) VALUES (?,?,?,?)')
+      .run(clientId, channel, String(externalId), (who && (who.name || who.username || who.email)) || String(externalId));
+    conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(r.lastInsertRowid);
+  }
+  return conv;
+}
+
+// direction: 'in' (клієнт написав) або 'out' (ми відповіли, у т.ч. з телефону)
+function ingest(channel, externalId, who, msg) {
+  const conv = getConv(channel, externalId, who);
+  const ts = msg.ts || now();
+  const r = db.prepare(`INSERT OR IGNORE INTO messages (conv_id,direction,text,ts,external_id,author,meta)
+                        VALUES (?,?,?,?,?,?,?)`)
+    .run(conv.id, msg.direction, msg.text || '', ts, msg.externalId ? String(msg.externalId) : null,
+         msg.author || null, msg.meta ? JSON.stringify(msg.meta) : null);
+  if (!r.changes) return null;
+  if (msg.direction === 'in') {
+    db.prepare(`UPDATE conversations SET last_in_at=MAX(IFNULL(last_in_at,0),?), last_text=?, unread=unread+1,
+                archived=0 WHERE id=?`).run(ts, msg.text || '', conv.id);
+  } else {
+    db.prepare(`UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),?), last_text=?, unread=0, alerted_at=NULL
+                WHERE id=?`).run(ts, msg.text || '', conv.id);
+    db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(conv.id);
+  }
+  bus.emit('update', { convId: conv.id });
+  bus.emit(msg.direction === 'in' ? 'incoming' : 'outgoing', { convId: conv.id, live: !msg.history });
+  return conv.id;
+}
+
+async function send(convId, text, author) {
+  const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
+  if (!conv) throw new Error('Розмову не знайдено');
+  const ch = channels[conv.channel];
+  if (!ch) throw new Error(`Канал ${conv.channel} не підключено`);
+  const extId = await ch.send(conv, text);
+  ingest(conv.channel, conv.external_id, null, { direction: 'out', text, externalId: extId || ('local-' + now()), author });
+}
+
+module.exports = { bus, channels, ingest, send, findOrCreateClient, normPhone, normEmail };

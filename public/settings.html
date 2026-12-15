@@ -1,0 +1,33 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Налаштування CRM</title>
+<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;color:#111827}h2{margin-top:28px}
+.box{border:1px solid #e5e7eb;border-radius:10px;padding:14px;margin:10px 0}label{display:block;font-size:13px;color:#6b7280;margin-top:8px}
+input{width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:6px;font-size:15px}
+button{padding:8px 14px;border-radius:6px;border:0;background:#111827;color:#fff;cursor:pointer;margin-top:10px;font-size:15px}
+.ok{color:#059669;font-weight:600}.no{color:#b91c1c}img{max-width:260px;display:block;margin:10px 0}small{color:#6b7280}</style></head><body>
+<a href="/">← до CRM</a><h1>Налаштування</h1>
+
+<h2>Telegram «Роман»</h2><div class="box" id="tg"></div>
+<h2>WhatsApp</h2><div class="box" id="wa"></div>
+<h2>Viber (через e-chat)</h2><div class="box" id="vb"></div>
+<h2>Пошта і бот CRM</h2><div class="box"><form id="f"></form></div>
+
+<script>
+const $=s=>document.querySelector(s);const api=(u,o={})=>fetch(u,{headers:{'Content-Type':'application/json'},...o,body:o.body&&JSON.stringify(o.body)}).then(r=>r.json());
+const FIELDS=[['CRM_BOT_TOKEN','Токен бота CRM (з @BotFather)'],['CRM_ADMIN_IDS','Твій Telegram id (бот скаже на /id), через кому'],['ALERT_MINUTES','Нагадувати, якщо без відповіді, хв'],
+ ['MAIL_USER','Пошта підтримки'],['MAIL_PASS','Пароль застосунку пошти (myaccount.google.com/apppasswords)'],['MAIL_IGNORE','Не показувати листи від (через кому)'],
+ ['TG_API_ID','Telegram api_id (my.telegram.org)'],['TG_API_HASH','Telegram api_hash'],['VIBER_SEND_URL','e-chat: адреса відправки'],['VIBER_API_KEY','e-chat: API-ключ номера'],['PUBLIC_URL','Адреса CRM (https://...)']];
+let st;
+async function load(){st=await api('/api/setup');const v=st.values,s=st.status;
+ if(!$('#f').dataset.done){$('#f').innerHTML=FIELDS.map(([k,l])=>`<label>${l}</label><input name="${k}" value="${(v[k]||'').replace(/"/g,'&quot;')}">`).join('')+'<button>Зберегти і перезапустити</button>';$('#f').dataset.done=1}
+ const t=s.telegram;$('#tg').innerHTML=t.status=='connected'?'<span class="ok">Підключено</span>':
+  (t.needPassword?`<p>Введи пароль двоетапної перевірки Telegram:</p><input id="pw" type="password"><button onclick="pw()">Підтвердити</button>`:
+  t.qr?`<p>Telegram на телефоні → Налаштування → Пристрої → Підключити пристрій → скануй:</p><img src="${t.qr}">`:
+  `<span class="no">Не підключено</span>${t.error?'<br><small>'+t.error+'</small>':''}<br><button onclick="tgqr()">Показати QR-код</button><br><small>Спершу внизу мають бути збережені api_id і api_hash.</small>`);
+ const w=s.whatsapp;$('#wa').innerHTML=w.connected?'<span class="ok">Підключено</span>':w.qr?`<p>WhatsApp → Пов'язані пристрої → Прив'язати пристрій → скануй:</p><img src="${w.qr}">`:'<span class="no">Не підключено</span><br><button onclick="wa()">Показати QR-код</button>';
+ $('#vb').innerHTML=(s.viber?'<span class="ok">Відправка налаштована</span>':'<span class="no">Не підключено</span>')+`<p><small>Номер підключається QR-кодом у кабінеті e-chat. Туди вставити адресу для вхідних:</small><br><code style="word-break:break-all">${s.viber_webhook}</code></p>`;}
+async function tgqr(){const r=await api('/api/setup/tg/qr',{method:'POST'});if(r.error)alert(r.error);load()}
+async function pw(){await api('/api/setup/tg/password',{method:'POST',body:{password:$('#pw').value}});load()}
+async function wa(){await api('/api/setup/wa/start',{method:'POST'});load()}
+$('#f').onsubmit=async e=>{e.preventDefault();const b={};new FormData($('#f')).forEach((v,k)=>b[k]=v);await api('/api/setup',{method:'POST',body:b});alert('Збережено. CRM перезапускається, онови сторінку за 5 секунд.')};
+load();setInterval(load,3000);
+</script></body></html>

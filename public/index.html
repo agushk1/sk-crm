@@ -1,0 +1,95 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRM Smart Keys</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;font-size:14px;color:#111827;height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#111827;color:#fff}
+header b{margin-right:auto}header a{color:#9ca3af;text-decoration:none}
+main{flex:1;display:grid;grid-template-columns:320px 1fr 320px;min-height:0}
+#list,#card{overflow:auto;border-right:1px solid #e5e7eb;background:#fafafa}#card{border-left:1px solid #e5e7eb;border-right:0;padding:12px}
+.filters{padding:8px;display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:#fafafa;border-bottom:1px solid #e5e7eb}
+.filters input,.filters select{flex:1;min-width:0;padding:6px;border:1px solid #d1d5db;border-radius:6px}
+.tab{padding:4px 8px;border-radius:12px;border:1px solid #d1d5db;background:#fff;cursor:pointer}.tab.on{background:#111827;color:#fff}
+.conv{padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px}
+.conv:hover{background:#f3f4f6}.conv.on{background:#e0e7ff}.conv .t{font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.conv .l{color:#6b7280;grid-column:1/3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.conv.wait .t::before{content:'';display:inline-block;width:8px;height:8px;background:#ef4444;border-radius:50%;margin-right:6px}
+.ch{font-size:11px;padding:1px 6px;border-radius:8px;color:#fff}.ch.telegram{background:#229ed9}.ch.whatsapp{background:#25d366}.ch.viber{background:#7360f2}.ch.email{background:#6b7280}
+.st{font-size:11px;padding:1px 6px;border-radius:8px;color:#fff;margin-left:4px}
+#chat{display:flex;flex-direction:column;min-height:0}#msgs{flex:1;overflow:auto;padding:12px;background:#fff}
+.m{max-width:75%;margin:4px 0;padding:8px 10px;border-radius:10px;white-space:pre-wrap;word-wrap:break-word}
+.m.in{background:#f3f4f6}.m.out{background:#dbeafe;margin-left:auto}.m small{display:block;color:#6b7280;font-size:11px;margin-top:3px}
+#compose{display:flex;gap:6px;padding:8px;border-top:1px solid #e5e7eb}#compose textarea{flex:1;height:64px;padding:8px;border:1px solid #d1d5db;border-radius:8px;font:inherit;resize:vertical}
+button{padding:6px 10px;border-radius:6px;border:1px solid #d1d5db;background:#fff;cursor:pointer}button.p{background:#111827;color:#fff;border:0}
+#chathead{padding:8px 12px;border-bottom:1px solid #e5e7eb;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#card label{display:block;color:#6b7280;font-size:12px;margin-top:8px}#card input,#card select,#card textarea{width:100%;padding:6px;border:1px solid #d1d5db;border-radius:6px;font:inherit}
+.ord{border:1px solid #e5e7eb;border-radius:6px;padding:6px;margin-top:6px;background:#fff}
+.back{display:none}#tpl{max-width:160px}
+@media(max-width:900px){main{grid-template-columns:1fr}#chat,#card{display:none}body.open #list{display:none}body.open #chat{display:flex}body.cardon #chat{display:none}body.cardon #card{display:block}.back{display:inline-block}}
+</style></head><body>
+<header><b>CRM Smart Keys</b><span id="who"></span><a href="/settings.html">Налаштування</a> <a href="/logout">Вийти</a></header>
+<main>
+ <section id="list"><div class="filters">
+  <span class="tab on" data-f="all">Усі</span><span class="tab" data-f="unanswered">Без відповіді</span><span class="tab" data-f="ignored">Не клієнти</span>
+  <input id="q" placeholder="Пошук: ім'я, телефон, пошта"><select id="fch"><option value="">Усі канали</option><option value="telegram">Telegram</option><option value="whatsapp">WhatsApp</option><option value="viber">Viber</option><option value="email">Пошта</option></select>
+  <select id="fst"><option value="">Усі статуси</option></select></div><div id="convs"></div></section>
+ <section id="chat"><div id="chathead"><button class="back" onclick="document.body.classList.remove('open')">←</button><b id="ctitle">Оберіть чат</b></div>
+  <div id="msgs"></div>
+  <div id="draft" style="display:none;padding:8px 12px;background:#fef9c3;border-top:1px solid #e5e7eb;white-space:pre-wrap"></div>
+  <div id="compose"><textarea id="txt" placeholder="Відповідь... (Ctrl+Enter - надіслати)"></textarea>
+   <div style="display:flex;flex-direction:column;gap:4px"><button class="p" id="send">Надіслати</button><select id="tpl"><option value="">Шаблон…</option></select></div></div></section>
+ <section id="card"></section>
+</main>
+<script>
+const $=s=>document.querySelector(s);const api=(u,o={})=>fetch(u,{headers:{'Content-Type':'application/json'},...o,body:o.body&&JSON.stringify(o.body)}).then(r=>{if(r.status==401)location='/login.html';return r.json()});
+let F='all',cur=null,statuses=[],tpls=[];const LBL={telegram:'TG',whatsapp:'WA',viber:'Viber',email:'Пошта'};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tm=t=>{if(!t)return'';const d=new Date(t),n=new Date();return d.toDateString()==n.toDateString()?d.toLocaleTimeString('uk',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('uk',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('uk',{hour:'2-digit',minute:'2-digit'})};
+const stColor=n=>(statuses.find(s=>s.name==n)||{}).color||'#888';
+async function init(){const me=await api('/api/me');$('#who').textContent=me.user+' · канали: '+(me.channels.join(', ')||'жодного');
+ statuses=await api('/api/statuses');$('#fst').innerHTML+=statuses.map(s=>`<option>${esc(s.name)}</option>`).join('');
+ tpls=await api('/api/templates');$('#tpl').innerHTML='<option value="">Шаблон…</option>'+tpls.map(t=>`<option value="${t.id}">${esc(t.title)}</option>`).join('')+'<option value="new">+ Зберегти текст як шаблон</option>';
+ loadConvs();const m=location.hash.match(/#c(\d+)/);if(m)openConv(+m[1]);}
+async function loadConvs(){const p=new URLSearchParams({filter:F,q:$('#q').value,channel:$('#fch').value,status:$('#fst').value});
+ const rows=await api('/api/conversations?'+p);$('#convs').innerHTML=rows.map(c=>{const wait=c.last_in_at>(c.last_out_at||0);
+ return `<div class="conv ${wait?'wait':''} ${cur==c.id?'on':''}" onclick="openConv(${c.id})"><span class="t">${esc(c.client_name||c.title)}</span><span><span class="ch ${c.channel}">${LBL[c.channel]}</span></span>
+ <span class="l">${c.client_status?`<span class="st" style="background:${stColor(c.client_status)}">${esc(c.client_status)}</span> `:''}${esc(c.last_text)}</span><span class="l" style="font-size:11px">${tm(Math.max(c.last_in_at||0,c.last_out_at||0))}${c.unread?' · нових: '+c.unread:''}</span></div>`}).join('')||'<p style="padding:12px;color:#6b7280">Порожньо</p>';}
+async function openConv(id){cur=id;location.hash='c'+id;document.body.classList.add('open');document.body.classList.remove('cardon');
+ const ms=await api(`/api/conversations/${id}/messages`);const conv=(await api('/api/conversations?filter=all')).concat(await api('/api/conversations?filter=ignored')).find(c=>c.id==id)||{};
+ $('#ctitle').innerHTML=`${esc(conv.client_name||conv.title)} <span class="ch ${conv.channel}">${LBL[conv.channel]||''}</span>`;
+ $('#chathead').querySelectorAll('.x').forEach(e=>e.remove());
+ $('#chathead').insertAdjacentHTML('beforeend',`<button class="x" onclick="done(${id})">Відповів в іншому місці</button><button class="x" onclick="ignore(${id},${conv.ignored?0:1})">${conv.ignored?'Це клієнт':'Не клієнт'}</button><button class="x back" onclick="document.body.classList.add('cardon')">Картка</button>`);
+ $('#msgs').innerHTML=ms.map(m=>`<div class="m ${m.direction}">${esc(m.text)}<small>${tm(m.ts)}${m.author?' · '+esc(m.author):''}</small></div>`).join('');$('#msgs').scrollTop=1e9;
+ if(conv.client_id)loadCard(conv.client_id);loadConvs();loadDraft(id);}
+async function loadDraft(id){const d=await api(`/api/conversations/${id}/draft`);const el=$('#draft');
+ if(!d){el.style.display='none';return}el.style.display='block';
+ el.innerHTML=`<b>Чернетка Claude:</b>\n${esc(d.text)}\n<button onclick="useDraft()">Вставити в поле</button> <button onclick="redraft()">Інша чернетка</button>`;el.dataset.t=d.text.split(/\n*ДЛЯ ВАДИМА:/)[0].trim();}
+function useDraft(){$('#txt').value=$('#draft').dataset.t;$('#txt').focus()}
+async function redraft(){$('#draft').innerHTML='Готую…';await api(`/api/conversations/${cur}/redraft`,{method:'POST'});loadDraft(cur)}
+async function loadCard(cid){const c=await api('/api/clients/'+cid);const f=c.fields||{};
+ $('#card').innerHTML=`<button class="back" onclick="document.body.classList.remove('cardon')">← Чат</button><h3 style="margin:4px 0">Клієнт #${c.id}</h3>
+ <label>Статус</label><select id="c_status">${statuses.map(s=>`<option ${s.name==c.status?'selected':''}>${esc(s.name)}</option>`).join('')}<option value="__new">+ новий статус…</option></select>
+ <label>Ім'я</label><input id="c_name" value="${esc(c.name)}"><label>Телефон</label><input id="c_phone" value="${esc(c.phone)}"><label>Пошта</label><input id="c_email" value="${esc(c.email)}">
+ <label>Telegram</label><input disabled value="${esc(c.tg_username?'@'+c.tg_username:c.tg_id||'')}">
+ <div id="cf">${Object.entries(f).map(([k,v])=>`<label>${esc(k)}</label><input data-k="${esc(k)}" value="${esc(v)}">`).join('')}</div>
+ <button style="margin-top:6px" onclick="addField()">+ поле</button>
+ <label>Нотатки</label><textarea id="c_notes" rows="4">${esc(c.notes)}</textarea>
+ <button class="p" style="margin-top:8px;width:100%" onclick="saveCard(${c.id})">Зберегти</button>
+ <h4>Замовлення (${c.orders.length})</h4>${c.orders.map(o=>`<div class="ord"><b>${esc(o.shop)} №${esc(o.number)}</b> · ${esc(o.status||'')}<br>${esc(o.product||'')} ${o.amount!=null?'· '+o.amount+' грн':''}<br><small>${tm(o.created_at)}</small></div>`).join('')||'<small>Ще немає</small>'}
+ <h4>Канали</h4>${c.conversations.map(v=>`<div><a href="#c${v.id}" onclick="openConv(${v.id})">${LBL[v.channel]} · ${esc(v.title)}</a></div>`).join('')}
+ <label>Об'єднати цей чат з клієнтом # (якщо той самий)</label><div style="display:flex;gap:4px"><input id="c_link" placeholder="номер клієнта"><button onclick="link()">OK</button></div>`;}
+function addField(){const k=prompt('Назва поля (напр. «Дата закінчення M365», «Компанія»)');if(k)$('#cf').insertAdjacentHTML('beforeend',`<label>${esc(k)}</label><input data-k="${esc(k)}">`)}
+async function saveCard(id){let st=$('#c_status').value;if(st=='__new'){st=prompt('Назва статусу');if(!st)return;await api('/api/statuses',{method:'POST',body:{name:st}});statuses=await api('/api/statuses');}
+ const fields={};document.querySelectorAll('#cf input').forEach(i=>{if(i.value)fields[i.dataset.k]=i.value});
+ await api('/api/clients/'+id,{method:'PUT',body:{status:st,name:$('#c_name').value,phone:$('#c_phone').value,email:$('#c_email').value,notes:$('#c_notes').value,fields}});loadCard(id);loadConvs();}
+async function link(){const t=+$('#c_link').value;if(t&&confirm('Прив\'язати цей чат до клієнта #'+t+'?')){await api(`/api/conversations/${cur}/link`,{method:'POST',body:{client_id:t}});openConv(cur)}}
+async function done(id){await api(`/api/conversations/${id}/done`,{method:'POST'});loadConvs()}
+async function ignore(id,v){await api(`/api/conversations/${id}/ignore`,{method:'POST',body:{ignored:v}});openConv(id)}
+async function send(){const t=$('#txt').value.trim();if(!t||!cur)return;$('#send').disabled=true;const r=await api(`/api/conversations/${cur}/send`,{method:'POST',body:{text:t}});$('#send').disabled=false;
+ if(r.error)return alert('Не надіслано: '+r.error);$('#txt').value='';openConv(cur)}
+$('#send').onclick=send;$('#txt').onkeydown=e=>{if(e.key=='Enter'&&(e.ctrlKey||e.metaKey))send()};
+$('#tpl').onchange=async e=>{const v=e.target.value;e.target.value='';if(v=='new'){const t=$('#txt').value.trim();const n=t&&prompt('Назва шаблону');if(n){await api('/api/templates',{method:'POST',body:{title:n,text:t}});init()}return}
+ const tp=tpls.find(x=>x.id==v);if(tp)$('#txt').value=tp.text};
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');F=t.dataset.f;loadConvs()});
+let qt;$('#q').oninput=()=>{clearTimeout(qt);qt=setTimeout(loadConvs,250)};$('#fch').onchange=loadConvs;$('#fst').onchange=loadConvs;
+let rt;new EventSource('/api/events').onmessage=e=>{clearTimeout(rt);rt=setTimeout(()=>{loadConvs();const d=JSON.parse(e.data);if(cur&&(!d.convId||d.convId==cur))api(`/api/conversations/${cur}/messages`).then(ms=>{$('#msgs').innerHTML=ms.map(m=>`<div class="m ${m.direction}">${esc(m.text)}<small>${tm(m.ts)}${m.author?' · '+esc(m.author):''}</small></div>`).join('');$('#msgs').scrollTop=1e9});if(cur)loadDraft(cur)},300)};
+init();
+</script></body></html>
