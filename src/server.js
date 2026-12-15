@@ -116,6 +116,13 @@ app.post('/api/agent/open', agentKey, (req, res) => {
   const conv = hub.getConv(channel, external_id, { id: external_id, name, phone });
   res.json({ conv_id: conv.id });
 });
+// Службові налаштування, які Claude може змінити сам (без секретів у git)
+app.put('/api/agent/config', agentKey, (req, res) => {
+  const allowed = ['REVIEW_URL', 'REVIEW_SECRET', 'ALERT_MINUTES', 'ALERT_REPEAT_MINUTES', 'DRAFT_DELAY_SEC'];
+  const { key, value } = req.body || {};
+  if (!allowed.includes(key)) return res.status(400).json({ error: 'key' });
+  require('./config').set(key, value); res.json({ ok: true });
+});
 app.put('/api/agent/client/:id', agentKey, (req, res) => {
   const b = req.body || {};
   for (const k of ['name', 'phone', 'email', 'status', 'notes']) if (k in b) db.prepare(`UPDATE clients SET ${k}=? WHERE id=?`).run(k === 'phone' ? hub.normPhone(b[k]) : k === 'email' ? hub.normEmail(b[k]) : b[k], req.params.id);
