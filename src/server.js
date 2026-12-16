@@ -103,6 +103,8 @@ app.get('/api/agent/drafts', agentKey, (req, res) => {
     before: db.prepare("SELECT direction,text,ts FROM messages WHERE conv_id=? AND ts<=? ORDER BY ts DESC LIMIT 6").all(d.conv_id, d.created_at).reverse(),
     after: db.prepare("SELECT direction,text,ts,author FROM messages WHERE conv_id=? AND ts>? ORDER BY ts LIMIT 6").all(d.conv_id, d.created_at) })));
 });
+// Пробна чернетка без збереження і без бота (перевірка якості)
+app.post('/api/agent/try-draft/:id', agentKey, async (req, res) => { try { res.json({ text: await require('./assistant').draft(Number(req.params.id), { dry: true }) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 // Чернетка від Claude -> Вадиму в бот з кнопками «Надіслати / Змінити / Пропустити»
 app.post('/api/agent/draft', agentKey, async (req, res) => {
   const { conv_id, text } = req.body || {}; if (!conv_id || !text) return res.status(400).json({ error: 'conv_id, text' });

@@ -89,9 +89,9 @@ async function sheetOrders(ids, email, phone) {
   } catch (e) { console.error('[orders]', e.message); return []; }
 }
 
-async function draft(convId) {
+async function draft(convId, opt = {}) {
   const { conv, cl, orders, msgs } = context(convId);
-  if (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored) return;
+  if (!opt.dry && (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored)) return;
   const card = cl ? `Клієнт: ${cl.name || '-'}, тел. ${cl.phone || '-'}, пошта ${cl.email || '-'}, статус «${cl.status}». Нотатки: ${cl.notes || '-'}. Поля: ${cl.fields}` : 'Клієнт невідомий';
   const ids = [...new Set(msgs.map(m => [...[...(m.text || '').matchAll(/(?:№|#|Замовлення|замовлення|заказ)\s*[#№]?\s*(\d{3,6})/g)].map(x => x[1]), ...(/^\s*(\d{4,5})\s*$/.exec(m.text || '') || []).slice(1)]).flat())].slice(-5);
   const mailIds = msgs.map(m => (m.text || '').match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || []).flat();
@@ -118,6 +118,7 @@ async function draft(convId) {
   const user = grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
   let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
   text = text.replace(/\n*ВІДГУК:\s*$/, '').trim();
+  if (opt.dry) return text;
   const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);
   if (rv) { text = text.slice(0, rv.index).trim(); await review(convId, rv[1].trim()).catch(e => console.error('[review]', e.message)); }
   // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
