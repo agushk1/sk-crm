@@ -25,9 +25,12 @@ async function notify(text, extra = {}) {
 
 function head(convId) {
   const c = db.prepare('SELECT c.*, cl.name AS client_name FROM conversations c LEFT JOIN clients cl ON cl.id=c.client_id WHERE c.id=?').get(convId);
-  const lastIn = db.prepare(`SELECT text FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 3`).all(convId).reverse().map(m => m.text).join('\n');
+  // Лише останнє повідомлення клієнта, без цитати нашого листа і без ключів (щоб не плутати з нашим текстом)
+  const raw = (db.prepare(`SELECT text FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId) || {}).text || '';
+  const lastIn = raw.split(/\n[^\n]*\d{4}[^\n]*(?:Від|від|От|от|From|from|пише|писал|wrote)[^\n]*/)[0]
+    .replace(/^Тема:[^\n]*\n?/, '').replace(/\b([A-Z0-9]{5}-){4}[A-Z0-9]{5}\b/g, '[ключ]').trim() || '(лише вкладення або цитата)';
   const url = cfg.get('PUBLIC_URL') ? `\n${cfg.get('PUBLIC_URL')}/#c${convId}` : '';
-  return `${LABEL[c.channel]} · ${c.client_name || c.title}${url}\nКлієнт: «${lastIn.slice(0, 600)}»`;
+  return `${LABEL[c.channel]} · ${c.client_name || c.title}${url}\nКлієнт написав: «${lastIn.slice(0, 400)}»`;
 }
 
 async function offerDraft(draftId) {
