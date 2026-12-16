@@ -20,6 +20,38 @@ module.exports = async function startEmail() {
   await client.connect();
   console.log('[email] підключено', MAIL_USER);
 
+  // Відрізати цитату попереднього листа (Gmail укр/рос/англ, Outlook, ukr.net)
+  const stripQuote = t => String(t || '').split(/\n>|\nOn .+wrote:|\n.+пише:|\n.+писал[аи]?:|\n[^\n]*\d{4}[^\n]*(?:Від|від|От|от|From|from)\s[^\n]*@[^\n]*:|\n-{2,}\s*(?:Original Message|Исходное сообщение|Оригінальне повідомлення)|\n_{5,}|\nFrom:\s/)[0].trim();
+
+  // Листи, які Вадим відправив з Gmail (папка «Надіслані»), - у ту саму розмову, щоб Claude бачив, що вже відповіли.
+  // Лише в розмови, які вже є в CRM (бот автовидачі шле з цієї ж пошти листи з ключами всім покупцям).
+  const sentKey = 'email_sent_last_uid';
+  let sentPath = null;
+  try { sentPath = (await client.list()).find(b => b.specialUse === '\\Sent')?.path || null; } catch (e) { console.error('[email] list', e.message); }
+  async function pollSent() {
+    if (!sentPath) return;
+    const lock = await client.getMailboxLock(sentPath);
+    try {
+      let last = Number((db.prepare('SELECT value FROM settings WHERE key=?').get(sentKey) || {}).value || 0);
+      if (!last) {
+        const uids = await client.search({ since: new Date(Date.now() - 2 * 864e5) }, { uid: true });
+        last = uids.length ? Math.min(...uids) - 1 : (client.mailbox.uidNext - 1);
+      }
+      for await (const msg of client.fetch(`${last + 1}:*`, { uid: true, source: true }, { uid: true })) {
+        if (msg.uid <= last) continue;
+        last = msg.uid;
+        const p = await simpleParser(msg.source);
+        for (const to of (p.to?.value || []).map(a => (a.address || '').toLowerCase()).filter(a => a && !OWN.test(a))) {
+          const conv = db.prepare("SELECT id FROM conversations WHERE channel='email' AND external_id=?").get(to);
+          if (!conv) continue;
+          hub.ingest('email', to, null, { direction: 'out', text: `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${stripQuote(p.text)}`,
+            ts: (p.date || new Date()).getTime(), externalId: p.messageId, author: 'пошта (Gmail)' });
+        }
+      }
+      db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(sentKey, String(last));
+    } finally { lock.release(); }
+  }
+
   const key = 'email_last_uid';
   async function poll() {
     const lock = await client.getMailboxLock('INBOX');
@@ -39,7 +71,7 @@ module.exports = async function startEmail() {
         if (!addr || addr === MAIL_USER.toLowerCase() || OWN.test(addr) || ignore.some(i => addr.includes(i))) continue;
         // На яку нашу адресу писав клієнт - з неї ж і відповідаємо (SK - support@smart-keys.com.ua, BK - support@buykey.com.ua)
         const ours = [...(p.to?.value || []), ...(p.cc?.value || [])].map(a => (a.address || '').toLowerCase()).find(a => OWN.test(a));
-        const text = `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${(p.text || '').split(/\n>|\nOn .+wrote:|\n.+пише:/)[0].trim()}`;
+        const text = `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${stripQuote(p.text)}`;
         const files = (p.attachments || []).filter(a => media.isImage(a.contentType, a.filename)).slice(0, 6)
           .map(a => media.save('email', a.filename || 'image.png', a.content)).filter(Boolean);
         hub.ingest('email', addr, { email: addr, name: from.name || addr }, {
@@ -52,7 +84,8 @@ module.exports = async function startEmail() {
   }
   await poll().catch(e => console.error('[email]', e.message));
   client.on('exists', () => poll().catch(e => console.error('[email]', e.message)));
-  setInterval(() => poll().catch(e => console.error('[email]', e.message)), 60e3);
+  setInterval(() => poll().then(pollSent).catch(e => console.error('[email]', e.message)), 60e3);
+  pollSent().catch(e => console.error('[email] sent', e.message));
   client.idle?.().catch(() => {});
 
   hub.channels.email = {

@@ -42,7 +42,13 @@ async function offerDraft(draftId) {
 }
 
 async function sendDraft(d, text, who) {
-  await hub.send(d.conv_id, text, who);
+  // У месенджерах - як пише Вадим: кожен абзац окремим повідомленням (команди - теж окремо, щоб легко копіювати)
+  const c = db.prepare('SELECT channel FROM conversations WHERE id=?').get(d.conv_id);
+  const parts = c && c.channel !== 'email' ? text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean) : [text];
+  for (let i = 0; i < parts.length; i++) {
+    if (i) await new Promise(r => setTimeout(r, 1200));
+    await hub.send(d.conv_id, parts[i], who);
+  }
   db.prepare(`UPDATE drafts SET status='sent' WHERE id=?`).run(d.id);
 }
 

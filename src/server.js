@@ -128,7 +128,7 @@ app.post('/api/agent/open', agentKey, (req, res) => {
 // Замовлення з таблиці бота автовидачі: ?ids=2790,2814&email=...
 app.get('/api/agent/orders', agentKey, async (req, res) => res.json({ rows: await require('./assistant').sheetOrders(String(req.query.ids || '').split(',').map(x => x.trim()).filter(Boolean), String(req.query.email || '') || null) }));
 app.put('/api/agent/config', agentKey, (req, res) => {
-  const allowed = ['REVIEW_URL', 'REVIEW_SECRET', 'ORDERS_LOOKUP', 'ALERT_MINUTES', 'ALERT_REPEAT_MINUTES', 'DRAFT_DELAY_SEC'];
+  const allowed = ['REVIEW_URL', 'REVIEW_SECRET', 'ORDERS_LOOKUP', 'ALERT_MINUTES', 'ALERT_REPEAT_MINUTES', 'DRAFT_DELAY_SEC', 'CLAUDE_MODEL', 'OFFICE_KEY_2024', 'OFFICE_KEY_2021', 'STOCK_NOTE'];
   const { key, value } = req.body || {};
   if (!allowed.includes(key)) return res.status(400).json({ error: 'key' });
   require('./config').set(key, value); res.json({ ok: true });
