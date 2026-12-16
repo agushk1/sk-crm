@@ -95,6 +95,14 @@ app.get('/api/agent/search', agentKey, (req, res) => {
   res.json(db.prepare(`SELECT c.id AS conv_id, c.channel, cl.* FROM clients cl LEFT JOIN conversations c ON c.client_id=cl.id
     WHERE cl.name LIKE ? OR cl.phone LIKE ? OR cl.email LIKE ? OR cl.tg_username LIKE ? LIMIT 30`).all(q, q, q, q));
 });
+// Чернетки за період + що реально пішло клієнту після них (для розбору якості)
+app.get('/api/agent/drafts', agentKey, (req, res) => {
+  const since = Number(req.query.since || Date.now() - 3 * 864e5);
+  const ds = db.prepare('SELECT d.*, c.channel, c.title FROM drafts d JOIN conversations c ON c.id=d.conv_id WHERE d.created_at>=? ORDER BY d.created_at').all(since);
+  res.json(ds.map(d => ({ ...d,
+    before: db.prepare("SELECT direction,text,ts FROM messages WHERE conv_id=? AND ts<=? ORDER BY ts DESC LIMIT 6").all(d.conv_id, d.created_at).reverse(),
+    after: db.prepare("SELECT direction,text,ts,author FROM messages WHERE conv_id=? AND ts>? ORDER BY ts LIMIT 6").all(d.conv_id, d.created_at) })));
+});
 // Чернетка від Claude -> Вадиму в бот з кнопками «Надіслати / Змінити / Пропустити»
 app.post('/api/agent/draft', agentKey, async (req, res) => {
   const { conv_id, text } = req.body || {}; if (!conv_id || !text) return res.status(400).json({ error: 'conv_id, text' });
