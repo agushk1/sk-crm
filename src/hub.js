@@ -48,6 +48,8 @@ function getConv(channel, externalId, who) {
 
 // direction: 'in' (клієнт написав) або 'out' (ми відповіли, у т.ч. з телефону)
 function ingest(channel, externalId, who, msg) {
+  // Номери карток клієнтів у CRM не зберігаємо (Вадим 15.12) - лише останні 4 цифри; оригінал лишається в месенджері/пошті
+  if (msg.text) msg = { ...msg, text: String(msg.text).replace(/\b\d{4}([ -]?)\d{4}\1\d{4}\1(\d{4})\b/g, '**** $2') };
   const conv = getConv(channel, externalId, who);
   const ts = msg.ts || now();
   const r = db.prepare(`INSERT OR IGNORE INTO messages (conv_id,direction,text,ts,external_id,author,meta)
