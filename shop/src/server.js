@@ -37,8 +37,9 @@ app.use((req, res, next) => {
   if (!site) return res.status(404).send('Unknown site');
   if (req.hostname.startsWith('www.') && site.domain !== req.hostname) return res.redirect(301, `https://${site.domain}${req.originalUrl}`);
   req.site = site;
-  // staging закритий від індексу
-  if (site.cfg.staging || (site.cfg.aliases || []).includes(req.hostname)) res.set('X-Robots-Tag', 'noindex, nofollow');
+  // Тестова адреса (alias): закрита від індексу, без пікселів аналітики, без бота автовидачі й CRM
+  req.staging = !!site.cfg.staging || (site.cfg.aliases || []).includes(req.hostname);
+  if (req.staging) { res.set('X-Robots-Tag', 'noindex, nofollow'); req.site = { ...site, cfg: { ...site.cfg, tags: {} }, staging: true }; }
   next();
 });
 
@@ -60,7 +61,7 @@ app.use((req, res, next) => {
 // ---------- робот і sitemap ----------
 app.get('/robots.txt', (req, res) => {
   const cfg = req.site.cfg;
-  res.type('text/plain').send(cfg.staging ? 'User-agent: *\nDisallow: /\n' : (cfg.robots || `User-agent: *\nDisallow: /cart/\nDisallow: /ru/cart/\nDisallow: /order/\nDisallow: /search/\nDisallow: /ru/search/\nDisallow: /api/\n`) + `Sitemap: https://${req.site.domain}/sitemap.xml\n`);
+  res.type('text/plain').send(req.staging ? 'User-agent: *\nDisallow: /\n' : (cfg.robots || `User-agent: *\nDisallow: /cart/\nDisallow: /ru/cart/\nDisallow: /order/\nDisallow: /search/\nDisallow: /ru/search/\nDisallow: /api/\n`) + `Sitemap: https://${req.site.domain}/sitemap.xml\n`);
 });
 const SM_GROUPS = { pages: ['home', 'page', 'category', 'blog'], news: ['article'], catalog: ['product'] };
 app.get('/sitemap.xml', (req, res) => {
@@ -158,8 +159,7 @@ app.post('/api/checkout', async (req, res) => {
       redirect = inv.pageUrl;
     } catch (e) { console.error(e.message); }
   }
-  pay.notifyBot(site, o);
-  pay.syncOrder(site, o);
+  if (!req.staging) { pay.notifyBot(site, o); pay.syncOrder(site, o); }
   res.json({ number, redirect });
 });
 
@@ -173,7 +173,7 @@ app.post('/api/mono/webhook', async (req, res) => {
   if (b.status === 'success' && o.status !== 'paid' && o.status !== 'issued') {
     db.prepare("UPDATE orders SET status='paid', paid_at=? WHERE site=? AND number=?").run(Date.now(), o.site, o.number);
     const n = db.prepare('SELECT * FROM orders WHERE site=? AND number=?').get(o.site, o.number);
-    pay.syncStatus(site, n);
+    if (!site.cfg.staging) pay.syncStatus(site, n);
   } else if (b.status === 'reversed') {
     db.prepare("UPDATE orders SET status='refunded' WHERE site=? AND number=?").run(o.site, o.number);
     pay.syncStatus(site, { ...o, status: 'refunded' });
