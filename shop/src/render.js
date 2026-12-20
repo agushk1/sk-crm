@@ -267,7 +267,7 @@ ${(site.cfg.catalog || []).length ? `<section class="home-cats"><h2 class="cente
 ${blocks.hits.length ? `<section><h2>${lang === 'ru' ? 'Хиты продаж' : 'Хіти продажу'}</h2><div class="cards">${blocks.hits.map((p) => card(p, lang)).join('')}</div></section>` : ''}
 ${(site.cfg.advantages || []).length ? `<section class="adv">${site.cfg.advantages.map((a) => `<div><span class="hc-i sm">${esc(a.icon)}</span><b>${esc(a[lang] || a.uk)}</b></div>`).join('')}</section>` : ''}
 ${blocks.posts.length ? `<section><h2>${L.blog}</h2><div class="posts">${blocks.posts.map((a) => { const dd = J(a.data, {}); return `<a class="post" href="${esc(a.path)}">${dd.cover ? `<img loading="lazy" src="${esc(dd.cover)}" alt="">` : ''}<b>${esc(a.h1)}</b></a>`; }).join('')}</div></section>` : ''}
-${blocks.reviews.length ? `<section><h2 class="center">${L.storeReviews}</h2><div class="home-reviews">${reviewsBlock(blocks.reviews, lang, false)}</div></section>` : ''}
+${blocks.reviews.length ? `<section><h2 class="center">${L.storeReviews}</h2><div class="home-reviews">${reviewsBlock(blocks.reviews, lang, false)}</div><p class="center"><a class="btn" href="${lang === 'ru' ? '/ru' : ''}/store-reviews/">${L.allReviews}</a></p></section>` : ''}
 ${page.body_html ? `<section class="box seo-text"><h1>${esc(page.h1)}</h1><div class="text">${page.body_html}</div></section>` : ''}` + footer(site, page);
 }
 
@@ -302,9 +302,16 @@ ${order.discount ? `<tr><td>${ru ? 'Скидка' : 'Знижка'}</td><td>−$
 <script>window.SHOP_ORDER=${JSON.stringify({ number: order.number, amount: order.amount, paid: order.status === 'paid' || order.status === 'issued', items: items.map((i) => ({ item_id: i.article, item_name: i.title, price: i.price, quantity: i.qty })) })}</script>` + footer(site, page);
 }
 
+function storeReviewsPage(site, page, list) {
+  const avg = list.length ? (list.reduce((a, r) => a + (r.rating || 5), 0) / list.length).toFixed(1) : null;
+  return head(site, page) + header(site, page) + `<section class="box">${crumbs(page)}<h1>${esc(page.h1)}</h1>
+${avg ? `<p><b>${avg}</b> ${stars(avg)} <span class="muted">${T[page.lang].reviewsN(list.length)}</span></p>` : ''}
+<div itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="${esc(site.name)}">${reviewsBlock(list, page.lang, true)}</div></section>` + footer(site, page);
+}
+
 function notFound(site, lang) {
   const page = { lang, path: lang === 'ru' ? '/ru/' : '/', title: '404', robots: 'noindex', canonical: '' };
   return head(site, page) + header(site, page) + `<section class="box"><h1>404</h1><p>${lang === 'ru' ? 'Страница не найдена.' : 'Сторінку не знайдено.'} <a href="${page.path}">${T[lang].home}</a></p></section>` + footer(site, page);
 }
 
-module.exports = { productPage, categoryPage, articlePage, blogPage, staticPage, homePage, cartPage, thanksPage, notFound, card, esc, money, langPath, T };
+module.exports = { storeReviewsPage, productPage, categoryPage, articlePage, blogPage, staticPage, homePage, cartPage, thanksPage, notFound, card, esc, money, langPath, T };

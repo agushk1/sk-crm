@@ -250,6 +250,12 @@ app.get(['/search/', '/ru/search/', '/katalog/search/', '/ru/katalog/search/'], 
   res.send(R.categoryPage(req.site, page, cardsFor(req.site, rows.map((r) => r.sku), lang), {}));
 });
 
+app.get(['/store-reviews/', '/ru/store-reviews/'], (req, res) => {
+  const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk';
+  const list = db.prepare('SELECT * FROM reviews WHERE site=? AND sku IS NULL AND approved=1 ORDER BY created_at DESC').all(req.site.id);
+  res.send(R.storeReviewsPage(req.site, { lang, path: req.path, title: (lang === 'ru' ? 'Отзывы о магазине' : 'Відгуки про магазин') + ' | ' + req.site.name, h1: lang === 'ru' ? 'Отзывы о магазине' : 'Відгуки про магазин', breadcrumbs: JSON.stringify([{ name: R.T[lang].home, url: lang === 'ru' ? '/ru/' : '/' }, { name: lang === 'ru' ? 'Отзывы о магазине' : 'Відгуки про магазин', url: req.path }]) }, list));
+});
+
 app.get(/.*/, (req, res, next) => {
   const site = req.site;
   let p = req.path;

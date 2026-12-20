@@ -91,5 +91,18 @@ db.transaction(() => {
     base.data = JSON.stringify(data);
     upPage.run(base); n.pages++;
   }
+  // Повні відгуки (tools/reviews.py): магазин і товари, де в HTML було лише 5
+  const rvFile = require('path').join(__dirname, '..', 'seed', `${siteId}-reviews.json`);
+  if (fs.existsSync(rvFile)) {
+    const all = JSON.parse(fs.readFileSync(rvFile, 'utf8'));
+    for (const [url, list] of Object.entries(all)) {
+      const path = rel(url);
+      const sku = path === '/store-reviews/' ? null : pathToSku[path];
+      if (path !== '/store-reviews/' && !sku) continue;
+      if (sku) db.prepare('DELETE FROM reviews WHERE site=? AND sku=?').run(siteId, sku);
+      else db.prepare('DELETE FROM reviews WHERE site=? AND sku IS NULL').run(siteId);
+      for (const r of list) { addReview.run(siteId, sku, 'uk', r.author, parseInt(r.rating, 10) || 5, r.text, r.date); n.reviews++; }
+    }
+  }
 })();
 console.log(n);
