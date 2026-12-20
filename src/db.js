@@ -50,6 +50,11 @@ const MIGRATIONS = [
   `CREATE TABLE drafts (
      id INTEGER PRIMARY KEY, conv_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
      text TEXT, created_at INTEGER, status TEXT DEFAULT 'new', tg_message_id INTEGER, for_msg_id INTEGER);`,
+  // 2: замовлення з власного магазину (і аналітика)
+  ['currency TEXT', 'payment_method TEXT', 'paid_at INTEGER', 'issued_at INTEGER', 'utm_source TEXT', 'utm_medium TEXT', 'utm_campaign TEXT',
+   'utm_term TEXT', 'utm_content TEXT', 'gclid TEXT', 'items TEXT', 'note TEXT', 'lang TEXT', 'promo_code TEXT', 'discount REAL',
+   'mono_invoice_id TEXT', 'referrer TEXT', 'landing_page TEXT', 'updated_at INTEGER', 'source TEXT']
+    .map(c => `ALTER TABLE orders ADD COLUMN ${c};`).join('\n') + '\nCREATE INDEX IF NOT EXISTS orders_created ON orders(created_at);',
 ];
 
 db.exec('CREATE TABLE IF NOT EXISTS _migrations (n INTEGER PRIMARY KEY)');

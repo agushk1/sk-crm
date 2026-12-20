@@ -130,7 +130,7 @@ app.post('/api/agent/open', agentKey, (req, res) => {
 // Замовлення з таблиці бота автовидачі: ?ids=2790,2814&email=...
 app.get('/api/agent/orders', agentKey, async (req, res) => res.json({ rows: await require('./assistant').sheetOrders(String(req.query.ids || '').split(',').map(x => x.trim()).filter(Boolean), String(req.query.email || '') || null) }));
 app.put('/api/agent/config', agentKey, (req, res) => {
-  const allowed = ['REVIEW_URL', 'REVIEW_SECRET', 'ORDERS_LOOKUP', 'ALERT_MINUTES', 'ALERT_REPEAT_MINUTES', 'DRAFT_DELAY_SEC', 'CLAUDE_MODEL', 'OFFICE_KEY_2024', 'OFFICE_KEY_2021', 'STOCK_NOTE'];
+  const allowed = ['REVIEW_URL', 'REVIEW_SECRET', 'ORDERS_LOOKUP', 'ALERT_MINUTES', 'ALERT_REPEAT_MINUTES', 'DRAFT_DELAY_SEC', 'CLAUDE_MODEL', 'OFFICE_KEY_2024', 'OFFICE_KEY_2021', 'STOCK_NOTE', 'SHOP_KEY_SHA256'];
   const { key, value } = req.body || {};
   if (!allowed.includes(key)) return res.status(400).json({ error: 'key' });
   require('./config').set(key, value); res.json({ ok: true });
@@ -146,6 +146,46 @@ app.put('/api/agent/client/:id', agentKey, (req, res) => {
 
 // Бот автовидачі перевіряє, що запит crm_order/crm_review справді від CRM
 app.get('/hooks/crm-verify/:n', (req, res) => res.json({ ok: require('./nonce').check(String(req.params.n)) }));
+
+// ---- Власний магазин -> CRM: замовлення і статуси оплати (заголовок X-Shop-Key, на сервері лише хеш у cfg SHOP_KEY_SHA256)
+const shopKey = (req, res, next) => {
+  const h = require('./config').get('SHOP_KEY_SHA256');
+  return h && crypto.createHash('sha256').update(req.get('X-Shop-Key') || '').digest('hex') === h ? next() : res.sendStatus(403);
+};
+const ORDER_STATUSES = ['new', 'awaiting_payment', 'paid', 'issued', 'refunded', 'cancelled'];
+const ORDER_FIELDS = ['created_at', 'status', 'amount', 'currency', 'payment_method', 'paid_at', 'issued_at', 'name', 'email', 'phone', 'utm_source', 'utm_medium',
+  'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'note', 'lang', 'promo_code', 'discount', 'mono_invoice_id', 'referrer', 'landing_page'];
+function shopClient(o) {
+  const email = hub.normEmail(o.email), phone = hub.normPhone(o.phone);
+  let c = (email && db.prepare('SELECT * FROM clients WHERE email=?').get(email)) || (phone && db.prepare('SELECT * FROM clients WHERE phone=?').get(phone));
+  if (!c && (email || phone)) {
+    const r = db.prepare('INSERT INTO clients (name,phone,email,created_at,updated_at) VALUES (?,?,?,?,?)').run(o.name || null, phone || null, email || null, Date.now(), Date.now());
+    c = { id: r.lastInsertRowid };
+  }
+  return c ? c.id : null;
+}
+app.post('/api/shop/orders', shopKey, (req, res) => {
+  const o = req.body || {};
+  if (!o.shop || !o.number) return res.status(400).json({ error: 'shop, number' });
+  if (o.status && !ORDER_STATUSES.includes(o.status)) return res.status(400).json({ error: 'status: ' + ORDER_STATUSES.join('|') });
+  const row = { shop: String(o.shop).toUpperCase(), number: String(o.number), client_id: shopClient(o), source: 'shop', updated_at: Date.now(),
+    items: o.items ? JSON.stringify(o.items) : null, product: (o.items || []).map(i => i.title + (i.qty > 1 ? ' x' + i.qty : '')).join(', ') || o.product || null };
+  for (const k of ORDER_FIELDS) if (k in o) row[k] = o[k];
+  if (!row.created_at) row.created_at = Date.now();
+  const cols = Object.keys(row);
+  db.prepare(`INSERT INTO orders (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})
+    ON CONFLICT(shop,number) DO UPDATE SET ${cols.filter(c => !['shop', 'number'].includes(c)).map(c => `${c}=excluded.${c}`).join(',')}`).run(...cols.map(c => row[c]));
+  hub.bus.emit('update', {}); res.json({ ok: true });
+});
+app.post('/api/shop/orders/:shop/:number/status', shopKey, (req, res) => {
+  const b = req.body || {};
+  if (!ORDER_STATUSES.includes(b.status)) return res.status(400).json({ error: 'status: ' + ORDER_STATUSES.join('|') });
+  const r = db.prepare(`UPDATE orders SET status=?, paid_at=COALESCE(?,paid_at), issued_at=COALESCE(?,issued_at), payment_method=COALESCE(?,payment_method),
+    mono_invoice_id=COALESCE(?,mono_invoice_id), updated_at=? WHERE shop=? AND number=?`)
+    .run(b.status, b.paid_at || null, b.issued_at || null, b.payment_method || null, b.mono_invoice_id || null, Date.now(), req.params.shop.toUpperCase(), req.params.number);
+  if (!r.changes) return res.sendStatus(404);
+  hub.bus.emit('update', {}); res.json({ ok: true });
+});
 
 // ---- далі лише для залогінених
 app.use((req, res, next) => {
