@@ -54,9 +54,27 @@ app.use((req, res, next) => {
     if (!e) return;
     // поки картинки не скопійовані - тимчасово беремо з Хорошопу (MEDIA_FALLBACK=1)
     if (process.env.MEDIA_FALLBACK) return res.redirect(302, `https://${req.site.domain}${req.path}`);
-    next();
+    // Нової картинки ще нема на диску - докачуємо один раз з джерела (поки живий Хорошоп), далі віддаємо з диска
+    const src = req.site.cfg.mediaSource ?? (process.env.MEDIA_MIRROR === '0' ? '' : `https://${req.site.domain}`);
+    if (!src || !/^\/content\/images\//.test(req.path)) return next();
+    mirror(src + req.path, f).then((ok) => (ok ? res.sendFile(f, { maxAge: '30d' }) : next())).catch(() => next());
   });
 });
+const mirroring = new Map();
+function mirror(url, file) {
+  if (mirroring.has(file)) return mirroring.get(file);
+  const p = (async () => {
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (shop media mirror)' }, signal: AbortSignal.timeout(20000) });
+    const ct = r.headers.get('content-type') || '';
+    if (!r.ok || !/^image\//.test(ct)) return false;
+    const buf = Buffer.from(await r.arrayBuffer());
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file + '.tmp', buf); fs.renameSync(file + '.tmp', file);
+    return true;
+  })().finally(() => setTimeout(() => mirroring.delete(file), 60000));
+  mirroring.set(file, p);
+  return p;
+}
 
 // ---------- робот і sitemap ----------
 app.get('/robots.txt', (req, res) => {
@@ -225,11 +243,15 @@ function bundlesFor(site, page) {
 const pageAt = (site, p) => db.prepare('SELECT * FROM pages WHERE site=? AND path=? AND published=1').get(site.id, p);
 const cardsFor = (site, skus, lang) => skus.map((s) => productRow(site, s, lang)).filter((p) => p && p.path).map((p) => ({ ...p, name: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk }));
 
-function pager(base, page, pages) {
+function pager(base, page, pages, sort = '', lang = base.startsWith('/ru/') ? 'ru' : 'uk') {
   if (pages <= 1) return { html: '' };
-  const url = (n) => (n === 1 ? base : `${base}filter/page=${n}/`);
+  const q = sort ? `?sort=${sort}` : '';
+  const url = (n) => (n === 1 ? base : `${base}filter/page=${n}/`) + q;
+  const ru = lang === 'ru';
   let html = '<nav class="pager">';
+  html += page > 1 ? `<a class="pg-b" href="${url(page - 1)}">‹ ${ru ? 'Назад' : 'Назад'}</a>` : `<span class="pg-b off">‹ ${ru ? 'Назад' : 'Назад'}</span>`;
   for (let i = 1; i <= pages; i++) html += i === page ? `<b>${i}</b>` : `<a href="${url(i)}">${i}</a>`;
+  html += page < pages ? `<a class="pg-f" href="${url(page + 1)}">${ru ? 'Вперёд' : 'Вперед'} ›</a>` : `<span class="pg-f off">${ru ? 'Вперёд' : 'Вперед'} ›</span>`;
   return { html: html + '</nav>', prev: page > 1 ? url(page - 1) : null, next: page < pages ? url(page + 1) : null };
 }
 
@@ -284,13 +306,20 @@ app.get(/.*/, (req, res, next) => {
       return res.send(R.productPage(site, page, prod, reviews, related, siblings, bundlesFor(site, page)));
     }
     case 'category': {
-      const all = d.products || [];
+      const sort = ['price_asc', 'price_desc', 'name'].includes(req.query.sort) ? req.query.sort : '';
+      let all = cardsFor(site, d.products || [], page.lang);
+      // сортування як на Хорошопі; товари без наявності - в кінці
+      if (sort === 'price_asc') all.sort((a, b) => a.price - b.price);
+      if (sort === 'price_desc') all.sort((a, b) => b.price - a.price);
+      if (sort === 'name') all.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+      if (sort) all.sort((a, b) => (b.in_stock ? 1 : 0) - (a.in_stock ? 1 : 0));
       const per = site.cfg.perPage || 24;
       const pages = Math.max(1, Math.ceil(all.length / per));
       if (num > pages) return res.status(404).send(R.notFound(site, lang));
-      const pg = pager(page.path, num, pages);
-      const pageV = num > 1 ? { ...page, canonical: `https://${site.domain}${page.path}filter/page=${num}/`, path: `${page.path}filter/page=${num}/`, body_html: '' } : page;
-      return res.send(R.categoryPage(site, pageV, cardsFor(site, all.slice((num - 1) * per, num * per), page.lang), pg));
+      const pg = pager(page.path, num, pages, sort);
+      let pageV = num > 1 ? { ...page, canonical: `https://${site.domain}${page.path}filter/page=${num}/`, path: `${page.path}filter/page=${num}/`, body_html: '' } : page;
+      if (sort) pageV = { ...pageV, robots: 'noindex, follow' };
+      return res.send(R.categoryPage(site, pageV, all.slice((num - 1) * per, num * per), pg, sort));
     }
     case 'blog': {
       const arts = db.prepare(`SELECT * FROM pages WHERE site=? AND type='article' AND lang=? AND published=1 ORDER BY json_extract(data,'$.date') DESC`).all(site.id, page.lang);
@@ -301,9 +330,12 @@ app.get(/.*/, (req, res, next) => {
     case 'article': return res.send(R.articlePage(site, page));
     case 'home': {
       const hits = cardsFor(site, d.hits || [], page.lang);
-      const posts = db.prepare(`SELECT * FROM pages WHERE site=? AND type='article' AND lang=? AND published=1 ORDER BY json_extract(data,'$.date') DESC LIMIT 5`).all(site.id, page.lang);
-      const reviews = db.prepare('SELECT * FROM reviews WHERE site=? AND sku IS NULL AND approved=1 ORDER BY created_at DESC LIMIT 6').all(site.id);
-      return res.send(R.homePage(site, page, { hits, posts, reviews }));
+      // вкладка «Разом дешевше» - товари розділу комплектів (як акція global_action на Хорошопі)
+      const bp = site.cfg.homeBundlesPath && pageAt(site, (page.lang === 'ru' ? '/ru' : '') + site.cfg.homeBundlesPath);
+      const combos = bp ? cardsFor(site, J(bp.data, {}).products || [], page.lang).filter((p) => p.in_stock && p.name.includes('+')).slice(0, 15) : [];
+      const posts = db.prepare(`SELECT * FROM pages WHERE site=? AND type='article' AND lang=? AND published=1 ORDER BY json_extract(data,'$.date') DESC LIMIT 12`).all(site.id, page.lang);
+      const reviews = db.prepare('SELECT * FROM reviews WHERE site=? AND sku IS NULL AND approved=1 ORDER BY created_at DESC LIMIT 9').all(site.id);
+      return res.send(R.homePage(site, page, { hits, combos, posts, reviews }));
     }
     default: return res.send(R.staticPage(site, page));
   }

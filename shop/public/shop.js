@@ -36,9 +36,50 @@
     if (rb) { rb.parentNode.classList.add('open'); rb.remove(); }
     var ex = e.target.closest('[data-expand]');
     if (ex) ex.parentNode.classList.add('open');
-    var cb = e.target.closest('.btn-cat');
-    if (cb) cb.parentNode.classList.toggle('open');
+    var cb = e.target.closest('.btn-cat,[data-burger]');
+    if (cb) { var cbx = document.querySelector('.catalog-btn'); cbx.classList.toggle('open'); document.body.classList.toggle('menu-open', cbx.classList.contains('open') && innerWidth <= 768); }
+    else if (!e.target.closest('.catalog-menu')) { var o = document.querySelector('.catalog-btn.open'); if (o) { o.classList.remove('open'); document.body.classList.remove('menu-open'); } }
+    var ht = e.target.closest('[data-ht]');
+    if (ht && ht.tagName === 'BUTTON') { document.querySelectorAll('[data-ht]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-ht') === ht.getAttribute('data-ht')); }); initCars(); }
+    var cbt = e.target.closest('.car-b');
+    if (cbt) { var tr = cbt.parentNode.querySelector('.car-t'); tr.scrollBy({ left: (cbt.classList.contains('next') ? 1 : -1) * Math.max(200, tr.clientWidth - 40), behavior: 'smooth' }); }
+    var ch = e.target.closest('.chat-b');
+    if (ch) ch.parentNode.classList.toggle('open');
+    if (e.target.closest('[data-top]')) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (e.target.closest('[data-msearch]')) { document.body.classList.toggle('search-open'); var si = document.querySelector('.search input'); if (si && document.body.classList.contains('search-open')) si.focus(); }
+    var cc = e.target.closest('[data-copy-code]');
+    if (cc) { navigator.clipboard && navigator.clipboard.writeText(cc.getAttribute('data-copy-code')); cc.textContent = ru ? 'Скопировано' : 'Скопійовано'; }
+    var mr = e.target.closest('[data-more-rv]');
+    if (mr) { mr.previousElementSibling.classList.add('open'); mr.remove(); }
   });
+  // каталог: вкладки розділів при наведенні
+  document.querySelectorAll('.cm-t').forEach(function (t) {
+    t.addEventListener('mouseenter', function () {
+      var i = t.getAttribute('data-cm');
+      document.querySelectorAll('.cm-t,.cm-p').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-cm') === i); });
+    });
+  });
+  // сортування в розділі
+  var sortSel = document.querySelector('[data-sort]');
+  if (sortSel) sortSel.addEventListener('change', function () {
+    var base = location.pathname.replace(/filter\/page=\d+\/$/, '');
+    location.href = base + (sortSel.value ? '?sort=' + sortSel.value : '');
+  });
+  // каруселі: кнопки ‹ › неактивні на краях
+  function carState(c) {
+    var tr = c.querySelector('.car-t'), max = tr.scrollWidth - tr.clientWidth;
+    c.classList.toggle('no-scroll', max < 5);
+    c.querySelector('.car-b.prev').disabled = tr.scrollLeft < 5;
+    c.querySelector('.car-b.next').disabled = tr.scrollLeft > max - 5;
+  }
+  function initCars() { document.querySelectorAll('.car').forEach(function (c) { if (!c.dataset.ok) { c.dataset.ok = 1; c.querySelector('.car-t').addEventListener('scroll', function () { carState(c); }, { passive: true }); } carState(c); }); }
+  initCars(); window.addEventListener('resize', initCars); window.addEventListener('load', initCars);
+  // мобільна панель «Купити» - коли основна кнопка поза екраном
+  var mb = document.querySelector('.m-buy'), mainBuy = document.querySelector('.buy-row .btn');
+  if (mb && mainBuy && window.IntersectionObserver) new IntersectionObserver(function (es) { mb.classList.toggle('on', !es[0].isIntersecting && es[0].boundingClientRect.top < 0); }).observe(mainBuy);
+  // кнопка «вгору»
+  var up = document.querySelector('[data-top]');
+  if (up) window.addEventListener('scroll', function () { up.classList.toggle('on', scrollY > 600); }, { passive: true });
 
   // ---------- сторінка кошика ----------
   var box = document.getElementById('cart'), form = document.getElementById('checkout');
@@ -86,8 +127,18 @@
       if (e.target.closest('.x')) { p.remove(); sessionStorage.setItem('promo_x', 1); }
     });
   }
-  // автопрокрутка банерів
-  var bn = document.querySelector('.banners');
-  if (bn && bn.children.length > 1) setInterval(function () { if (document.hidden) return; var w = bn.clientWidth, x = bn.scrollLeft + w; bn.scrollTo({ left: x >= bn.scrollWidth - 5 ? 0 : x, behavior: 'smooth' }); }, 6000);
+  // банери: стрілки, крапки, автопрокрутка
+  var bw = document.querySelector('[data-banners]'), bn = bw && bw.querySelector('.bn-t');
+  if (bn && bn.children.length > 1) {
+    var n = bn.children.length, dots = bw.querySelectorAll('.bn-dots i');
+    var cur = function () { return Math.round(bn.scrollLeft / bn.clientWidth); };
+    var go = function (i) { i = (i + n) % n; bn.scrollTo({ left: i * bn.clientWidth, behavior: 'smooth' }); };
+    bn.addEventListener('scroll', function () { var c = cur(); dots.forEach(function (d, i) { d.classList.toggle('on', i === c); }); }, { passive: true });
+    bw.querySelector('.bn-a.prev').addEventListener('click', function () { go(cur() - 1); });
+    bw.querySelector('.bn-a.next').addEventListener('click', function () { go(cur() + 1); });
+    dots.forEach(function (d, i) { d.addEventListener('click', function () { go(i); }); });
+    var hover = false; bw.addEventListener('mouseenter', function () { hover = true; }); bw.addEventListener('mouseleave', function () { hover = false; });
+    setInterval(function () { if (!document.hidden && !hover) go(cur() + 1); }, 6000);
+  }
   count();
 })();

@@ -1,7 +1,46 @@
-// Оновлює конфіг сайту в базі з sites/<id>.json (без зміни сторінок і товарів)
+// Оновлює конфіг сайту в базі з sites/<id>.json (без зміни сторінок і товарів).
+// Також доливає ідемпотентні сіди: промокоди (лише нові коди) і SEO-текст головної (лише якщо порожній).
+// Запускається при кожному оновленні коду на сервері (shop-update).
 const fs = require('fs');
+const path = require('path');
 const { db } = require('../src/db');
 const [id, file] = process.argv.slice(2);
 const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
 const r = db.prepare('UPDATE sites SET config=?, name=? WHERE id=?').run(JSON.stringify(cfg), cfg.name || id, id);
 console.log(id, r.changes ? 'config updated' : 'site not found');
+if (!r.changes) process.exit(0);
+
+const seed = (n) => path.join(__dirname, '..', 'seed', `${id}-${n}.json`);
+if (fs.existsSync(seed('promo'))) {
+  let k = 0;
+  for (const c of JSON.parse(fs.readFileSync(seed('promo'), 'utf8')))
+    k += db.prepare('INSERT OR IGNORE INTO promo_codes(site,code,percent,active,expires) VALUES(?,?,?,1,?)').run(id, c.code, c.percent, c.expires || null).changes;
+  if (k) console.log('promo added', k);
+}
+if (fs.existsSync(seed('home-seo'))) {
+  for (const [p, html] of Object.entries(JSON.parse(fs.readFileSync(seed('home-seo'), 'utf8')))) {
+    const u = db.prepare("UPDATE pages SET body_html=? WHERE site=? AND path=? AND (body_html IS NULL OR body_html='')").run(html, id, p);
+    if (u.changes) console.log('home seo', p);
+  }
+}
+// Мініатюри статей для списків і мобільні банери головної (окремі картинки на Хорошопі)
+if (fs.existsSync(seed('media-extra'))) {
+  const mx = JSON.parse(fs.readFileSync(seed('media-extra'), 'utf8'));
+  const get = db.prepare('SELECT data FROM pages WHERE site=? AND path=?');
+  const put = db.prepare('UPDATE pages SET data=? WHERE site=? AND path=?');
+  let k = 0;
+  db.transaction(() => {
+    for (const [p, t] of Object.entries(mx.blogThumbs || {})) {
+      const row = get.get(id, p); if (!row) continue;
+      const d = JSON.parse(row.data || '{}'); if (d.thumb) continue;
+      d.thumb = t; put.run(JSON.stringify(d), id, p); k++;
+    }
+    for (const [p, list] of Object.entries(mx.mobileBanners || {})) {
+      const row = get.get(id, p); if (!row) continue;
+      const d = JSON.parse(row.data || '{}'); let ch = false;
+      (d.banners || []).forEach((b, i) => { if (!b.mimg && list[i]) { b.mimg = list[i]; ch = true; } });
+      if (ch) { put.run(JSON.stringify(d), id, p); k++; }
+    }
+  })();
+  if (k) console.log('media extra', k);
+}

@@ -56,22 +56,24 @@
      "path": "/windows-11/",
      "uk": "Windows 11",
      "ru": "Windows 11",
-     "img": "/content/images/47/50x50l80nn0/21055984206130.jpg"
+     "img": "/content/images/47/110x110l80nn0/21055984206130.jpg"
     },
     {
      "path": "/windows-10/",
      "uk": "Windows 10",
      "ru": "Windows 10",
-     "img": "/content/images/48/50x50l80nn0/71051059501222.jpg"
+     "img": "/content/images/48/110x110l80nn0/71051059501222.jpg"
     },
     {
      "path": "/windows-7/",
      "uk": "Windows 7",
      "ru": "Windows 7",
-     "img": "/content/images/49/50x50l80nn0/86076374022799.jpg"
+     "img": "/content/images/49/110x110l80nn0/86076374022799.jpg"
     }
    ],
-   "icon": "🖥"
+   "icon": "🖥",
+   "img": "/content/images/33/110x110l80nn0/35111410355670.jpg",
+   "front": true
   },
   {
    "path": "/ofisni-prohramy/",
@@ -82,28 +84,30 @@
      "path": "/office/",
      "uk": "Microsoft Office",
      "ru": "Microsoft Office",
-     "img": "/content/images/34/50x50l80nn0/92165475653549.jpg"
+     "img": "/content/images/34/110x110l80nn0/92165475653549.jpg"
     },
     {
      "path": "/visio/",
      "uk": "Visio",
      "ru": "Visio",
-     "img": "/content/images/35/50x50l80nn0/93164948466894.jpg"
+     "img": "/content/images/35/110x110l80nn0/93164948466894.jpg"
     },
     {
      "path": "/project/",
      "uk": "Project",
      "ru": "Project",
-     "img": "/content/images/36/50x50l80nn0/62730824058661.jpg"
+     "img": "/content/images/36/110x110l80nn0/62730824058661.jpg"
     },
     {
      "path": "/pdf-redaktory/",
      "uk": "PDF-редактори",
      "ru": "PDF-редакторы",
-     "img": "/content/images/1/50x50l80nn0/16946639292592.jpg"
+     "img": "/content/images/1/110x110l80nn0/16946639292592.jpg"
     }
    ],
-   "icon": "📄"
+   "icon": "📄",
+   "img": "/content/images/50/110x110l80nn0/43141631263875.jpg",
+   "front": true
   },
   {
    "path": "/antyvirusy/",
@@ -114,34 +118,36 @@
      "path": "/eset/",
      "uk": "ESET",
      "ru": "ESET",
-     "img": "/content/images/2/50x50l80nn0/59165541757583.jpg"
+     "img": "/content/images/2/110x110l80nn0/59165541757583.jpg"
     },
     {
      "path": "/avast/",
      "uk": "Avast",
      "ru": "Avast",
-     "img": "/content/images/3/50x50l80nn0/23712662399440.jpg"
+     "img": "/content/images/3/110x110l80nn0/23712662399440.jpg"
     },
     {
      "path": "/mcafee/",
      "uk": "McAfee",
      "ru": "McAfee",
-     "img": "/content/images/4/50x50l80nn0/32912881882461.jpg"
+     "img": "/content/images/4/110x110l80nn0/32912881882461.jpg"
     },
     {
      "path": "/inshi-antyvirusy/",
      "uk": "Інші антивіруси",
      "ru": "Другие антивирусы",
-     "img": "/content/images/5/50x50l80nn0/51868050766009.jpg"
+     "img": "/content/images/5/110x110l80nn0/51868050766009.jpg"
     },
     {
      "path": "/menedzhery-paroliv/",
      "uk": "Менеджери паролів",
      "ru": "Менеджеры паролей",
-     "img": "/content/images/6/50x50l80nn0/23240989325486.jpg"
+     "img": "/content/images/6/110x110l80nn0/23240989325486.jpg"
     }
    ],
-   "icon": "🛡"
+   "icon": "🛡",
+   "img": "/content/images/7/110x110l80nn0/76228778629226.jpg",
+   "front": true
   },
   {
    "path": "/vpn/",
@@ -152,10 +158,12 @@
      "path": "/vpn/",
      "uk": "VPN-сервіси",
      "ru": "VPN-сервисы",
-     "img": "/content/images/19/50x50l80nn0/77918256558335.jpg"
+     "img": "/content/images/19/110x110l80nn0/77918256558335.jpg"
     }
    ],
-   "icon": "🌐"
+   "icon": "🌐",
+   "img": "/content/images/38/110x110l80nn0/74975889536279.jpg",
+   "front": true
   },
   {
    "path": "/videoservisy-ta-stryminh/",
@@ -166,40 +174,42 @@
      "path": "/prime-video/",
      "uk": "Prime Video",
      "ru": "Prime Video",
-     "img": "/content/images/42/50x50l80nn0/39057909112901.jpg"
+     "img": "/content/images/42/110x110l80nn0/39057909112901.jpg"
     },
     {
      "path": "/netflix/",
      "uk": "Netflix",
      "ru": "Netflix",
-     "img": "/content/images/43/50x50l80nn0/57844132813737.jpg"
+     "img": "/content/images/43/110x110l80nn0/57844132813737.jpg"
     },
     {
      "path": "/disney/",
      "uk": "Disney+",
      "ru": "Disney+",
-     "img": "/content/images/44/50x50l80nn0/38151027306819.jpg"
+     "img": "/content/images/44/110x110l80nn0/38151027306819.jpg"
     },
     {
      "path": "/hbo-max/",
      "uk": "HBO Max",
      "ru": "HBO Max",
-     "img": "/content/images/45/50x50l80nn0/73817214466563.jpg"
+     "img": "/content/images/45/110x110l80nn0/73817214466563.jpg"
     },
     {
      "path": "/sweet-tv/",
      "uk": "Sweet TV",
      "ru": "Sweet TV",
-     "img": "/content/images/7/50x50l80nn0/32197838667598.jpg"
+     "img": "/content/images/7/110x110l80nn0/32197838667598.jpg"
     },
     {
      "path": "/spotify/",
      "uk": "Spotify",
      "ru": "Spotify",
-     "img": "/content/images/24/50x50l80nn0/87622530160808.jpg"
+     "img": "/content/images/24/110x110l80nn0/87622530160808.jpg"
     }
    ],
-   "icon": "📺"
+   "icon": "📺",
+   "img": "/content/images/8/110x110l80nn0/47187233435983.jpg",
+   "front": true
   },
   {
    "path": "/ai-servisy/",
@@ -210,10 +220,12 @@
      "path": "/ai-servisy/",
      "uk": "Усі ШІ-сервіси",
      "ru": "Все ИИ-сервисы",
-     "img": "/content/images/20/50x50l80nn0/82761237854420.jpg"
+     "img": "/content/images/20/110x110l80nn0/82761237854420.jpg"
     }
    ],
-   "icon": "✨"
+   "icon": "✨",
+   "img": "/content/images/37/110x110l80nn0/59132760552938.jpg",
+   "front": true
   },
   {
    "path": "/dyzain-i-kreatyv/",
@@ -224,22 +236,24 @@
      "path": "/hrafichnyi-dyzain/",
      "uk": "Графічний дизайн",
      "ru": "Графический дизайн",
-     "img": "/content/images/10/50x50l80nn0/29051048422381.jpg"
+     "img": "/content/images/10/110x110l80nn0/29051048422381.jpg"
     },
     {
      "path": "/video-ta-montazh/",
      "uk": "Відео та монтаж",
      "ru": "Видео и монтаж",
-     "img": "/content/images/11/50x50l80nn0/86989068987481.jpg"
+     "img": "/content/images/11/110x110l80nn0/86989068987481.jpg"
     },
     {
      "path": "/3d-ta-proiektuvannia/",
      "uk": "3D та проєктування",
      "ru": "3D и проектирование",
-     "img": "/content/images/12/50x50l80nn0/92509625148282.jpg"
+     "img": "/content/images/12/110x110l80nn0/92509625148282.jpg"
     }
    ],
-   "icon": "🎨"
+   "icon": "🎨",
+   "img": "/content/images/40/110x110l80nn0/49947643924305.jpg",
+   "front": true
   },
   {
    "path": "/utylity/",
@@ -250,22 +264,24 @@
      "path": "/viddalenyi-dostup/",
      "uk": "Віддалений доступ",
      "ru": "Удалённый доступ",
-     "img": "/content/images/39/50x50l80nn0/29734274398691.jpg"
+     "img": "/content/images/39/110x110l80nn0/29734274398691.jpg"
     },
     {
      "path": "/ochyshchennia-ta-optymizatsiia/",
      "uk": "Очищення та оптимізація ПК",
      "ru": "Очистка и оптимизация ПК",
-     "img": "/content/images/14/50x50l80nn0/60766155606002.jpg"
+     "img": "/content/images/14/110x110l80nn0/60766155606002.jpg"
     },
     {
      "path": "/vidnovlennia-danykh-i-bekap/",
      "uk": "Відновлення даних і бекап",
      "ru": "Восстановление данных и бэкап",
-     "img": "/content/images/15/50x50l80nn0/80660053749102.jpg"
+     "img": "/content/images/15/110x110l80nn0/80660053749102.jpg"
     }
    ],
-   "icon": "🔧"
+   "icon": "🔧",
+   "img": "/content/images/9/110x110l80nn0/86999613844706.jpg",
+   "front": true
   },
   {
    "path": "/servery-ta-rozrobka/",
@@ -276,22 +292,24 @@
      "path": "/visual-studio/",
      "uk": "Visual Studio",
      "ru": "Visual Studio",
-     "img": "/content/images/41/50x50l80nn0/96625698816506.jpg"
+     "img": "/content/images/41/110x110l80nn0/96625698816506.jpg"
     },
     {
      "path": "/windows-server/",
      "uk": "Windows Server",
      "ru": "Windows Server",
-     "img": "/content/images/16/50x50l80nn0/68562695135273.jpg"
+     "img": "/content/images/16/110x110l80nn0/68562695135273.jpg"
     },
     {
      "path": "/sql-server/",
      "uk": "SQL Server",
      "ru": "SQL Server",
-     "img": "/content/images/17/50x50l80nn0/59316001433286.jpg"
+     "img": "/content/images/17/110x110l80nn0/59316001433286.jpg"
     }
    ],
-   "icon": "🗄"
+   "icon": "🗄",
+   "img": "/content/images/6/110x110l80nn0/18338695130075.jpg",
+   "front": true
   },
   {
    "path": "/vyvchennia-mov/",
@@ -302,10 +320,12 @@
      "path": "/vyvchennia-mov/",
      "uk": "Duolingo",
      "ru": "Duolingo",
-     "img": "/content/images/21/50x50l80nn0/52798885260261.jpg"
+     "img": "/content/images/21/110x110l80nn0/52798885260261.jpg"
     }
    ],
-   "icon": "🗣"
+   "icon": "🗣",
+   "img": "/content/images/8/110x110l80nn0/49542722136061.jpg",
+   "front": true
   },
   {
    "path": "/marketynh-i-seo/",
@@ -316,10 +336,12 @@
      "path": "/marketynh-i-seo/",
      "uk": "Semrush",
      "ru": "Semrush",
-     "img": "/content/images/22/50x50l80nn0/67140329927470.jpg"
+     "img": "/content/images/22/110x110l80nn0/67140329927470.jpg"
     }
    ],
-   "icon": "📈"
+   "icon": "📈",
+   "img": "/content/images/9/110x110l80nn0/49534520870540.jpg",
+   "front": true
   },
   {
    "path": "/ihry/",
@@ -330,19 +352,19 @@
      "path": "/xbox-game-pass/",
      "uk": "Xbox Game Pass",
      "ru": "Xbox Game Pass",
-     "img": "/content/images/26/50x50l80nn0/16465098714579.jpg"
+     "img": "/content/images/26/110x110l80nn0/16465098714579.jpg"
     },
     {
      "path": "/roblox/",
      "uk": "Roblox",
      "ru": "Roblox",
-     "img": "/content/images/27/50x50l80nn0/24964132058170.jpg"
+     "img": "/content/images/27/110x110l80nn0/24964132058170.jpg"
     },
     {
      "path": "/discord-nitro/",
      "uk": "Discord Nitro",
      "ru": "Discord Nitro",
-     "img": "/content/images/28/50x50l80nn0/28704907707637.jpg"
+     "img": "/content/images/28/110x110l80nn0/28704907707637.jpg"
     }
    ],
    "icon": "🎮"
@@ -360,8 +382,8 @@
   "ru": "независимый магазин лицензионных ключей. Все права защищены."
  },
  "guarantee": {
-  "uk": "<b>✔ Гарантія активації 100%</b><br>Ключ не активується - замінимо або повернемо кошти. Якщо активація злетить протягом 12 місяців, замінимо безкоштовно.<br><span class=\"muted\">✓ {DELIVERY} &nbsp; ✓ Робочий ключ з гарантією &nbsp; ✓ Роман допоможе з активацією</span>",
-  "ru": "<b>✔ Гарантия активации 100%</b><br>Ключ не активируется - заменим или вернём деньги. Если активация слетит в течение 12 месяцев, заменим бесплатно.<br><span class=\"muted\">✓ {DELIVERY} &nbsp; ✓ Рабочий ключ с гарантией &nbsp; ✓ Роман поможет с активацией</span>"
+  "uk": "<b class=\"g-t\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#i-shield\"/></svg>Гарантія активації 100%</b><br>Ключ не активується - замінимо або повернемо кошти. Якщо активація злетить протягом 12 місяців, замінимо безкоштовно.<br><span class=\"g-c\">✓ {DELIVERY} &nbsp; ✓ Робочий ключ з гарантією &nbsp; ✓ Роман допоможе з активацією</span>",
+  "ru": "<b class=\"g-t\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#i-shield\"/></svg>Гарантия активации 100%</b><br>Ключ не активируется - заменим или вернём деньги. Если активация слетит в течение 12 месяцев, заменим бесплатно.<br><span class=\"g-c\">✓ {DELIVERY} &nbsp; ✓ Рабочий ключ с гарантией &nbsp; ✓ Роман поможет с активацией</span>"
  },
  "promoBanner": {
   "code": "SMART10",
@@ -383,27 +405,32 @@
   {
    "icon": "💳",
    "uk": "Оплата карткою онлайн",
-   "ru": "Оплата картой онлайн"
+   "ru": "Оплата картой онлайн",
+   "img": "/content/images/2/160x160l80nn0/89000409474802.jpg"
   },
   {
    "icon": "⇄",
    "uk": "Обмін та повернення",
-   "ru": "Обмен и возврат"
+   "ru": "Обмен и возврат",
+   "img": "/content/images/3/160x160l80nn0/66413619122349.jpg"
   },
   {
    "icon": "✉",
    "uk": "Швидка доставка",
-   "ru": "Быстрая доставка"
+   "ru": "Быстрая доставка",
+   "img": "/content/images/4/160x160l80nn0/43097985977912.jpg"
   },
   {
    "icon": "🛡",
    "uk": "Гарантія якості",
-   "ru": "Гарантия качества"
+   "ru": "Гарантия качества",
+   "img": "/content/images/5/160x160l80nn0/50825403766992.jpg"
   },
   {
    "icon": "🛍",
    "uk": "Замовлення без реєстрації",
-   "ru": "Заказ без регистрации"
+   "ru": "Заказ без регистрации",
+   "img": "/content/images/6/160x160l80nn0/93442413055280.jpg"
   }
  ],
  "bundles": {
@@ -463,5 +490,7 @@
    ]
   },
   "visible": 4
- }
+ },
+ "logoWhite": "/content/images/2/200x100l90nn0/76625840228878.jpg",
+ "homeBundlesPath": "/windows/"
 }

@@ -25,6 +25,30 @@ function plural(n, a, b, c) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 
 // Шлях сторінки для іншої мови: /slug/ <-> /ru/slug/
 const langPath = (p, lang) => (lang === 'ru' ? (p.startsWith('/ru/') ? p : '/ru' + p) : (p.startsWith('/ru/') ? p.slice(3) : p));
 
+// Власні SVG-іконки (спрайт вбудовується в кожну сторінку один раз)
+const ICONS = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-basket" viewBox="0 0 32 32"><path d="M4 12h24l-2.6 13.2A3 3 0 0 1 22.5 28h-13a3 3 0 0 1-2.9-2.8z" fill="currentColor"/><path d="M10 13 14 5M22 13 18 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/><rect x="2" y="10" width="28" height="4" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-grid" viewBox="0 0 16 16"><rect x="1" y="1" width="6" height="6" rx="2" fill="currentColor"/><rect x="9" y="1" width="6" height="6" rx="2" fill="currentColor"/><rect x="1" y="9" width="6" height="6" rx="2" fill="currentColor"/><rect x="9" y="9" width="6" height="6" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-down" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-right" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-left" viewBox="0 0 16 16"><path d="m10 3-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M1.5 8h13M8 1c2 2 2.8 4.3 2.8 7S10 13 8 15C6 13 5.2 10.7 5.2 8S6 3 8 1z" fill="none" stroke="#1f1d5c" stroke-width="1.1"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" fill="currentColor"/></symbol>
+<symbol id="i-viber" viewBox="0 0 24 24"><path d="M12 2C7 2 3.5 3.3 3.5 10c0 3.3 1 5.3 2.8 6.4V20c0 .6.7.9 1.1.5l2.6-2.6c.6.1 1.3.1 2 .1 5 0 8.5-1.3 8.5-8S17 2 12 2z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.2 7.2c.3-.2.7-.2.9.1l.9 1.3c.2.3.1.7-.1.9l-.5.4c.4 1 1.2 1.8 2.2 2.3l.4-.5c.2-.3.6-.3.9-.1l1.3.9c.3.2.4.6.1.9-.6.9-1.4 1.2-2.4.8a7.6 7.6 0 0 1-4.3-4.3c-.3-.9 0-1.7.6-2.7z" fill="currentColor"/></symbol>
+<symbol id="i-telegram" viewBox="0 0 24 24"><path d="M21.5 3.5 2.8 10.7c-1 .4-1 1.1-.1 1.4l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.3-1.5zM8.9 13.2l9.3-5.9c.4-.3.8-.1.5.2l-7.6 6.9-.3 3.3z" fill="currentColor"/></symbol>
+<symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.8 7.3c.2-.4.5-.4.7-.4h.6c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2.1 1.3 2.4 1.4.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3.1.2.1.8-.2 1.5-.3.7-1.5 1.4-2.1 1.4-.5.1-1.2.2-3.8-.9-3.2-1.4-5.2-4.6-5.4-4.8-.2-.2-1.3-1.7-1.3-3.2 0-1.5.8-2.3 1.1-2.6z" fill="currentColor"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m3 6.5 9 6.5 9-6.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-mobile" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="18.5" r="1.1" fill="currentColor"/></symbol>
+<symbol id="i-user" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="#e6e6ee"/><circle cx="16" cy="13" r="5.5" fill="#fff"/><path d="M6 28c1.5-5.5 5.4-8 10-8s8.5 2.5 10 8z" fill="#fff"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="currentColor"/><circle cx="8" cy="11" r="1.4" fill="#534ab7"/><circle cx="12" cy="11" r="1.4" fill="#534ab7"/><circle cx="16" cy="11" r="1.4" fill="#534ab7"/></symbol>
+<symbol id="i-up" viewBox="0 0 16 16"><path d="m3 10 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 1.5h5.5L13 5v9.5H4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9.5 1.5V5H13" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 1 2.5 3v4.2c0 3.4 2.3 6.3 5.5 7.3 3.2-1 5.5-3.9 5.5-7.3V3z" fill="#17b260"/><path d="m5.3 8 1.9 1.9 3.6-3.7" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-close" viewBox="0 0 16 16"><path d="m3.5 3.5 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>`;
+const ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+
 function head(site, page, extra = '') {
   const cfg = site.cfg;
   const og = J(page.og, {});
@@ -68,17 +92,21 @@ function tags(cfg) {
 function header(site, page) {
   const cfg = site.cfg, L = T[page.lang] || T.uk, lang = page.lang;
   const top = (cfg.topMenu || []).map((m) => `<a href="${esc(langPath(m.path, lang))}">${esc(m[lang] || m.uk)}</a>`).join('');
-  const cats = (cfg.catalog || []).map((c) => `
-    <div class="cat-i"><a class="cat-l1" href="${esc(langPath(c.path, lang))}">${esc(c[lang] || c.uk)}</a>
-    ${c.children && c.children.length ? `<div class="cat-l2">${c.children.map((s) => `<a href="${esc(langPath(s.path, lang))}">${esc(s[lang] || s.uk)}</a>`).join('')}</div>` : ''}</div>`).join('');
-  return `<body class="${lang === 'ru' ? 'ru-RU' : 'ua-UA'}">
+  // Каталог: зліва розділи, справа підрозділи наведеного (як вкладки на Хорошопі)
+  const cats = cfg.catalog || [];
+  const tabs = cats.map((c, i) => `<a class="cm-t${i ? '' : ' on'}" data-cm="${i}" href="${esc(langPath(c.path, lang))}">${esc(c[lang] || c.uk)}${(c.children || []).length ? ic('right') : ''}</a>`).join('');
+  const panes = cats.map((c, i) => `<div class="cm-p${i ? '' : ' on'}" data-cm="${i}"><a class="cm-all" href="${esc(langPath(c.path, lang))}">${esc(c[lang] || c.uk)}</a>${(c.children || []).map((s) => `<a href="${esc(langPath(s.path, lang))}">${esc(s[lang] || s.uk)}</a>`).join('')}</div>`).join('');
+  const home = lang === 'ru' ? '/ru/' : '/';
+  return `<body class="${lang === 'ru' ? 'ru-RU' : 'ua-UA'} t-${esc(page.type || 'page')}">${ICONS}
 <div class="topbar"><div class="wrap topbar-in"><nav class="topbar-menu">${top}</nav>
-<div class="langs"><a class="${lang === 'uk' ? 'on' : ''}" href="${esc(langPath(page.path, 'uk'))}">Укр</a><a class="${lang === 'ru' ? 'on' : ''}" href="${esc(langPath(page.path, 'ru'))}">Рус</a></div></div></div>
+<div class="langs">${ic('globe')}<a class="${lang === 'uk' ? 'on' : ''}" href="${esc(langPath(page.path, 'uk'))}">Укр</a><a class="${lang === 'ru' ? 'on' : ''}" href="${esc(langPath(page.path, 'ru'))}">Рус</a></div></div></div>
 <header class="header"><div class="wrap header-in">
-<a class="logo" href="${lang === 'ru' ? '/ru/' : '/'}"><img src="${esc(cfg.logo || '/static/logo.svg')}" alt="${esc(site.name)}" width="160" height="40"></a>
-<div class="catalog-btn"><button type="button" class="btn-cat" aria-expanded="false">▦ ${L.catalog} ▾</button><div class="catalog-menu">${cats}</div></div>
-<form class="search" action="${lang === 'ru' ? '/ru' : ''}/search/" method="get"><input name="q" placeholder="${L.search}" autocomplete="off"><button aria-label="search">⌕</button></form>
-<a class="cart-link" href="${lang === 'ru' ? '/ru' : ''}/cart/"><span class="cart-ico">🛒</span><span class="cart-n" data-cart-count></span> ${L.cart}</a>
+<button type="button" class="burger" aria-label="menu" data-burger><i></i><i></i><i></i></button>
+<a class="logo" href="${home}"><img src="${esc(cfg.logo || '/static/logo.svg')}" alt="${esc(site.name)}" width="200" height="100"></a>
+<button type="button" class="m-search" aria-label="${L.search}" data-msearch>${ic('search')}</button>
+<div class="catalog-btn"><button type="button" class="btn-cat" aria-expanded="false">${ic('grid', 'g')}<span>${L.catalog}</span>${ic('down', 'd')}</button><div class="catalog-menu"><div class="cm-head"><b>${L.catalog}</b><button type="button" class="cm-x" aria-label="close" data-burger>${ic('close')}</button></div><div class="cm-tabs">${tabs}</div><div class="cm-panes">${panes}</div><nav class="cm-extra">${top}<div class="cm-langs"><a class="${lang === 'uk' ? 'on' : ''}" href="${esc(langPath(page.path, 'uk'))}">Українська</a><a class="${lang === 'ru' ? 'on' : ''}" href="${esc(langPath(page.path, 'ru'))}">Русский</a></div></nav></div></div>
+<form class="search" action="${lang === 'ru' ? '/ru' : ''}/search/" method="get"><input name="q" placeholder="${L.search}" aria-label="${L.search}" autocomplete="off"><button aria-label="${L.search}">${ic('search')}</button></form>
+<a class="cart-link" href="${lang === 'ru' ? '/ru' : ''}/cart/">${ic('basket', 'b')}<span class="cart-n" data-cart-count></span><span class="cart-t">${L.cart}</span></a>
 </div></header>
 <main class="main wrap">`;
 }
@@ -87,13 +115,24 @@ function footer(site, page) {
   const cfg = site.cfg, lang = page.lang;
   const c = cfg.contacts || {};
   const ru = lang === 'ru';
+  const tel = c.phone ? c.phone.replace(/[^+\d]/g, '') : '';
   return `</main>
 <footer class="footer"><div class="wrap footer-in">
-<div><img class="flogo" src="${esc(cfg.logoWhite || cfg.logo || '')}" alt="${esc(site.name)}" width="200" height="50"><p>© ${new Date().getFullYear()} ${esc(site.name)} — ${esc((cfg.footerText || {})[lang] || (cfg.footerText || {}).uk || '')}</p></div>
-<div><b>${ru ? 'Каталог' : 'Каталог'}</b>${(cfg.catalog || []).map((m) => `<a href="${esc(langPath(m.path, lang))}">${esc(m[lang] || m.uk)}</a>`).join('')}</div>
-<div><b>${ru ? 'Клиентам' : 'Клієнтам'}</b>${(cfg.topMenu || []).map((m) => `<a href="${esc(langPath(m.path, lang))}">${esc(m[lang] || m.uk)}</a>`).join('')}</div>
-<div><b>${ru ? 'Контактная информация' : 'Контактна інформація'}</b>${c.phone ? `<a href="tel:${esc(c.phone.replace(/[^+\d]/g, ''))}">${esc(c.phone)}</a>` : ''}${c.viber ? `<a href="${esc(c.viber)}">Viber</a>` : ''}${c.whatsapp ? `<a href="${esc(c.whatsapp)}">WhatsApp</a>` : ''}${c.telegram ? `<a href="${esc(c.telegram)}">@${esc(c.telegram.split('/').pop())}</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</div>
-</div></footer>
+<div class="f-main"><a href="${ru ? '/ru/' : '/'}"><img class="flogo" src="${esc(cfg.logoWhite || cfg.logo || '')}" alt="${esc(site.name)}" width="200" height="100" loading="lazy"></a>
+<p class="f-copy">© ${new Date().getFullYear()} ${esc(site.name)} — ${esc((cfg.footerText || {})[lang] || (cfg.footerText || {}).uk || '')}</p></div>
+<div class="f-col"><b>Каталог</b>${(cfg.catalog || []).map((m) => `<a href="${esc(langPath(m.path, lang))}">${esc(m[lang] || m.uk)}</a>`).join('')}</div>
+<div class="f-col"><b>${ru ? 'Клиентам' : 'Клієнтам'}</b>${(cfg.topMenu || []).map((m) => `<a href="${esc(langPath(m.path, lang))}">${esc(m[lang] || m.uk)}</a>`).join('')}</div>
+<div class="f-col f-contacts"><b>${ru ? 'Контактная информация' : 'Контактна інформація'}</b><div class="f-cc">
+<div>${c.phone ? `<a href="tel:${esc(tel)}">${ic('phone')}${esc(c.phone)}</a>` : ''}</div>
+<div>${c.viber ? `<a href="${esc(c.viber)}">${ic('viber')}Viber</a>` : ''}${c.whatsapp ? `<a href="${esc(c.whatsapp)}">${ic('whatsapp')}WhatsApp</a>` : ''}${c.telegram ? `<a href="${esc(c.telegram)}">${ic('telegram')}@${esc(c.telegram.split('/').pop())}</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}">${ic('mail')}${esc(c.email)}</a>` : ''}</div>
+</div></div>
+</div>
+<div class="wrap f-m"><nav>${(cfg.topMenu || []).filter((m) => !/kontakt|yak-aktyv/.test(m.path)).map((m) => `<a href="${esc(langPath(m.path, lang))}">${esc((m[lang] || m.uk).replace(/\s*Smart Keys$/, '').replace(/^Про компанію$/, 'Про компанію'))}</a>`).join('')}</nav>
+<div class="f-ic">${tel ? `<a href="tel:${esc(tel)}" aria-label="phone">${ic('phone')}</a>` : ''}${c.viber ? `<a href="${esc(c.viber)}" aria-label="Viber">${ic('viber')}</a>` : ''}${c.telegram ? `<a href="${esc(c.telegram)}" aria-label="Telegram">${ic('telegram')}</a>` : ''}${c.whatsapp ? `<a href="${esc(c.whatsapp)}" aria-label="WhatsApp">${ic('whatsapp')}</a>` : ''}</div>
+${c.email ? `<a class="f-mail" href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<p>© ${new Date().getFullYear()} ${esc(site.name)} — ${esc((cfg.footerText || {})[lang] || (cfg.footerText || {}).uk || '')}</p></div></footer>
+<div class="chat" data-chat><div class="chat-l">${c.telegram ? `<a href="${esc(c.telegram)}" class="ch-tg" target="_blank" rel="noopener">${ic('telegram')}<span>Telegram</span></a>` : ''}${c.viber ? `<a href="${esc(c.viber)}" class="ch-vb">${ic('viber')}<span>Viber</span></a>` : ''}${c.whatsapp ? `<a href="${esc(c.whatsapp)}" class="ch-wa" target="_blank" rel="noopener">${ic('whatsapp')}<span>WhatsApp</span></a>` : ''}${tel ? `<a href="tel:${esc(tel)}" class="ch-ph">${ic('phone')}<span>${esc(c.phone)}</span></a>` : ''}</div>
+<button type="button" class="chat-b" aria-label="${ru ? 'Написать нам' : 'Написати нам'}">${ic('chat', 'o')}${ic('close', 'x')}</button></div>
+<button type="button" class="to-top" aria-label="up" data-top>${ic('up')}</button>
 <script>window.SHOP=${JSON.stringify({ lang, site: site.id, promo: cfg.promoBanner || null })}</script>
 <script src="/static/shop.js?v=${site.v}" defer></script>
 ${cfg.bodyEnd || ''}
@@ -109,7 +148,7 @@ function crumbs(page) {
   }).join('<i>›</i>')}</nav>`;
 }
 
-function stars(v) { const n = Math.round(Number(v) || 0); return `<span class="stars" aria-label="${n}/5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`; }
+function stars(v) { const n = Math.round(Number(v) || 0); return `<span class="stars" aria-label="${n}/5"><b style="width:${n * 20}%">★★★★★</b>★★★★★</span>`; }
 
 function fmtDate(iso, lang) {
   if (!iso) return '';
@@ -119,25 +158,38 @@ function fmtDate(iso, lang) {
   const k = new Date(d.getTime() + 2 * 3600e3); // Київ (зима); для відображення достатньо
   return `${p(k.getUTCDate())}.${p(k.getUTCMonth() + 1)}.${k.getUTCFullYear()} ${lang === 'ru' ? 'в' : 'в'} ${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`;
 }
+const dateLong = (iso, lang) => (iso ? new Date(iso).toLocaleDateString(lang === 'ru' ? 'ru-UA' : 'uk-UA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Kyiv' }).replace(/\s*р\.$/, '').replace(/\s*г\.$/, '') : '');
 
 function reviewsBlock(list, lang, withSchema) {
   return list.map((r) => `<div class="review"${withSchema ? ' itemprop="review" itemscope itemtype="https://schema.org/Review"' : ''}>
-<div class="review-h"><b${withSchema ? ' itemprop="author" itemscope itemtype="https://schema.org/Person"' : ''}>${withSchema ? `<span itemprop="name">${esc(r.author)}</span>` : esc(r.author)}</b>
-<span class="muted">${fmtDate(r.created_at, lang)}</span>${stars(r.rating || 5)}</div>
+<div class="review-h"><svg class="ava" aria-hidden="true"><use href="#i-user"/></svg><div><div class="review-n"><b${withSchema ? ' itemprop="author" itemscope itemtype="https://schema.org/Person"' : ''}>${withSchema ? `<span itemprop="name">${esc(r.author)}</span>` : esc(r.author)}</b>${stars(r.rating || 5)}</div>
+<div class="review-d">${fmtDate(r.created_at, lang)}</div></div></div>
 ${withSchema ? `<meta itemprop="datePublished" content="${esc(r.created_at)}"><span itemprop="reviewRating" itemscope itemtype="https://schema.org/Rating"><meta itemprop="worstRating" content="1"><meta itemprop="ratingValue" content="${r.rating || 5}"><meta itemprop="bestRating" content="5"></span>` : ''}
 <div class="review-t"${withSchema ? ' itemprop="reviewBody"' : ''}>${esc(r.text)}</div></div>`).join('');
 }
+
+// Стікери: у базі бувають і укр., і рос. назви - показуємо мовою сторінки, «Комплект» вище «Хіт», як на Хорошопі
+const STICK = { 'хіт': 'hit', 'хит': 'hit', 'комплект': 'set', 'новинка': 'new', 'акція': 'sale', 'акция': 'sale' };
+const STICK_T = { hit: { uk: 'Хіт', ru: 'Хит' }, set: { uk: 'Комплект', ru: 'Комплект' }, new: { uk: 'Новинка', ru: 'Новинка' }, sale: { uk: 'Акція', ru: 'Акция' } };
+const STICK_O = ['set', 'sale', 'new', 'hit'];
+const stickers = (st, lang = 'uk') => {
+  const ks = [...new Set(st.map((s) => STICK[String(s).toLowerCase()] || String(s)))].sort((a, b) => STICK_O.indexOf(a) - STICK_O.indexOf(b));
+  return ks.length ? `<span class="stk">${ks.map((k) => `<i class="stk-${STICK_T[k] ? k : 'x'}">${esc(STICK_T[k] ? STICK_T[k][lang] || STICK_T[k].uk : k)}</i>`).join('')}</span>` : '';
+};
 
 function card(p, lang) {
   const L = T[lang] || T.uk;
   const img = J(p.images, [])[0];
   const st = J(p.stickers, []);
   return `<div class="card">
-<a class="card-img" href="${esc(p.path)}">${st.length ? `<span class="sticker">${esc(st[0])}</span>` : ''}${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}" width="300" height="300">` : ''}</a>
+<a class="card-img" href="${esc(p.path)}">${stickers(st, lang)}${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}" width="252" height="252">` : ''}</a>
 <a class="card-title" href="${esc(p.path)}">${esc(p.name)}</a>
 <div class="card-foot"><span class="price">${p.old_price ? `<s>${money(p.old_price)}</s> ` : ''}${money(p.price)}</span>
-${p.in_stock ? `<button class="btn btn-sm" data-add="${esc(p.sku)}">${L.addToCart}</button>` : `<span class="muted">${L.outOfStock}</span>`}</div></div>`;
+${p.in_stock ? `<button class="btn btn-sm" data-add="${esc(p.sku)}">${L.addToCart}</button>` : `<span class="na">${L.outOfStock}</span>`}</div></div>`;
 }
+
+// Горизонтальна стрічка з кнопками ‹ ›
+const carousel = (cls, inner) => `<div class="car ${cls}"><button type="button" class="car-b prev" aria-label="prev">${ic('left')}</button><div class="car-t">${inner}</div><button type="button" class="car-b next" aria-label="next">${ic('right')}</button></div>`;
 
 function variants(d, page, siblings) {
   const mods = d.mods || [];
@@ -166,7 +218,7 @@ ${hidden > 0 ? `<button type="button" class="more" data-rd>${ru ? 'Показа�
 }
 
 function productPage(site, page, prod, reviews, related, siblings = [], bundles = null) {
-  const L = T[page.lang] || T.uk, lang = page.lang;
+  const L = T[page.lang] || T.uk, lang = page.lang, ru = lang === 'ru';
   const d = J(page.data, {});
   const imgs = J(prod.images, []);
   const st = J(prod.stickers, []);
@@ -174,40 +226,43 @@ function productPage(site, page, prod, reviews, related, siblings = [], bundles 
   const rating = reviews.length ? (reviews.reduce((a, r) => a + (r.rating || 5), 0) / reviews.length).toFixed(1) : null;
   const manual = prod.delivery === 'manual';
   const guarantee = (site.cfg.guarantee || {})[lang] || (site.cfg.guarantee || {}).uk;
+  const shown = 5;
   return head(site, page) + header(site, page) + `
 <div class="product" itemscope itemtype="https://schema.org/Product">
-<section class="box product-header">${crumbs(page)}
-<div class="ph-row"><h1 itemprop="name">${esc(page.h1)}</h1><div class="sku"><span class="muted">${L.sku}</span><br>${esc(prod.sku)}</div></div>
-<div class="ph-meta">${prod.in_stock ? `<span class="ok">${L.inStock}</span>` : `<span class="no">${L.outOfStock}</span>`}${rating ? ` ${stars(rating)} <a href="#reviews">${L.reviewsN(reviews.length)}</a>` : ''}</div>
+<section class="grp product-header">${crumbs(page)}
+<div class="ph-row"><h1 itemprop="name">${esc(page.h1)}</h1><div class="sku"><span>${L.sku}</span>${esc(prod.sku)}</div></div>
+<div class="ph-meta">${prod.in_stock ? `<span class="ok">${L.inStock}</span>` : `<span class="no">${L.outOfStock}</span>`}${rating ? `<a class="ph-rate" href="#reviews">${stars(rating)}<span>${L.reviewsN(reviews.length)}</span></a>` : ''}</div>
 <meta itemprop="sku" content="${esc(prod.sku)}"><meta itemprop="mpn" content="no-content">
 ${d.category ? `<meta itemprop="category" content="${esc(d.category)}">` : ''}
 ${prod.brand ? `<div itemprop="brand" itemscope itemtype="https://schema.org/Brand"><meta itemprop="name" content="${esc(prod.brand)}"></div>` : ''}
 ${rating ? `<div itemprop="aggregateRating" itemscope itemtype="https://schema.org/AggregateRating"><meta itemprop="ratingValue" content="${rating}"><meta itemprop="worstRating" content="1"><meta itemprop="bestRating" content="5"><meta itemprop="reviewCount" content="${reviews.length}"></div>` : ''}
 </section>
 <div class="product-grid">
-<div class="pcol">
-<section class="gallery">${st.map((s) => `<span class="sticker">${esc(s)}</span>`).join('')}${imgs[0] ? `<img itemprop="image" src="${esc(imgs[0])}" alt="${esc(page.h1)}" width="600" height="600">` : ''}</section>
-<section class="box"><h2 class="box-h">${L.description}</h2><div class="text" itemprop="description">${page.body_html || ''}</div></section>
+<div class="pcol pcol-l">
+<section class="gallery">${stickers(st, lang)}${imgs[0] ? `<img itemprop="image" src="${esc(imgs[0])}" alt="${esc(page.h1)}" width="476" height="476">` : ''}</section>
+<section class="grp pdesc"><h2 class="grp-h">${L.description}</h2><div class="text" itemprop="description">${page.body_html || ''}</div><button type="button" class="more p-desc-more" data-expand>${ru ? 'Читать полностью' : 'Читати повністю'}</button></section>
 </div>
-<div class="pcol">
-<section class="box buy" data-sku="${esc(prod.sku)}">
+<div class="pcol pcol-r">
+<section class="grp buy" data-sku="${esc(prod.sku)}">
 <div itemprop="offers" itemscope itemtype="https://schema.org/Offer">
 <div class="big-price">${prod.old_price ? `<s>${money(prod.old_price)}</s> ` : ''}${money(prod.price)}</div>
 <meta itemprop="price" content="${prod.price}"><meta itemprop="priceCurrency" content="UAH">
 <link itemprop="url" href="${esc(abs(page.path))}"><link itemprop="availability" href="https://schema.org/${prod.in_stock ? 'InStock' : 'OutOfStock'}">
 </div>
-<span class="chip">🗎 ${L.digital}</span><hr>
+<span class="chip">${ic('doc')}${L.digital}</span><hr>
 ${variants(d, page, siblings)}
-${prod.in_stock ? `<div class="buy-row"><div class="qty"><button type="button" data-q="-1">−</button><input value="1" inputmode="numeric" data-qty><button type="button" data-q="1">+</button></div><button class="btn btn-lg" data-add="${esc(prod.sku)}" data-with-qty>${L.addToCart}</button></div>` : `<p class="no">${L.outOfStock}</p>`}
-${guarantee ? `<div class="guarantee">${guarantee.replace('{DELIVERY}', manual ? (lang === 'ru' ? 'Выдача вручную' : 'Видача вручну') : (lang === 'ru' ? 'Ключ на e-mail до 5 минут' : 'Ключ на e-mail до 5 хвилин'))}</div>` : ''}
+${prod.in_stock && site.cfg.promoBanner ? `<div class="m-promo"><span>−10% ${ru ? 'с кодом' : 'з кодом'} <b>${esc(site.cfg.promoBanner.code)}</b></span><button type="button" data-copy-code="${esc(site.cfg.promoBanner.code)}">${ru ? 'Копировать' : 'Копіювати'}</button></div>` : ''}
+${prod.in_stock ? `<div class="buy-row"><div class="qty"><button type="button" data-q="-1" aria-label="-">−</button><input value="1" inputmode="numeric" data-qty aria-label="qty"><button type="button" data-q="1" aria-label="+">+</button></div><button class="btn btn-lg" data-add="${esc(prod.sku)}" data-with-qty>${L.addToCart}</button></div>` : `<p class="no">${L.outOfStock}</p>`}
+${guarantee ? `<div class="guarantee">${guarantee.replace('{DELIVERY}', manual ? (ru ? 'Выдача вручную' : 'Видача вручну') : (ru ? 'Ключ на e-mail до 5 минут' : 'Ключ на e-mail до 5 хвилин'))}</div>` : ''}
 ${bundlesBox(bundles, lang)}
 </section>
-${(d.features || []).length ? `<section class="box"><h2 class="box-h">${L.features}</h2><table class="features">${d.features.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table></section>` : ''}
-${(d.tabs || []).length ? `<section class="box tabs">${d.tabs.map((t, i) => `<input type="radio" name="pt" id="pt${i}" ${i ? '' : 'checked'}><label for="pt${i}">${esc(t.title)}</label>`).join('')}${d.tabs.map((t) => `<div class="tab">${t.html || ''}</div>`).join('')}</section>` : ''}
-${d.digitalInfo ? `<section class="box">${d.digitalInfo}</section>` : ''}
-<section class="box" id="reviews"><h2 class="box-h">${L.reviews} <span class="badge">${reviews.length}</span></h2>${reviewsBlock(reviews, lang, true)}</section>
+${(d.features || []).length ? `<section class="grp p-feat"><h2 class="grp-h">${L.features}</h2><table class="features">${d.features.map((r) => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></section>` : ''}
+${(d.tabs || []).length ? `<section class="grp tabs p-tabs">${d.tabs.map((t, i) => `<input type="radio" name="pt" id="pt${i}" ${i ? '' : 'checked'}><label for="pt${i}">${esc(t.title)}</label>`).join('')}${d.tabs.map((t) => `<div class="tab text">${t.html || ''}</div>`).join('')}</section>` : ''}
+${d.digitalInfo ? `<section class="grp digital p-dig">${d.digitalInfo}</section>` : ''}
+<section class="grp p-rev" id="reviews"><h2 class="grp-h">${L.reviews} <span class="badge">${reviews.length}</span></h2><div class="p-reviews${reviews.length > shown ? ' clip-r' : ''}">${reviewsBlock(reviews, lang, true)}</div>${reviews.length > shown ? `<button type="button" class="more" data-more-rv>${ru ? 'Показать ещё отзывы' : 'Показати ще відгуки'}</button>` : ''}</section>
 </div></div>
-${related.length ? `<section class="related"><h2>${lang === 'ru' ? 'Похожие товары' : 'Схожі товари'}</h2><div class="cards">${related.map((r) => card(r, lang)).join('')}</div></section>` : ''}
+${prod.in_stock ? `<div class="m-buy"><b>${money(prod.price)}</b><button class="btn" data-add="${esc(prod.sku)}" data-with-qty>${ru ? 'Купить' : 'Купити'}</button></div>` : ''}
+${related.length ? `<section class="related"><h2 class="sec-h">${ru ? 'Смотрите также' : 'Дивіться також'}</h2>${carousel('c-cards', related.map((r) => card(r, lang)).join(''))}</section>` : ''}
 </div>` + footer(site, page);
 }
 
@@ -217,58 +272,65 @@ function siblingCats(site, page) {
     const kids = c.children || [];
     if (c.path === base || kids.some((k) => k.path === base)) {
       if (kids.length < 2 && c.path !== base) return '';
-      return `<div class="sibcats">${kids.map((k) => `<a class="${k.path === base ? 'on' : ''}" href="${esc(langPath(k.path, lang))}">${k.img ? `<span class="sc-i"><img src="${esc(k.img)}" alt="" width="50" height="50" loading="lazy"></span>` : ''}<span>${esc(k[lang] || k.uk)}</span></a>`).join('')}</div>`;
+      return `<nav class="sibcats">${kids.map((k) => `<a class="${k.path === base ? 'on' : ''}" href="${esc(langPath(k.path, lang))}"><span class="circ">${k.img ? `<img src="${esc(k.img)}" alt="${esc(k[lang] || k.uk)}" width="90" height="90" loading="lazy">` : ''}</span><span class="sc-t">${esc(k[lang] || k.uk)}</span></a>`).join('')}</nav>`;
     }
   }
   return '';
 }
 
-function categoryPage(site, page, products, pager) {
-  const lang = page.lang;
-  const d = J(page.data, {});
+function categoryPage(site, page, products, pager, sort = '') {
+  const lang = page.lang, ru = lang === 'ru';
+  const opts = [['', ru ? 'по популярности' : 'за популярністю'], ['price_asc', ru ? 'от дешёвых к дорогим' : 'від дешевих до дорогих'], ['price_desc', ru ? 'от дорогих к дешёвым' : 'від дорогих до дешевих'], ['name', ru ? 'по названию' : 'за назвою']];
+  const isSearch = /\/search\/$/.test(page.path);
   return head(site, page, pager.prev || pager.next ? `${pager.prev ? `<link rel="prev" href="${esc(pager.prev)}">` : ''}${pager.next ? `<link rel="next" href="${esc(pager.next)}">` : ''}` : '') + header(site, page) + `
 <section class="cat-head">${crumbs(page)}<h1>${esc(page.h1)}</h1>${siblingCats(site, page)}</section>
-<div class="cards">${products.map((p) => card(p, lang)).join('')}</div>
+${!isSearch && products.length > 1 ? `<div class="sorting"><span>${ru ? 'Сортировка:' : 'Сортування:'}</span><label class="sel"><select data-sort aria-label="sort">${opts.map(([v, t]) => `<option value="${v}"${v === sort ? ' selected' : ''}>${t}</option>`).join('')}</select>${ic('down')}</label></div>` : ''}
+${products.length ? `<div class="cards">${products.map((p) => card(p, lang)).join('')}</div>` : `<p class="empty">${ru ? 'Ничего не найдено' : 'Нічого не знайдено'}</p>`}
 ${pager.html || ''}
-${page.body_html ? `<section class="seo-text"><div class="text clip">${page.body_html}</div><button type="button" class="more" data-expand>${lang === 'ru' ? 'Развернуть' : 'Розгорнути'}</button></section>` : ''}` + footer(site, page);
+${page.body_html ? `<section class="seo-text"><div class="text clip">${page.body_html}</div><button type="button" class="more" data-expand>${ru ? 'Развернуть' : 'Розгорнути'}</button></section>` : ''}` + footer(site, page);
 }
 
 function articlePage(site, page) {
   const d = J(page.data, {});
   return head(site, page) + header(site, page) + `
-<article class="box article" itemscope itemtype="https://schema.org/Article">${crumbs(page)}
+<article class="article" itemscope itemtype="https://schema.org/Article">${crumbs(page)}
 <h1 itemprop="headline">${esc(page.h1)}</h1>
-<div class="muted">${d.date ? new Date(d.date).toLocaleDateString(page.lang === 'ru' ? 'ru-UA' : 'uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}</div>
+<div class="a-date">${dateLong(d.date, page.lang)}</div>
 <meta itemprop="mainEntityOfPage" content="https://${site.domain}${page.path}"><meta itemprop="author" content="${esc(site.name)}">
 ${d.date ? `<meta itemprop="datePublished" content="${esc(d.date)}"><meta itemprop="dateModified" content="${esc(d.modified || d.date)}">` : ''}
 ${d.cover ? `<img class="cover" itemprop="image" src="${esc(d.cover)}" alt="${esc(page.h1)}">` : ''}
 <div class="text">${page.body_html || ''}</div></article>` + footer(site, page);
 }
 
+// мініатюра обкладинки статті 300x200 (той самий файл, інший розмір - як у блозі Хорошопу)
+const thumb = (u) => String(u || '').replace(/\/\d+x\d+e\d+nn0\//, '/300x200e80nn0/');
+const postCard = (a, lang) => { const d = J(a.data, {}); return `<a class="post" href="${esc(a.path)}"><span class="post-i">${d.cover || d.thumb ? `<img loading="lazy" src="${esc(d.thumb || thumb(d.cover))}" alt="${esc(a.h1)}" width="300" height="200">` : ''}</span><span class="post-d">${dateLong(d.date, lang)}</span><span class="post-t">${esc(a.h1)}</span></a>`; };
+
 function blogPage(site, page, articles, pager) {
   return head(site, page) + header(site, page) + `
-<section class="box">${crumbs(page)}<h1>${esc(page.h1)}</h1></section>
-<div class="posts">${articles.map((a) => {
-    const d = J(a.data, {});
-    return `<a class="post" href="${esc(a.path)}">${d.cover ? `<img loading="lazy" src="${esc(d.cover)}" alt="">` : ''}<span class="muted">${d.date ? new Date(d.date).toLocaleDateString(page.lang === 'ru' ? 'ru-UA' : 'uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}</span><b>${esc(a.h1)}</b></a>`;
-  }).join('')}</div>${pager.html || ''}` + footer(site, page);
+<section class="cat-head">${crumbs(page)}<h1>${esc(page.h1)}</h1></section>
+<div class="posts">${articles.map((a) => postCard(a, page.lang)).join('')}</div>${pager.html || ''}` + footer(site, page);
 }
 
 function staticPage(site, page) {
-  return head(site, page) + header(site, page) + `<section class="box">${crumbs(page)}<h1>${esc(page.h1)}</h1><div class="text">${page.body_html || ''}</div></section>` + footer(site, page);
+  return head(site, page) + header(site, page) + `<section class="static">${crumbs(page)}<h1>${esc(page.h1)}</h1><div class="text">${page.body_html || ''}</div></section>` + footer(site, page);
 }
 
 function homePage(site, page, blocks) {
-  const lang = page.lang, L = T[lang] || T.uk;
+  const lang = page.lang, L = T[lang] || T.uk, ru = lang === 'ru';
   const d = J(page.data, {});
+  const banners = d.banners || [];
+  const front = (site.cfg.catalog || []).filter((c) => c.front !== false && c.img);
+  const tabs = [[ru ? 'Хиты продаж' : 'Хіти продажу', blocks.hits], [ru ? 'Вместе дешевле' : 'Разом дешевше', blocks.combos || []]].filter((t) => t[1].length);
   return head(site, page) + header(site, page) + `
-${(d.banners || []).length ? `<section class="banners">${d.banners.map((b, i) => `<a href="${esc(b.href || '#')}"><img src="${esc(b.img)}"${b.img2x ? ` srcset="${esc(b.img)} 1x, ${esc(b.img2x)} 2x"` : ''} alt="${esc(b.alt || '')}" width="1440" height="576"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></a>`).join('')}</section>` : ''}
-${(site.cfg.catalog || []).length ? `<section class="home-cats"><h2 class="center">${lang === 'ru' ? 'Популярные категории' : 'Популярні категорії'}</h2><div class="hc">${site.cfg.catalog.map((c) => `<a href="${esc(langPath(c.path, lang))}"><span class="hc-i">${esc(c.icon || '◆')}</span>${esc(c[lang] || c.uk)}</a>`).join('')}</div></section>` : ''}
-${blocks.hits.length ? `<section><h2>${lang === 'ru' ? 'Хиты продаж' : 'Хіти продажу'}</h2><div class="cards">${blocks.hits.map((p) => card(p, lang)).join('')}</div></section>` : ''}
-${(site.cfg.advantages || []).length ? `<section class="adv">${site.cfg.advantages.map((a) => `<div><span class="hc-i sm">${esc(a.icon)}</span><b>${esc(a[lang] || a.uk)}</b></div>`).join('')}</section>` : ''}
-${blocks.posts.length ? `<section><h2>${L.blog}</h2><div class="posts">${blocks.posts.map((a) => { const dd = J(a.data, {}); return `<a class="post" href="${esc(a.path)}">${dd.cover ? `<img loading="lazy" src="${esc(dd.cover)}" alt="">` : ''}<b>${esc(a.h1)}</b></a>`; }).join('')}</div></section>` : ''}
-${blocks.reviews.length ? `<section><h2 class="center">${L.storeReviews}</h2><div class="home-reviews">${reviewsBlock(blocks.reviews, lang, false)}</div><p class="center"><a class="btn" href="${lang === 'ru' ? '/ru' : ''}/store-reviews/">${L.allReviews}</a></p></section>` : ''}
-${page.body_html ? `<section class="box seo-text"><h1>${esc(page.h1)}</h1><div class="text">${page.body_html}</div></section>` : ''}` + footer(site, page);
+${banners.length ? `<section class="banners" data-banners><div class="bn-t">${banners.map((b, i) => `<a href="${esc(b.href || '#')}"><picture>${b.mimg ? `<source media="(max-width:768px)" srcset="${esc(b.mimg)}">` : ''}<img src="${esc(b.img)}"${b.img2x ? ` srcset="${esc(b.img)} 1x, ${esc(b.img2x)} 2x"` : ''} alt="${esc(b.alt || '')}" width="1440" height="576"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></picture></a>`).join('')}</div>${banners.length > 1 ? `<button type="button" class="bn-a prev" aria-label="prev"></button><button type="button" class="bn-a next" aria-label="next"></button><div class="bn-dots">${banners.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</section>` : ''}
+<button type="button" class="m-cat" data-burger>${ic('grid')}${ru ? 'Каталог товаров' : 'Каталог товарів'}</button>
+${front.length ? `<section class="home-cats"><h2 class="sec-h">${ru ? 'Популярные категории' : 'Популярні категорії'}</h2>${carousel('c-cats', front.map((c) => `<a href="${esc(langPath(c.path, lang))}"><span class="circ"><img src="${esc(c.img)}" alt="${esc(c[lang] || c.uk)}" width="110" height="110" loading="lazy"></span><span class="hc-t">${esc(c[lang] || c.uk)}</span></a>`).join(''))}</section>` : ''}
+${tabs.length ? `<section class="home-tabs"><nav class="ht-nav">${tabs.map((t, i) => `<button type="button" class="${i ? '' : 'on'}" data-ht="${i}">${t[0]}</button>`).join('')}</nav>${tabs.map((t, i) => `<div class="ht-p${i ? '' : ' on'}" data-ht="${i}">${carousel('c-cards', t[1].map((p) => card(p, lang)).join(''))}</div>`).join('')}</section>` : ''}
+${(site.cfg.advantages || []).length ? `<section class="adv">${site.cfg.advantages.map((a) => `<div>${a.img ? `<img src="${esc(a.img)}" alt="" width="80" height="80" loading="lazy">` : `<span class="adv-i">${esc(a.icon || '')}</span>`}<b>${esc(a[lang] || a.uk)}</b></div>`).join('')}</section>` : ''}
+${blocks.posts.length ? `<section class="home-blog"><h2 class="sec-h left"><a href="${ru ? '/ru' : ''}/blog/">${L.blog}</a></h2>${carousel('c-posts', blocks.posts.map((a) => postCard(a, lang)).join(''))}</section>` : ''}
+${blocks.reviews.length ? `<section class="home-reviews"><h2 class="sec-h">${L.storeReviews}</h2>${carousel('c-reviews', reviewsBlock(blocks.reviews, lang, false))}<p class="center"><a class="btn btn-w" href="${ru ? '/ru' : ''}/store-reviews/">${L.allReviews}</a></p></section>` : ''}
+${page.body_html ? `<section class="seo-text"><div class="text clip">${page.body_html}</div><button type="button" class="more" data-expand>${ru ? 'Развернуть' : 'Розгорнути'}</button></section>` : ''}` + footer(site, page);
 }
 
 function cartPage(site, page) {
