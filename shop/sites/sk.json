@@ -1,0 +1,407 @@
+{
+ "name": "Smart Keys",
+ "logo": "/content/images/2/200x100l90nn0/12048328012635.jpg",
+ "favicon": "/assets/favicon.ico",
+ "tags": {
+  "ga4": "G-8S0KDGBBXT",
+  "ads": "AW-18492382432",
+  "clarity": "ywp0mmnr81",
+  "bing": "97282421",
+  "openai": "NP12dYCPYGoRPzzPVkSriM"
+ },
+ "topMenu": [
+  {
+   "path": "/pro-nas/",
+   "uk": "Про компанію Smart Keys",
+   "ru": "О компании Smart Keys"
+  },
+  {
+   "path": "/oplata-i-dostavka/",
+   "uk": "Оплата і доставка",
+   "ru": "Оплата и доставка"
+  },
+  {
+   "path": "/obmin-ta-povernennya/",
+   "uk": "Обмін та повернення",
+   "ru": "Обмен и возврат"
+  },
+  {
+   "path": "/kontaktna-informatsiya/",
+   "uk": "Контактна інформація",
+   "ru": "Контактная информация"
+  },
+  {
+   "path": "/blog/",
+   "uk": "Блог",
+   "ru": "Блог"
+  },
+  {
+   "path": "/privacypolicy/",
+   "uk": "Публічна оферта",
+   "ru": "Публичная оферта"
+  },
+  {
+   "path": "/yak-aktyvuvaty/",
+   "uk": "Як активувати",
+   "ru": "Как активировать"
+  }
+ ],
+ "catalog": [
+  {
+   "path": "/windows/",
+   "uk": "Windows",
+   "ru": "Windows",
+   "children": [
+    {
+     "path": "/windows-11/",
+     "uk": "Windows 11",
+     "ru": "Windows 11",
+     "img": "/content/images/47/50x50l80nn0/21055984206130.jpg"
+    },
+    {
+     "path": "/windows-10/",
+     "uk": "Windows 10",
+     "ru": "Windows 10",
+     "img": "/content/images/48/50x50l80nn0/71051059501222.jpg"
+    },
+    {
+     "path": "/windows-7/",
+     "uk": "Windows 7",
+     "ru": "Windows 7",
+     "img": "/content/images/49/50x50l80nn0/86076374022799.jpg"
+    }
+   ],
+   "icon": "🖥"
+  },
+  {
+   "path": "/ofisni-prohramy/",
+   "uk": "Офісні програми",
+   "ru": "Офисные программы",
+   "children": [
+    {
+     "path": "/office/",
+     "uk": "Microsoft Office",
+     "ru": "Microsoft Office",
+     "img": "/content/images/34/50x50l80nn0/92165475653549.jpg"
+    },
+    {
+     "path": "/visio/",
+     "uk": "Visio",
+     "ru": "Visio",
+     "img": "/content/images/35/50x50l80nn0/93164948466894.jpg"
+    },
+    {
+     "path": "/project/",
+     "uk": "Project",
+     "ru": "Project",
+     "img": "/content/images/36/50x50l80nn0/62730824058661.jpg"
+    },
+    {
+     "path": "/pdf-redaktory/",
+     "uk": "PDF-редактори",
+     "ru": "PDF-редакторы",
+     "img": "/content/images/1/50x50l80nn0/16946639292592.jpg"
+    }
+   ],
+   "icon": "📄"
+  },
+  {
+   "path": "/antyvirusy/",
+   "uk": "Антивіруси та захист",
+   "ru": "Антивирусы и защита",
+   "children": [
+    {
+     "path": "/eset/",
+     "uk": "ESET",
+     "ru": "ESET",
+     "img": "/content/images/2/50x50l80nn0/59165541757583.jpg"
+    },
+    {
+     "path": "/avast/",
+     "uk": "Avast",
+     "ru": "Avast",
+     "img": "/content/images/3/50x50l80nn0/23712662399440.jpg"
+    },
+    {
+     "path": "/mcafee/",
+     "uk": "McAfee",
+     "ru": "McAfee",
+     "img": "/content/images/4/50x50l80nn0/32912881882461.jpg"
+    },
+    {
+     "path": "/inshi-antyvirusy/",
+     "uk": "Інші антивіруси",
+     "ru": "Другие антивирусы",
+     "img": "/content/images/5/50x50l80nn0/51868050766009.jpg"
+    },
+    {
+     "path": "/menedzhery-paroliv/",
+     "uk": "Менеджери паролів",
+     "ru": "Менеджеры паролей",
+     "img": "/content/images/6/50x50l80nn0/23240989325486.jpg"
+    }
+   ],
+   "icon": "🛡"
+  },
+  {
+   "path": "/vpn/",
+   "uk": "VPN",
+   "ru": "VPN",
+   "children": [
+    {
+     "path": "/vpn/",
+     "uk": "VPN-сервіси",
+     "ru": "VPN-сервисы",
+     "img": "/content/images/19/50x50l80nn0/77918256558335.jpg"
+    }
+   ],
+   "icon": "🌐"
+  },
+  {
+   "path": "/videoservisy-ta-stryminh/",
+   "uk": "Кіно, серіали та ТБ",
+   "ru": "Кино, сериалы и ТВ",
+   "children": [
+    {
+     "path": "/prime-video/",
+     "uk": "Prime Video",
+     "ru": "Prime Video",
+     "img": "/content/images/42/50x50l80nn0/39057909112901.jpg"
+    },
+    {
+     "path": "/netflix/",
+     "uk": "Netflix",
+     "ru": "Netflix",
+     "img": "/content/images/43/50x50l80nn0/57844132813737.jpg"
+    },
+    {
+     "path": "/disney/",
+     "uk": "Disney+",
+     "ru": "Disney+",
+     "img": "/content/images/44/50x50l80nn0/38151027306819.jpg"
+    },
+    {
+     "path": "/hbo-max/",
+     "uk": "HBO Max",
+     "ru": "HBO Max",
+     "img": "/content/images/45/50x50l80nn0/73817214466563.jpg"
+    },
+    {
+     "path": "/sweet-tv/",
+     "uk": "Sweet TV",
+     "ru": "Sweet TV",
+     "img": "/content/images/7/50x50l80nn0/32197838667598.jpg"
+    },
+    {
+     "path": "/spotify/",
+     "uk": "Spotify",
+     "ru": "Spotify",
+     "img": "/content/images/24/50x50l80nn0/87622530160808.jpg"
+    }
+   ],
+   "icon": "📺"
+  },
+  {
+   "path": "/ai-servisy/",
+   "uk": "ШІ-сервіси",
+   "ru": "ИИ-сервисы",
+   "children": [
+    {
+     "path": "/ai-servisy/",
+     "uk": "Усі ШІ-сервіси",
+     "ru": "Все ИИ-сервисы",
+     "img": "/content/images/20/50x50l80nn0/82761237854420.jpg"
+    }
+   ],
+   "icon": "✨"
+  },
+  {
+   "path": "/dyzain-i-kreatyv/",
+   "uk": "Дизайн і креатив",
+   "ru": "Дизайн и креатив",
+   "children": [
+    {
+     "path": "/hrafichnyi-dyzain/",
+     "uk": "Графічний дизайн",
+     "ru": "Графический дизайн",
+     "img": "/content/images/10/50x50l80nn0/29051048422381.jpg"
+    },
+    {
+     "path": "/video-ta-montazh/",
+     "uk": "Відео та монтаж",
+     "ru": "Видео и монтаж",
+     "img": "/content/images/11/50x50l80nn0/86989068987481.jpg"
+    },
+    {
+     "path": "/3d-ta-proiektuvannia/",
+     "uk": "3D та проєктування",
+     "ru": "3D и проектирование",
+     "img": "/content/images/12/50x50l80nn0/92509625148282.jpg"
+    }
+   ],
+   "icon": "🎨"
+  },
+  {
+   "path": "/utylity/",
+   "uk": "Утиліти",
+   "ru": "Утилиты",
+   "children": [
+    {
+     "path": "/viddalenyi-dostup/",
+     "uk": "Віддалений доступ",
+     "ru": "Удалённый доступ",
+     "img": "/content/images/39/50x50l80nn0/29734274398691.jpg"
+    },
+    {
+     "path": "/ochyshchennia-ta-optymizatsiia/",
+     "uk": "Очищення та оптимізація ПК",
+     "ru": "Очистка и оптимизация ПК",
+     "img": "/content/images/14/50x50l80nn0/60766155606002.jpg"
+    },
+    {
+     "path": "/vidnovlennia-danykh-i-bekap/",
+     "uk": "Відновлення даних і бекап",
+     "ru": "Восстановление данных и бэкап",
+     "img": "/content/images/15/50x50l80nn0/80660053749102.jpg"
+    }
+   ],
+   "icon": "🔧"
+  },
+  {
+   "path": "/servery-ta-rozrobka/",
+   "uk": "Сервери та розробка",
+   "ru": "Серверы и разработка",
+   "children": [
+    {
+     "path": "/visual-studio/",
+     "uk": "Visual Studio",
+     "ru": "Visual Studio",
+     "img": "/content/images/41/50x50l80nn0/96625698816506.jpg"
+    },
+    {
+     "path": "/windows-server/",
+     "uk": "Windows Server",
+     "ru": "Windows Server",
+     "img": "/content/images/16/50x50l80nn0/68562695135273.jpg"
+    },
+    {
+     "path": "/sql-server/",
+     "uk": "SQL Server",
+     "ru": "SQL Server",
+     "img": "/content/images/17/50x50l80nn0/59316001433286.jpg"
+    }
+   ],
+   "icon": "🗄"
+  },
+  {
+   "path": "/vyvchennia-mov/",
+   "uk": "Вивчення мов",
+   "ru": "Изучение языков",
+   "children": [
+    {
+     "path": "/vyvchennia-mov/",
+     "uk": "Duolingo",
+     "ru": "Duolingo",
+     "img": "/content/images/21/50x50l80nn0/52798885260261.jpg"
+    }
+   ],
+   "icon": "🗣"
+  },
+  {
+   "path": "/marketynh-i-seo/",
+   "uk": "Маркетинг і SEO",
+   "ru": "Маркетинг и SEO",
+   "children": [
+    {
+     "path": "/marketynh-i-seo/",
+     "uk": "Semrush",
+     "ru": "Semrush",
+     "img": "/content/images/22/50x50l80nn0/67140329927470.jpg"
+    }
+   ],
+   "icon": "📈"
+  },
+  {
+   "path": "/ihry/",
+   "uk": "Ігри",
+   "ru": "Игры",
+   "children": [
+    {
+     "path": "/xbox-game-pass/",
+     "uk": "Xbox Game Pass",
+     "ru": "Xbox Game Pass",
+     "img": "/content/images/26/50x50l80nn0/16465098714579.jpg"
+    },
+    {
+     "path": "/roblox/",
+     "uk": "Roblox",
+     "ru": "Roblox",
+     "img": "/content/images/27/50x50l80nn0/24964132058170.jpg"
+    },
+    {
+     "path": "/discord-nitro/",
+     "uk": "Discord Nitro",
+     "ru": "Discord Nitro",
+     "img": "/content/images/28/50x50l80nn0/28704907707637.jpg"
+    }
+   ],
+   "icon": "🎮"
+  }
+ ],
+ "contacts": {
+  "phone": "+38 (096) 736-36-63",
+  "viber": "viber://chat?number=%2B380967363663",
+  "whatsapp": "https://wa.me/380967363663",
+  "telegram": "https://t.me/roman_support_ua",
+  "email": "support@smart-keys.com.ua"
+ },
+ "footerText": {
+  "uk": "незалежний магазин ліцензійних ключів. Усі права захищені.",
+  "ru": "независимый магазин лицензионных ключей. Все права защищены."
+ },
+ "guarantee": {
+  "uk": "<b>✔ Гарантія активації 100%</b><br>Ключ не активується - замінимо або повернемо кошти. Якщо активація злетить протягом 12 місяців, замінимо безкоштовно.<br><span class=\"muted\">✓ {DELIVERY} &nbsp; ✓ Робочий ключ з гарантією &nbsp; ✓ Роман допоможе з активацією</span>",
+  "ru": "<b>✔ Гарантия активации 100%</b><br>Ключ не активируется - заменим или вернём деньги. Если активация слетит в течение 12 месяцев, заменим бесплатно.<br><span class=\"muted\">✓ {DELIVERY} &nbsp; ✓ Рабочий ключ с гарантией &nbsp; ✓ Роман поможет с активацией</span>"
+ },
+ "promoBanner": {
+  "code": "SMART10",
+  "uk": "Знижка −10% на будь-який ключ<br>Промокод:",
+  "ru": "Скидка −10% на любой ключ<br>Промокод:"
+ },
+ "manualRe": "/(parallels-desktop-|jetbrains-all-products-1-rik|grammarly-pro-1-rik|evernote-starter-1-rik|easeus-data-recovery-wizard-pro|easeus-partition-master-pro|cleanmymac-1-rik|nordpass-premium-1-rik|wondershare-filmora-1-rik)",
+ "botEndpoint": "https://script.google.com/macros/s/AKfycbxWxkTak0E-N7_v_ME3CZfawIVErQ9dMBJt4g517YD2GLBfe4Wom2BqOkWNiAo-KZM/exec",
+ "fopInfo": {
+  "uk": "Реквізити для переказу надішлемо на e-mail. У призначенні вкажіть номер замовлення.",
+  "ru": "Реквизиты для перевода отправим на e-mail. В назначении укажите номер заказа."
+ },
+ "orderStart": 0,
+ "perPage": 24,
+ "aliases": [],
+ "advantages": [
+  {
+   "icon": "💳",
+   "uk": "Оплата карткою онлайн",
+   "ru": "Оплата картой онлайн"
+  },
+  {
+   "icon": "⇄",
+   "uk": "Обмін та повернення",
+   "ru": "Обмен и возврат"
+  },
+  {
+   "icon": "✉",
+   "uk": "Швидка доставка",
+   "ru": "Быстрая доставка"
+  },
+  {
+   "icon": "🛡",
+   "uk": "Гарантія якості",
+   "ru": "Гарантия качества"
+  },
+  {
+   "icon": "🛍",
+   "uk": "Замовлення без реєстрації",
+   "ru": "Заказ без регистрации"
+  }
+ ]
+}
