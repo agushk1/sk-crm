@@ -32,6 +32,8 @@
     }
     var qb = e.target.closest('[data-q]');
     if (qb) { var inp = document.querySelector('[data-qty]'); inp.value = Math.max(1, (parseInt(inp.value, 10) || 1) + parseInt(qb.getAttribute('data-q'), 10)); }
+    var rb = e.target.closest('[data-rd]');
+    if (rb) { rb.parentNode.classList.add('open'); rb.remove(); }
     var ex = e.target.closest('[data-expand]');
     if (ex) ex.parentNode.classList.add('open');
     var cb = e.target.closest('.btn-cat');

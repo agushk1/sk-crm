@@ -375,7 +375,7 @@
   "ru": "Реквизиты для перевода отправим на e-mail. В назначении укажите номер заказа."
  },
  "orderStart": 0,
- "perPage": 24,
+ "perPage": 20,
  "aliases": [],
  "advantages": [
   {
@@ -403,5 +403,63 @@
    "uk": "Замовлення без реєстрації",
    "ru": "Заказ без регистрации"
   }
- ]
+ ],
+ "bundles": {
+  "windows": {
+   "windows-11-pro": [
+    "Windows 11 Pro",
+    "W11"
+   ],
+   "windows-11-home": [
+    "Windows 11 Home",
+    "W11"
+   ],
+   "windows-10-pro": [
+    "Windows 10 Pro",
+    "W10"
+   ],
+   "windows-10-home": [
+    "Windows 10 Home",
+    "W10"
+   ]
+  },
+  "office": {
+   "office-2024": [
+    "Office 2024 Pro Plus",
+    "O24",
+    "/microsoft-office-2024-pro-plus-litsenziinyi-kliuch-aktyvatsii/"
+   ],
+   "office-2021": [
+    "Office 2021 Pro Plus",
+    "O21",
+    "/microsoft-office-2021-pro-plus/"
+   ],
+   "microsoft-365-personal": [
+    "Microsoft 365 Personal",
+    "365",
+    "/microsoft-365-personal/"
+   ],
+   "office-2019": [
+    "Office 2019 Pro Plus",
+    "O19",
+    "/microsoft-office-2019-professional-plus/"
+   ],
+   "office-2016": [
+    "Office 2016 Pro Plus",
+    "O16",
+    "/microsoft-office-2016-professional-plus/"
+   ],
+   "office-2013": [
+    "Office 2013 Pro Plus",
+    "O13",
+    "/microsoft-office-2013-professional-plus/"
+   ],
+   "microsoft-365-family": [
+    "Microsoft 365 Family",
+    "365",
+    "/microsoft-365-family/"
+   ]
+  },
+  "visible": 4
+ }
 }

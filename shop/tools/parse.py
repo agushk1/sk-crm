@@ -7,7 +7,7 @@ def meta(s,**kw):
     m=s.find('meta',attrs=kw); return m.get('content') if m else None
 pages=[]
 seen=set(); lines=[]
-for ln in ['_log.tsv','_log2.tsv']:
+for ln in ['_log.tsv','_log2.tsv','_log3.tsv','_log4.tsv']:
     fp=os.path.join(raw,ln)
     if os.path.exists(fp): lines+=open(fp,encoding='utf8').read().splitlines()
 for line in lines:
@@ -50,7 +50,8 @@ for line in lines:
         p['tabs']=[{'title':t,'html':inner(small[i].select_one('.text') or small[i]) if i<len(small) else ''} for i,t in enumerate(tt)]
         rest=small[len(tt):]
         p['digital_info']=inner(rest[0]) if rest else ''
-        bb=s.select_one('[id^=j-buy-button-widget-]'); p['product_id']=bb['id'].rsplit('-',1)[1] if bb else None
+        bb=s.select_one('[id^=j-buy-button-widget-]'); lm=re.search(r'load-modification/(\d+)',h)
+        p['product_id']=bb['id'].rsplit('-',1)[1] if bb else (lm.group(1) if lm else None)
         hc=s.select_one('.product-header__code'); p['article']=re.sub(r'^\S+\s+','',txt(hc)) if hc else p['sku']
         mods=[]
         for m in s.select('.product__modifications .modification'):

@@ -199,6 +199,27 @@ app.patch('/api/admin/products/:sku', admin, (req, res) => {
 });
 app.get('/api/admin/orders', admin, (req, res) => res.json(db.prepare('SELECT * FROM orders WHERE site=? ORDER BY number DESC LIMIT ?').all(req.site.id, Math.min(500, +req.query.limit || 100))));
 
+// «Разом дешевше»: комплекти Windows + Office за адресою /<windows>-<office>/, ціна «окремо» = сума частин
+function bundlesFor(site, page) {
+  const B = site.cfg.bundles;
+  if (!B) return null;
+  const ru = page.lang === 'ru', pre = ru ? '/ru/' : '/';
+  const base = R.langPath(page.path, 'uk').replace(/^\/|\/$/g, '');
+  const priceAt = (p) => { const r = db.prepare("SELECT p.price, p.in_stock FROM pages pg JOIN products p ON p.site=pg.site AND p.sku=pg.sku WHERE pg.site=? AND pg.path=?").get(site.id, p); return r && r.in_stock ? r.price : null; };
+  const offPart = Object.fromEntries(Object.entries(B.office).map(([k, v]) => [v[2].replace(/\//g, ''), k]));
+  const rows = [];
+  const add = (w, o) => {
+    const price = priceAt(`/${w}-${o}/`);
+    const wp = priceAt(`/${w}/`), op = priceAt(B.office[o][2]);
+    if (!price || !wp || !op) return;
+    rows.push({ href: `${pre}${w}-${o}/`, w: B.windows[w], o: B.office[o], price, save: wp + op - price });
+  };
+  let mode = null;
+  if (B.windows[base]) { mode = 'w'; for (const o of Object.keys(B.office)) add(base, o); }
+  else if (offPart[base]) { mode = 'o'; for (const w of Object.keys(B.windows)) add(w, offPart[base]); }
+  return rows.length ? { mode, rows, visible: B.visible || 4 } : null;
+}
+
 // ---------- сторінки ----------
 const pageAt = (site, p) => db.prepare('SELECT * FROM pages WHERE site=? AND path=? AND published=1').get(site.id, p);
 const cardsFor = (site, skus, lang) => skus.map((s) => productRow(site, s, lang)).filter((p) => p && p.path).map((p) => ({ ...p, name: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk }));
@@ -253,7 +274,7 @@ app.get(/.*/, (req, res, next) => {
       // сусідні модифікації: сторінки тієї ж групи і мови з їхніми значеннями властивостей
       const siblings = prod.grp ? db.prepare(`SELECT pg.path, pg.data FROM pages pg JOIN products p ON p.site=pg.site AND p.sku=pg.sku WHERE pg.site=? AND p.grp=? AND pg.lang=? AND pg.type='product' AND pg.published=1`).all(site.id, prod.grp, page.lang)
         .map((r) => ({ path: r.path, vals: Object.fromEntries((J(r.data, {}).mods || []).map((m) => [m.prop, m.value])) })) : [];
-      return res.send(R.productPage(site, page, prod, reviews, related, siblings));
+      return res.send(R.productPage(site, page, prod, reviews, related, siblings, bundlesFor(site, page)));
     }
     case 'category': {
       const all = d.products || [];

@@ -156,7 +156,16 @@ function variants(d, page, siblings) {
   }).join('')}</div></div>`).join('');
 }
 
-function productPage(site, page, prod, reviews, related, siblings = []) {
+function bundlesBox(b, lang) {
+  if (!b) return '';
+  const ru = lang === 'ru';
+  const hidden = b.rows.length - b.visible;
+  return `<div class="rd"><div class="rd-h"><b>${ru ? 'Вместе дешевле' : 'Разом дешевше'}</b><span>Windows + Office</span></div>
+${b.rows.map((r, i) => `<a class="rd-r${i >= b.visible ? ' rd-x' : ''}" href="${esc(r.href)}"><span class="rd-ic"><i class="w">${esc(r.w[1])}</i>+<i class="o">${esc(r.o[1])}</i></span><span class="rd-n">${esc(r.w[0])} + ${esc(r.o[0])}${r.save > 0 ? `<small>${ru ? 'Экономия' : 'Економія'} ${money(r.save)}</small>` : ''}</span><span class="rd-p"><b>${money(r.price)}</b><em>${ru ? 'Купить комплект' : 'Купити комплект'}</em></span></a>`).join('')}
+${hidden > 0 ? `<button type="button" class="more" data-rd>${ru ? 'Показать ещё' : 'Показати ще'} (${hidden})</button>` : ''}</div>`;
+}
+
+function productPage(site, page, prod, reviews, related, siblings = [], bundles = null) {
   const L = T[page.lang] || T.uk, lang = page.lang;
   const d = J(page.data, {});
   const imgs = J(prod.images, []);
@@ -191,7 +200,7 @@ ${rating ? `<div itemprop="aggregateRating" itemscope itemtype="https://schema.o
 ${variants(d, page, siblings)}
 ${prod.in_stock ? `<div class="buy-row"><div class="qty"><button type="button" data-q="-1">−</button><input value="1" inputmode="numeric" data-qty><button type="button" data-q="1">+</button></div><button class="btn btn-lg" data-add="${esc(prod.sku)}" data-with-qty>${L.addToCart}</button></div>` : `<p class="no">${L.outOfStock}</p>`}
 ${guarantee ? `<div class="guarantee">${guarantee.replace('{DELIVERY}', manual ? (lang === 'ru' ? 'Выдача вручную' : 'Видача вручну') : (lang === 'ru' ? 'Ключ на e-mail до 5 минут' : 'Ключ на e-mail до 5 хвилин'))}</div>` : ''}
-<div data-bundles="${esc(prod.sku)}"></div>
+${bundlesBox(bundles, lang)}
 </section>
 ${(d.features || []).length ? `<section class="box"><h2 class="box-h">${L.features}</h2><table class="features">${d.features.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table></section>` : ''}
 ${(d.tabs || []).length ? `<section class="box tabs">${d.tabs.map((t, i) => `<input type="radio" name="pt" id="pt${i}" ${i ? '' : 'checked'}><label for="pt${i}">${esc(t.title)}</label>`).join('')}${d.tabs.map((t) => `<div class="tab">${t.html || ''}</div>`).join('')}</section>` : ''}
