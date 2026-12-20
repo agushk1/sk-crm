@@ -26,7 +26,12 @@ const addRedirect = db.prepare('INSERT OR REPLACE INTO redirects(site,src,dst,co
 // Ключ товару: артикул, а для другої і далі модифікації - артикул~id, доки не підтягнемо справжні артикули з експорту адмінки.
 const byArticle = {};
 for (const p of pages) if (p.type === 'product' && p.product_id) (byArticle[p.article || p.sku] ||= new Set()).add(p.product_id);
+// Справжні артикули модифікацій з адмінки Хорошопу (slug -> article), seed/<site>-articles.json
+const artFile = require('path').join(__dirname, '..', 'seed', `${siteId}-articles.json`);
+const ARTS = fs.existsSync(artFile) ? JSON.parse(fs.readFileSync(artFile, 'utf8')) : {};
 const skuOf = (p) => {
+  const slug = p.path.replace(/^\/(ru\/)?|\/$/g, '');
+  if (ARTS[slug]) return ARTS[slug];
   const art = p.article || p.sku;
   const ids = [...(byArticle[art] || [])].map(Number).sort((a, b) => a - b);
   return ids.length > 1 && Number(p.product_id) !== ids[0] ? `${art}~${p.product_id}` : art;
