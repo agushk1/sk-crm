@@ -76,7 +76,7 @@ async function review(convId, text) {
 
 // Замовлення з таблиці бота автовидачі (Apps Script): за номерами з листування і поштою клієнта
 const COLS = ['сайт', 'номер', 'дата', 'імʼя', 'пошта', 'телефон', 'артикул', 'товар', 'к-сть', 'к-сть2', 'сума', 'статус', 'ключі/дані', 'нотатка', 'оплачено', 'видано', 'оплата'];
-async function sheetOrders(ids, email, phone) {
+async function sheetRows(ids, email, phone) {
   const url = cfg.get('REVIEW_URL');
   // Вмикається лише після того, як у боті автовидачі є обробник crm_order (інакше запит падає Вадиму як «нове замовлення»)
   if (cfg.get('ORDERS_LOOKUP') !== '1' || !url || (!ids.length && !email && !phone)) return [];
@@ -84,9 +84,26 @@ async function sheetOrders(ids, email, phone) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
       body: JSON.stringify({ t: 'crm_order', nonce: require('./nonce').issue(), ids, email, phone: phone ? String(phone).replace(/\D/g, '').slice(-9) : '' }) });
     const j = JSON.parse(await r.text());
-    return (j.rows || []).slice(0, 8).map(r => { const v = Array.isArray(r) ? r : (r.v || []); return v.slice(0, COLS.length).map((x, i) => x === '' || x == null ? null : `${COLS[i]}: ${String(x).slice(0, 300)}`).filter(Boolean).join('; ')
-      + (r.products ? `; товари: ${r.products}` : ''); });
+    return (j.rows || []).slice(0, 8).map(r => ({ v: Array.isArray(r) ? r : (r.v || []), products: r.products || '' }));
   } catch (e) { console.error('[orders]', e.message); return []; }
+}
+const rowLine = r => r.v.slice(0, COLS.length).map((x, i) => x === '' || x == null ? null : `${COLS[i]}: ${String(x).slice(0, 300)}`).filter(Boolean).join('; ') + (r.products ? `; товари: ${r.products}` : '');
+async function sheetOrders(ids, email, phone) { return (await sheetRows(ids, email, phone)).map(rowLine); }
+
+// Знайдені в таблиці замовлення - в картку клієнта (панель «Замовлення»), порожні пошта/телефон клієнта - з замовлення
+function linkOrders(cl, rows) {
+  if (!cl || !rows.length) return;
+  const dt = s => { const m = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(String(s || '')); return m ? new Date(`${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:00+02:00`).getTime() : Date.now(); };
+  for (const { v, products } of rows) {
+    const status = v[15] ? 'видано' : v[14] ? 'оплачено' : (v[11] || '');
+    db.prepare(`INSERT INTO orders (client_id,shop,number,product,amount,status,email,phone,name,created_at,raw) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(shop,number) DO UPDATE SET client_id=excluded.client_id, product=excluded.product, amount=excluded.amount, status=excluded.status, raw=excluded.raw`)
+      .run(cl.id, String(v[0] || 'SK'), String(v[1]), products || String(v[7] || ''), Number(v[10]) || null, status, v[4] || null, v[5] ? String(v[5]) : null, v[3] || null, dt(v[2]), JSON.stringify(v.slice(0, 12)));
+  }
+  const o = rows[rows.length - 1].v;
+  if (!cl.email && o[4]) db.prepare('UPDATE clients SET email=? WHERE id=?').run(hub.normEmail(o[4]), cl.id);
+  if (!cl.phone && o[5]) db.prepare('UPDATE clients SET phone=? WHERE id=?').run(hub.normPhone(String(o[5])), cl.id);
+  hub.bus.emit('update', {});
 }
 
 async function draft(convId, opt = {}) {
@@ -95,9 +112,11 @@ async function draft(convId, opt = {}) {
   const card = cl ? `Клієнт: ${cl.name || '-'}, тел. ${cl.phone || '-'}, пошта ${cl.email || '-'}, статус «${cl.status}». Нотатки: ${cl.notes || '-'}. Поля: ${cl.fields}` : 'Клієнт невідомий';
   const ids = [...new Set(msgs.map(m => [...[...(m.text || '').matchAll(/(?:№|#|Замовлення|замовлення|заказ)\s*[#№]?\s*(\d{3,6})/g)].map(x => x[1]), ...(/^\s*(\d{4,5})\s*$/.exec(m.text || '') || []).slice(1)]).flat())].slice(-5);
   const mailIds = msgs.map(m => (m.text || '').match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || []).flat();
-  const sheet = await sheetOrders(ids, (cl && cl.email) || mailIds[mailIds.length - 1], cl && cl.phone);
+  const rows = opt.rows || await sheetRows([...new Set([...ids, ...(opt.ids || [])])], opt.email || (cl && cl.email) || mailIds[mailIds.length - 1], (cl && cl.phone) || opt.phone);
+  if (!opt.dry) linkOrders(cl, rows);
+  const sheet = rows.map(rowLine);
   const files = db.prepare(`SELECT meta FROM messages WHERE conv_id=? AND direction='in' AND meta LIKE '%files%' ORDER BY ts DESC LIMIT 6`).all(convId)
-    .flatMap(m => { try { return JSON.parse(m.meta).files || []; } catch { return []; } }).filter(f => fs.existsSync(f)).slice(0, 4);
+    .flatMap(m => { try { return JSON.parse(m.meta).files || []; } catch { return []; } }).filter(f => fs.existsSync(f) && /\.(png|jpe?g|gif|webp|pdf)$/i.test(f)).slice(0, 4);
   const ord0 = orders.length ? orders.map(o => `${o.shop} №${o.number}: ${o.product || ''} ${o.amount ?? ''} грн, ${o.status || ''}, ${new Date(o.created_at).toLocaleDateString('uk')}`).join('\n') : '';
   const ord = ord0 + (sheet.length ? '\nЗ таблиці бота автовидачі:\n' + sheet.join('\n') : '');
   const chat = msgs.map(m => `${m.direction === 'in' ? 'КЛІЄНТ' : 'МИ'} (${new Date(m.ts).toLocaleString('uk', { timeZone: 'Europe/Kyiv' })}): ${m.text}`).join('\n');
@@ -110,6 +129,8 @@ async function draft(convId, opt = {}) {
     'Пошта - звертання на початку і підпис «З повагою,\nРоман Smart Keys».\n' +
     'Рядок «ДЛЯ ВАДИМА: ...» в кінці - лише коли потрібна його дія або ти не впевнений (1-2 речення, по суті). ' +
     '«-» замість відповіді - коли відповідати не треба (подякував, «працює», «ок, спробую», попрощався, або це постачальник/спам/службовий лист). ' +
+    'Уважно переглянь кожне фото/PDF клієнта (квитанції, листи, помилки, сторінки замовлення) і дій за тим, що там видно: код помилки - дай готове рішення; квитанція чи сторінка замовлення - відповідай про це замовлення. ' +
+    'Якщо з фото чи тексту видно номер замовлення, пошту, телефон або суму й час оплати, яких немає в блоці «Замовлення» - додай в самому кінці рядок «ДАНІ: замовлення N; пошта X; телефон Y; оплата СУМА ДД.ММ.РРРР ГГ:ХХ» (лише те, що бачиш). ' +
     'Рядок «ВІДГУК: <слова клієнта як є>» в самому кінці - лише якщо клієнт написав щось позитивне про покупку чи підтримку словами (не голе «дякую» чи емодзі); якщо відгуку немає - рядка ВІДГУК не пиши взагалі.\n' +
     (keys.length ? 'Актуальні СПІЛЬНІ ключі для заміни, коли старий вичерпав ліміт або заблокований (давати одразу, без питань): ' + keys.join('; ') + '\n' : '') +
     (cfg.get('STOCK_NOTE') ? 'Наявність зараз: ' + cfg.get('STOCK_NOTE') + '\n' : '') +
@@ -117,6 +138,17 @@ async function draft(convId, opt = {}) {
   const grp = String(conv.external_id).startsWith('-') ? 'УВАГА: це робоча група Telegram з маркетологом Дімою (Google Ads), а не клієнт. Відповідай коротко від Романа, фактами й цифрами, без підпису; змін у рекламі, бюджетів і стратегій не погоджуй - рішення за Вадимом. Рядок ВІДГУК тут не додавай.\n' : '';
   const user = grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
   let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
+  const dm = text.match(/\n?ДАНІ:\s*([^\n]*)/);
+  if (dm) {
+    text = (text.slice(0, dm.index) + text.slice(dm.index + dm[0].length)).trim();
+    const d = dm[1], nid = [...d.matchAll(/замовлення\s*[№#]?\s*(\d{3,6})/gi)].map(x => x[1]);
+    const em = (d.match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [])[0], ph = ((d.match(/телефон\s*([+\d][\d\s()-]{8,})/i) || [])[1] || '').replace(/\D/g, '');
+    // Нові дані з фото - знайти замовлення і переписати чернетку вже з ним (один раз)
+    if (!opt.second && (nid.some(x => !ids.includes(x)) || (em && !(cl && cl.email)) || (ph && !(cl && cl.phone)))) {
+      const more = await sheetRows(nid, em, ph);
+      if (more.length) return draft(convId, { ...opt, second: true, rows: more });
+    }
+  }
   text = text.replace(/\n*ВІДГУК:\s*$/, '').trim();
   if (opt.dry) return text;
   const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);

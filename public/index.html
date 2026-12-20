@@ -52,12 +52,16 @@ async function loadConvs(){const p=new URLSearchParams({filter:F,q:$('#q').value
  const rows=await api('/api/conversations?'+p);$('#convs').innerHTML=rows.map(c=>{const wait=c.last_in_at>(c.last_out_at||0);
  return `<div class="conv ${wait?'wait':''} ${cur==c.id?'on':''}" onclick="openConv(${c.id})"><span class="t">${esc(c.client_name||c.title)}</span><span><span class="ch ${c.channel}">${LBL[c.channel]}</span></span>
  <span class="l">${c.client_status?`<span class="st" style="background:${stColor(c.client_status)}">${esc(c.client_status)}</span> `:''}${esc(c.last_text)}</span><span class="l" style="font-size:11px">${tm(Math.max(c.last_in_at||0,c.last_out_at||0))}${c.unread?' · нових: '+c.unread:''}</span></div>`}).join('')||'<p style="padding:12px;color:#6b7280">Порожньо</p>';}
+function msgHtml(m){let f=[];try{f=(JSON.parse(m.meta||'{}').files)||[]}catch{}
+ const att=f.map(p=>{const u='/api/media?p='+encodeURIComponent(p);return /\.(png|jpe?g|gif|webp)$/i.test(p)?`<a href="${u}" target="_blank"><img src="${u}" loading="lazy" style="display:block;max-width:100%;max-height:340px;border-radius:8px;margin-top:4px"></a>`:`<a href="${u}" target="_blank" style="display:block;margin-top:4px">📎 ${esc(p.split('/').pop().replace(/^\d+-\w+-/,''))}</a>`}).join('');
+ const t=f.length?String(m.text||'').replace(/\s*\[вкладення\]/g,'').trim():m.text;
+ return `<div class="m ${m.direction}">${esc(t)}${att}<small>${tm(m.ts)}${m.author?' · '+esc(m.author):''}</small></div>`}
 async function openConv(id){cur=id;location.hash='c'+id;document.body.classList.add('open');document.body.classList.remove('cardon');
  const ms=await api(`/api/conversations/${id}/messages`);const conv=(await api('/api/conversations?filter=all')).concat(await api('/api/conversations?filter=ignored')).find(c=>c.id==id)||{};
  $('#ctitle').innerHTML=`${esc(conv.client_name||conv.title)} <span class="ch ${conv.channel}">${LBL[conv.channel]||''}</span>`;
  $('#chathead').querySelectorAll('.x').forEach(e=>e.remove());
  $('#chathead').insertAdjacentHTML('beforeend',`<button class="x" onclick="done(${id})">Відповів в іншому місці</button><button class="x" onclick="ignore(${id},${conv.ignored?0:1})">${conv.ignored?'Це клієнт':'Не клієнт'}</button><button class="x back" onclick="document.body.classList.add('cardon')">Картка</button>`);
- $('#msgs').innerHTML=ms.map(m=>`<div class="m ${m.direction}">${esc(m.text)}<small>${tm(m.ts)}${m.author?' · '+esc(m.author):''}</small></div>`).join('');$('#msgs').scrollTop=1e9;
+ $('#msgs').innerHTML=ms.map(msgHtml).join('');$('#msgs').scrollTop=1e9;
  if(conv.client_id)loadCard(conv.client_id);loadConvs();loadDraft(id);}
 async function loadDraft(id){const d=await api(`/api/conversations/${id}/draft`);const el=$('#draft');
  if(!d){el.style.display='none';return}el.style.display='block';
@@ -90,6 +94,6 @@ $('#tpl').onchange=async e=>{const v=e.target.value;e.target.value='';if(v=='new
  const tp=tpls.find(x=>x.id==v);if(tp)$('#txt').value=tp.text};
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');F=t.dataset.f;loadConvs()});
 let qt;$('#q').oninput=()=>{clearTimeout(qt);qt=setTimeout(loadConvs,250)};$('#fch').onchange=loadConvs;$('#fst').onchange=loadConvs;
-let rt;new EventSource('/api/events').onmessage=e=>{clearTimeout(rt);rt=setTimeout(()=>{loadConvs();const d=JSON.parse(e.data);if(cur&&(!d.convId||d.convId==cur))api(`/api/conversations/${cur}/messages`).then(ms=>{$('#msgs').innerHTML=ms.map(m=>`<div class="m ${m.direction}">${esc(m.text)}<small>${tm(m.ts)}${m.author?' · '+esc(m.author):''}</small></div>`).join('');$('#msgs').scrollTop=1e9});if(cur)loadDraft(cur)},300)};
+let rt;new EventSource('/api/events').onmessage=e=>{clearTimeout(rt);rt=setTimeout(()=>{loadConvs();const d=JSON.parse(e.data);if(cur&&(!d.convId||d.convId==cur))api(`/api/conversations/${cur}/messages`).then(ms=>{$('#msgs').innerHTML=ms.map(msgHtml).join('');$('#msgs').scrollTop=1e9});if(cur)loadDraft(cur)},300)};
 init();
 </script></body></html>

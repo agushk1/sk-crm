@@ -155,6 +155,12 @@ app.use((req, res, next) => {
   res.redirect('/login.html');
 });
 app.use(express.static(path.join(__dirname, '..', 'public')));
+// Фото/файли клієнтів з data/media (лише для залогінених)
+app.get('/api/media', (req, res) => {
+  const DIR = require('./media').DIR; const p = path.resolve(DIR, path.relative(DIR, path.resolve(String(req.query.p || ''))));
+  if (!p.startsWith(DIR + path.sep) || !require('fs').existsSync(p)) return res.sendStatus(404);
+  res.sendFile(p);
+});
 
 app.get('/api/me', (req, res) => res.json({ user: req.user, channels: Object.keys(hub.channels) }));
 app.get('/api/statuses', (req, res) => res.json(db.prepare('SELECT * FROM statuses ORDER BY sort').all()));

@@ -72,7 +72,7 @@ module.exports = async function startEmail() {
         // На яку нашу адресу писав клієнт - з неї ж і відповідаємо (SK - support@smart-keys.com.ua, BK - support@buykey.com.ua)
         const ours = [...(p.to?.value || []), ...(p.cc?.value || [])].map(a => (a.address || '').toLowerCase()).find(a => OWN.test(a));
         const text = `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${stripQuote(p.text)}`;
-        const files = (p.attachments || []).filter(a => media.isImage(a.contentType, a.filename)).slice(0, 6)
+        const files = (p.attachments || []).filter(a => a.contentDisposition !== 'inline' || media.isImage(a.contentType, a.filename)).slice(0, 8)
           .map(a => media.save('email', a.filename || 'image.png', a.content)).filter(Boolean);
         hub.ingest('email', addr, { email: addr, name: from.name || addr }, {
           direction: 'in', text, ts: (p.date || new Date()).getTime(), externalId: p.messageId,

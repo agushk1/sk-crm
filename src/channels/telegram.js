@@ -5,6 +5,7 @@ const { TelegramClient, Api } = require('telegram');
 const { StringSession } = require('telegram/sessions');
 const { NewMessage } = require('telegram/events');
 const hub = require('../hub');
+const db = require('../db');
 const media = require('../media');
 
 const QRCode = require('qrcode');
@@ -40,6 +41,18 @@ async function startTelegram(existing) {
   const me = await client.getMe();
   console.log('[telegram] підключено як', me.username || me.firstName);
 
+  // Фото, документи, голосові (до 15 МБ) - на диск, щоб показувати в CRM і давати Claude
+  async function grab(m) {
+    if (!m.media) return [];
+    try {
+      const doc = m.document; const size = Number(doc && doc.size || 0);
+      if (size > 15e6) return [];
+      const name = (doc && (doc.attributes || []).find(a => a.fileName)?.fileName) || `${m.id}${m.photo ? '.jpg' : media.ext(doc && doc.mimeType) || ''}`;
+      const b = await client.downloadMedia(m, {});
+      const f = b && media.save('telegram', name, b); return f ? [f] : [];
+    } catch (e) { console.error('[telegram] файл', e.message); return []; }
+  }
+
   const handle = async (event) => {
     const m = event.message;
     // Групи - лише з білого списку TG_GROUPS (id через кому, напр. -5486922418 «Smart Keys – ADS»)
@@ -65,8 +78,7 @@ async function startTelegram(existing) {
     };
     let text = m.message || '';
     if (m.media) text = (text ? text + '\n' : '') + '[вкладення]';
-    let files = [];
-    if (!m.out && m.photo) { try { const b = await client.downloadMedia(m, {}); const f = media.save('telegram', `${m.id}.jpg`, b); if (f) files = [f]; } catch (e) { console.error('[telegram] фото', e.message); } }
+    const files = await grab(m);
     hub.ingest('telegram', who.id, who, {
       direction: m.out ? 'out' : 'in', text, ts: m.date * 1000, externalId: m.id,
       author: m.out ? 'телефон/Telegram' : who.name, meta: files.length ? { files } : undefined,
@@ -94,9 +106,15 @@ async function startTelegram(existing) {
     for (const m of msgs.reverse()) {
       const e = d.entity;
       const who = { id: String(e.id), name: [e.firstName, e.lastName].filter(Boolean).join(' ') || e.username, username: e.username, phone: e.phone };
+      const row = db.prepare("SELECT m.id, m.meta FROM messages m JOIN conversations c ON c.id=m.conv_id WHERE c.channel='telegram' AND c.external_id=? AND m.external_id=?").get(who.id, String(m.id));
+      // Дозавантажити вкладення за останні 7 днів, якщо раніше не зберегли
+      const want = m.media && m.date * 1000 > Date.now() - 7 * 864e5 && !(row && row.meta && row.meta.includes('files'));
+      const files = want ? await grab(m) : [];
+      if (row) { if (files.length) db.prepare('UPDATE messages SET meta=? WHERE id=?').run(JSON.stringify({ ...JSON.parse(row.meta || '{}'), files }), row.id); continue; }
       hub.ingest('telegram', who.id, who, {
         direction: m.out ? 'out' : 'in', text: (m.message || '') + (m.media ? ' [вкладення]' : ''),
         ts: m.date * 1000, externalId: m.id, author: m.out ? 'телефон/Telegram' : who.name, history: true,
+        meta: files.length ? { files } : undefined,
       });
     }
   }

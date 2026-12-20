@@ -10,5 +10,7 @@ function save(channel, name, buf) {
   const p = path.join(d, `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safe}`);
   fs.writeFileSync(p, buf); return p;
 }
+const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'application/pdf': '.pdf', 'video/mp4': '.mp4', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3' };
+const ext = mime => EXT[String(mime || '').split(';')[0]] || '';
 const isImage = (mime, name) => /^image\//.test(mime || '') || /\.(png|jpe?g|gif|webp|heic)$/i.test(name || '');
-module.exports = { save, isImage, DIR };
+module.exports = { save, isImage, ext, DIR };

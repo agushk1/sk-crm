@@ -46,8 +46,9 @@ module.exports = async function startWhatsApp(force) {
         if (!text) continue;
         const phone = jid.endsWith('@s.whatsapp.net') ? jid.split('@')[0] : null;
         let files = [];
-        if (!m.key.fromMe && msg.imageMessage) {
-          try { const b = await baileys.downloadMediaMessage(m, 'buffer', {}); const f = media.save('whatsapp', `${m.key.id}.jpg`, b); if (f) files = [f]; } catch (e) { console.error('[whatsapp] фото', e.message); }
+        const mm = msg.imageMessage || msg.documentMessage || msg.audioMessage || msg.videoMessage;
+        if (mm && Number(mm.fileLength || 0) <= 15e6) {
+          try { const b = await baileys.downloadMediaMessage(m, 'buffer', {}); const f = media.save('whatsapp', mm.fileName || `${m.key.id}${msg.imageMessage ? '.jpg' : media.ext(mm.mimetype)}`, b); if (f) files = [f]; } catch (e) { console.error('[whatsapp] файл', e.message); }
         }
         hub.ingest('whatsapp', jid, { id: jid, phone, name: m.pushName }, {
           direction: m.key.fromMe ? 'out' : 'in', text, ts: Number(m.messageTimestamp) * 1000,
