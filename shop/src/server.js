@@ -108,7 +108,7 @@ function priceCart(site, items, promo, lang) {
   const sum = lines.reduce((a, l) => a + l.price * l.qty, 0);
   let discount = 0, code = null;
   if (promo) {
-    const pc = db.prepare('SELECT * FROM promo_codes WHERE site=? AND code=? COLLATE NOCASE AND active=1').get(site.id, String(promo).trim());
+    const pc = db.prepare("SELECT * FROM promo_codes WHERE site=? AND code=? COLLATE NOCASE AND active=1 AND (expires IS NULL OR expires >= date('now','localtime'))").get(site.id, String(promo).trim());
     if (pc) { code = pc.code; discount = Math.floor((sum * pc.percent) / 100); }
   }
   return { lines, sum, discount, promo: code, total: sum - discount };
@@ -159,7 +159,8 @@ app.post('/api/checkout', async (req, res) => {
       redirect = inv.pageUrl;
     } catch (e) { console.error(e.message); }
   }
-  if (!req.staging) { pay.notifyBot(site, o); pay.syncOrder(site, o); }
+  // Бот автовидачі й CRM - лише на бойовому сервері (SHOP_LIVE=1) і не на тестових адресах
+  if (!req.staging && process.env.SHOP_LIVE === '1') { pay.notifyBot(site, o); pay.syncOrder(site, o); }
   res.json({ number, redirect });
 });
 
@@ -173,7 +174,7 @@ app.post('/api/mono/webhook', async (req, res) => {
   if (b.status === 'success' && o.status !== 'paid' && o.status !== 'issued') {
     db.prepare("UPDATE orders SET status='paid', paid_at=? WHERE site=? AND number=?").run(Date.now(), o.site, o.number);
     const n = db.prepare('SELECT * FROM orders WHERE site=? AND number=?').get(o.site, o.number);
-    if (!site.cfg.staging) pay.syncStatus(site, n);
+    if (!site.cfg.staging && process.env.SHOP_LIVE === '1') pay.syncStatus(site, n);
   } else if (b.status === 'reversed') {
     db.prepare("UPDATE orders SET status='refunded' WHERE site=? AND number=?").run(o.site, o.number);
     pay.syncStatus(site, { ...o, status: 'refunded' });

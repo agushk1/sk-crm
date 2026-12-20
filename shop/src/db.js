@@ -93,6 +93,7 @@ CREATE INDEX IF NOT EXISTS orders_invoice ON orders(mono_invoice_id);
 
 CREATE TABLE IF NOT EXISTS promo_codes (
   site TEXT NOT NULL, code TEXT NOT NULL, percent INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1,
+  expires TEXT,                   -- YYYY-MM-DD включно
   PRIMARY KEY (site, code)
 );
 

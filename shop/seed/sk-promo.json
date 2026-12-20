@@ -1,0 +1,7 @@
+[
+ {"code": "SMART10", "percent": 10, "expires": "2028-12-31"},
+ {"code": "KALININ20", "percent": 20, "expires": "2099-12-31"},
+ {"code": "itworldcomua", "percent": 40, "expires": "2099-12-31"},
+ {"code": "mrppvanya", "percent": 40, "expires": "2099-12-31"},
+ {"code": "SMARTCOMBO", "percent": 20, "expires": "2099-12-31"}
+]

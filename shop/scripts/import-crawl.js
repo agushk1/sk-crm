@@ -104,5 +104,8 @@ db.transaction(() => {
       for (const r of list) { addReview.run(siteId, sku, 'uk', r.author, parseInt(r.rating, 10) || 5, r.text, r.date); n.reviews++; }
     }
   }
+  const prFile = require('path').join(__dirname, '..', 'seed', `${siteId}-promo.json`);
+  if (fs.existsSync(prFile)) for (const c of JSON.parse(fs.readFileSync(prFile, 'utf8')))
+    db.prepare('INSERT OR REPLACE INTO promo_codes(site,code,percent,active,expires) VALUES(?,?,?,1,?)').run(siteId, c.code, c.percent, c.expires || null);
 })();
 console.log(n);
