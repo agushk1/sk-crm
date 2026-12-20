@@ -43,6 +43,9 @@ app.use((req, res, next) => {
   next();
 });
 
+// ---------- адмінка (/admin/) ----------
+app.use('/admin', require('./admin'));
+
 // ---------- статика ----------
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d' }));
 // Картинки і файли сайту лежать за тими самими шляхами, що на Хорошопі (/content/images/..., /assets/...)
@@ -113,7 +116,7 @@ app.get('/feeds/google.xml', (req, res) => {
 app.use('/api', express.json({ limit: '100kb', verify: (req, res, buf) => { req.raw = buf; } }));
 
 function productRow(site, sku, lang) {
-  return db.prepare(`SELECT p.*, pg.path FROM products p LEFT JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.type='product' AND pg.lang=? WHERE p.site=? AND p.sku=?`).get(lang, site.id, sku);
+  return db.prepare(`SELECT p.*, pg.path FROM products p LEFT JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.type='product' AND pg.lang=? AND pg.published=1 WHERE p.site=? AND p.sku=?`).get(lang, site.id, sku);
 }
 function priceCart(site, items, promo, lang) {
   const lines = [];

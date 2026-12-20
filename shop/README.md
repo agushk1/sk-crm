@@ -21,3 +21,11 @@
 
 ## Змінні середовища
 `SHOP_PORT` (3100), `SHOP_DATA` (каталог бази і медіа), `MONO_TOKEN_SK`, `MONO_TOKEN_BK`, `CRM_SHOP_KEY`, `ADMIN_KEY_SHA256`, `SHOP_DEFAULT_SITE` (лише для локальної перевірки).
+
+## Адмінка
+
+`/admin/` на будь-якому домені магазину (працює з товарами цього сайту).
+- Вхід за паролем. Перший пароль ставиться за одноразовим посиланням `/admin/#setup=<токен>`; хеш токена - у `admin-auth.json`, сам токен - у `/mnt/project-files/crm-private/shop-admin-setup.txt`.
+- Ключ API для Claude/скриптів: заголовок `X-Admin-Key` (ключ у `crm-private/shop-admin-key.txt`, хеш у `admin-auth.json`). Ендпоінти: `/admin/api/products` (GET, PATCH /:sku, GET/PUT /:sku, POST - новий/копія), `/admin/api/pages`, `/admin/api/page`, `/admin/api/promo`, `/admin/api/reviews`, `/admin/api/upload`.
+- Новий товар створюється прихованим (published=0, немає в наявності), щоб не з'явився напівготовим.
+- Замовлення й аналітика - у CRM.
