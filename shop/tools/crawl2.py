@@ -23,7 +23,7 @@ for u in urls:
     if r is not None and r.status_code==200 and challenge(r.text) and shown<1:
         shown+=1; print('STILL CHALLENGE',u); print(r.text[:3000])
     fn=os.path.join(out,hashlib.md5(u.encode()).hexdigest()+'.html.gz')
-    gzip.open(fn,'wb').write(r.content)
+    gzip.open(fn+'.tmp','wb').write(r.content); os.replace(fn+'.tmp',fn)
     log.write(f"{u}\t{r.status_code}\t{r.headers.get('location','')}\t{len(r.content)}\n"); log.flush()
     time.sleep(0.8)
 print('cookies',dict(s.cookies))

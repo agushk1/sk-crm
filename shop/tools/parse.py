@@ -16,7 +16,9 @@ for line in lines:
     seen.add(u)
     if st!='200':
         pages.append({'url':u,'status':st,'location':f[2] if len(f)>2 else ''}); continue
-    h=gzip.open(os.path.join(raw,hashlib.md5(u.encode()).hexdigest()+'.html.gz')).read().decode('utf8','replace')
+    try: h=gzip.open(os.path.join(raw,hashlib.md5(u.encode()).hexdigest()+'.html.gz')).read().decode('utf8','replace')
+    except Exception as e:
+        print('BAD FILE',u,e); pages.append({'url':u,'status':'ERR','location':''}); continue
     s=BeautifulSoup(h,'lxml')
     path=re.sub(r'^https?://[^/]+','',u)
     lang='ru' if path.startswith('/ru/') else 'uk'
