@@ -115,6 +115,7 @@ addCol('orders', 'delivery', 'TEXT');           // останній відоми
 addCol('orders', 'mailed', "TEXT NOT NULL DEFAULT '{}'"); // які листи вже пішли: {review:ts, expiry:ts}
 addCol('products', 'term_days', 'INTEGER');     // строк дії (днів) - для нагадування про продовження
 addCol('products', 'sub_interval', 'TEXT');     // підписка mono: 1m | 3m | 1y; NULL = без підписки
+addCol('promo_codes', 'expires', 'TEXT');       // стара база могла бути без нього
 addCol('promo_codes', 'email', 'TEXT');         // персональний код - лише для цієї пошти
 addCol('promo_codes', 'max_uses', 'INTEGER');
 addCol('promo_codes', 'uses', 'INTEGER NOT NULL DEFAULT 0');

@@ -106,6 +106,6 @@ db.transaction(() => {
   }
   const prFile = require('path').join(__dirname, '..', 'seed', `${siteId}-promo.json`);
   if (fs.existsSync(prFile)) for (const c of JSON.parse(fs.readFileSync(prFile, 'utf8')))
-    db.prepare('INSERT OR REPLACE INTO promo_codes(site,code,percent,active,expires) VALUES(?,?,?,1,?)').run(siteId, c.code, c.percent, c.expires || null);
+    db.prepare('INSERT OR IGNORE INTO promo_codes(site,code,percent,active,expires) VALUES(?,?,?,1,?)').run(siteId, c.code, c.percent, c.expires || null);
 })();
 console.log(n);
