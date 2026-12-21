@@ -48,13 +48,16 @@
     if (h === 'promo') return shell('promo', viewPromo);
     if (h === 'reviews') return shell('reviews', viewReviews);
     if (h === 'account') return shell('account', viewAccount);
+    if (h === 'settings') return shell('settings', viewSettings);
+    if (h === 'mails') return shell('mails', viewMails);
+    if (h === 'stats') return shell('stats', viewStats);
     route('products');
   }
   window.addEventListener('hashchange', render);
 
   function shell(tab, fn) {
     app.innerHTML = '<header class="top"><b>' + esc(ME.name || 'Магазин') + '</b><nav>' +
-      [['products', 'Товари'], ['pages', 'Сторінки'], ['promo', 'Промокоди'], ['reviews', 'Відгуки'], ['account', 'Пароль']].map(function (t) { return '<a href="#' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</a>'; }).join('') +
+      [['products', 'Товари'], ['pages', 'Сторінки'], ['promo', 'Промокоди'], ['reviews', 'Відгуки'], ['settings', 'Оплата і продажі'], ['mails', 'Листи'], ['stats', 'Підписки і швидкість'], ['account', 'Пароль']].map(function (t) { return '<a href="#' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</a>'; }).join('') +
       '</nav><a class="site" href="/" target="_blank">На сайт ↗</a><button class="out" title="Вийти" data-out>⎋</button></header><div class="wrapA" id="main"></div>';
     $('[data-out]').onclick = function () { api('POST', '/logout', {}).then(function () { ME.ok = false; route('login'); }); };
     fn($('#main'));
@@ -81,6 +84,82 @@
       api('POST', '/setup', { token: token, password: f.pw.value }).then(function () { ME.ok = true; ME.hasPassword = true; history.replaceState(null, '', '/admin/#products'); render(); }).catch(fail);
     };
   }
+
+  // ---------- Оплата і продажі ----------
+  function viewSettings(el) {
+    el.innerHTML = '<p class="muted">Завантаження…</p>';
+    api('GET', '/settings').then(function (S) {
+      var fop = S.fopText || S.fopDefault || { uk: '', ru: '' };
+      var mono = S.mono || {};
+      el.innerHTML =
+        '<div class="card" id="mono"><h3>MonoPay (оплата карткою, Apple Pay, Google Pay)</h3>' +
+        (mono.set ? '<p class="okline">✓ Токен збережено (…' + esc(mono.tail) + ')' + (mono.info && mono.info.merchantName ? ' - мерчант <b>' + esc(mono.info.merchantName) + '</b>' : '') + '</p>' : '<p class="warnline">Токен ще не введено - оплата карткою не працює.</p>') +
+        '<ol class="muted steps"><li>Відкрийте <a href="https://web.monobank.ua/" target="_blank" rel="noopener">web.monobank.ua</a> → ФОП → Еквайринг (Інтернет-еквайринг) → Налаштування.</li><li>Скопіюйте «Токен для API» (X-Token) і вставте нижче. Токен зберігається лише на сервері, назад ніде не показується.</li></ol>' +
+        '<form class="tokrow" data-tok><input name="token" type="password" autocomplete="off" placeholder="Вставте токен з кабінету mono"><button class="btnA">Перевірити і зберегти</button></form>' +
+        (mono.set ? '<div class="bar" style="margin-top:10px"><button class="btnA sec" data-check>Перевірити зв’язок з mono</button><button class="btnA danger" data-deltok>Видалити токен</button></div>' : '') +
+        '<p class="muted">Перевірка лише читає назву мерчанта - жодних платежів. Магазин у тестовому режимі: ' + (S.live ? '<b>БОЙОВИЙ</b>' : 'замовлення не йдуть у бот і CRM') + '.</p></div>' +
+        '<div class="card"><h3>Оплата переказом на ФОП - текст для покупця</h3><div class="grid2"><div class="fld"><span>Українською</span><textarea data-s="fop_uk" rows="4">' + esc(fop.uk) + '</textarea></div><div class="fld"><span>Російською</span><textarea data-s="fop_ru" rows="4">' + esc(fop.ru) + '</textarea></div></div><p class="muted">Показується на «Дякую» після вибору «Переказом на рахунок ФОП». Можна HTML.</p></div>' +
+        '<div class="card"><h3>Продажі на «Дякую» і повторні покупки</h3><div class="row3">' +
+        num('upsellPercent', 'Знижка на пропозицію в 1 клік, %', S) + num('upsellHours', 'Пропозиція діє, годин', S) + num('subDiscount', 'Знижка за підписку, %', S) +
+        num('nextPromoPercent', 'Промокод на наступну покупку, %', S) + num('nextPromoDays', 'Промокод діє, днів', S) + num('expiryDays', 'Нагадати до закінчення за, днів', S) + '</div>' +
+        '<div class="fld"><span>Ручні пари для пропозиції (необов’язково): артикул або розділ → артикули через кому, по рядку</span><textarea data-s="upsellMap" rows="3" placeholder="/windows-11/ = office2024proplus, office2021proplus">' + esc(Object.keys(S.upsellMap || {}).map(function (k) { return k + ' = ' + S.upsellMap[k].join(', '); }).join('\n')) + '</textarea></div>' +
+        '<p class="muted">Без ручних пар: купив Windows - пропонуємо Office, купив Office - Windows, інше - ESET / Windows / Office.</p></div>' +
+        '<div class="card"><h3>Тексти очікування на «Дякую»</h3><div class="grid2"><div class="fld"><span>Автовидача (укр.)</span><textarea data-s="aw_uk" rows="2">' + esc(S.autoWait.uk) + '</textarea></div><div class="fld"><span>Автовидача (рос.)</span><textarea data-s="aw_ru" rows="2">' + esc(S.autoWait.ru) + '</textarea></div><div class="fld"><span>Ручна видача (укр.)</span><textarea data-s="mw_uk" rows="2">' + esc(S.manualWait.uk) + '</textarea></div><div class="fld"><span>Ручна видача (рос.)</span><textarea data-s="mw_ru" rows="2">' + esc(S.manualWait.ru) + '</textarea></div></div></div>' +
+        '<div class="card"><h3>Листи покупцям</h3><div class="chips">' + [['cart', 'Незавершене замовлення'], ['review', 'Відгук + промокод'], ['expiry', 'Закінчується строк'], ['stock', 'З’явився в наявності']].map(function (m) { return '<label class="sw"><input type="checkbox" data-mail="' + m[0] + '"' + (S.mails[m[0]] ? ' checked' : '') + '><i></i><span>' + m[1] + '</span></label>'; }).join(' ') + '</div><div class="row3">' + num('cartMailMinutes', 'Лист про кошик через, хв', S) + num('reviewMailHours', 'Прохання про відгук через, год', S) + '</div></div>' +
+        '<div class="card"><h3>Серверні конверсії</h3><div class="fld"><span>GA4 Measurement Protocol api_secret (GA4 → Адміністратор → Потоки даних → Measurement Protocol)</span><input data-s="ga4Secret" value="' + esc(S.ga4Secret) + '" autocomplete="off"></div><div class="fld"><span>Скрипт збору конверсій Google Ads (Apps Script /exec)</span><input data-s="roasEndpoint" value="' + esc(S.roasEndpoint) + '" placeholder="https://script.google.com/macros/s/.../exec"></div><p class="muted">Покупка зараховується з сервера, навіть якщо покупець закрив вкладку або має блокувальник реклами.</p></div>' +
+        '<div class="savebar"><span class="msg muted" data-msg></span><button class="btnA" data-save>Зберегти</button></div>';
+      $('[data-tok]', el).onsubmit = function (e) {
+        e.preventDefault(); var b = $('button', this), v = this.token.value.trim(); if (!v) return;
+        b.disabled = true;
+        api('PUT', '/mono-token', { token: v }).then(function (r) { toast('Токен прийнято: ' + ((r.info && r.info.merchantName) || 'ок')); viewSettings(el); }).catch(fail).then(function () { b.disabled = false; });
+      };
+      var ch = $('[data-check]', el); if (ch) ch.onclick = function () { api('POST', '/mono-check', {}).then(function (r) { toast('Зв’язок є: ' + (r.info.merchantName || r.info.merchantId)); }).catch(fail); };
+      var dl = $('[data-deltok]', el); if (dl) dl.onclick = function () { if (confirm('Видалити токен? Оплата карткою перестане працювати.')) api('PUT', '/mono-token', { token: '' }).then(function () { viewSettings(el); }).catch(fail); };
+      el.addEventListener('input', function (e) { if (!e.target.closest('[data-tok]')) dirty = true; });
+      $('[data-save]', el).onclick = function () {
+        var g = function (n) { return $('[data-s=' + n + ']', el).value; };
+        var map = {}; g('upsellMap').split('\n').forEach(function (l) { var p = l.split('='); if (p.length === 2 && p[0].trim()) map[p[0].trim()] = p[1].split(',').map(function (x) { return x.trim(); }).filter(Boolean); });
+        var body = { fopText: { uk: g('fop_uk'), ru: g('fop_ru') }, autoWait: { uk: g('aw_uk'), ru: g('aw_ru') }, manualWait: { uk: g('mw_uk'), ru: g('mw_ru') }, upsellMap: map, ga4Secret: g('ga4Secret'), roasEndpoint: g('roasEndpoint').trim(), mails: {} };
+        $$('[data-n]', el).forEach(function (i) { body[i.getAttribute('data-n')] = i.value; });
+        $$('[data-mail]', el).forEach(function (i) { body.mails[i.getAttribute('data-mail')] = i.checked; });
+        api('PUT', '/settings', body).then(function () { dirty = false; toast('Збережено'); $('[data-msg]', el).textContent = 'Збережено'; }).catch(fail);
+      };
+    }).catch(fail);
+    function num(k, label, S) { return '<div class="fld"><span>' + label + '</span><input data-n="' + k + '" inputmode="numeric" value="' + esc(S[k]) + '"></div>'; }
+  }
+
+  // ---------- Листи ----------
+  var KIND = { cart: 'Незавершене замовлення', review: 'Відгук + промокод', expiry: 'Закінчується строк', stock: 'З’явився в наявності', order: 'Замовлення' };
+  var MST = { sent: ['Надіслано', 'ok'], dry: ['Чернетка (тестовий режим)', 'mut'], error: ['Помилка', 'bad'] };
+  function viewMails(el) {
+    el.innerHTML = '<p class="muted">Завантаження…</p>';
+    api('GET', '/mails').then(function (M) {
+      el.innerHTML = '<div class="card"><h3>Зразки листів</h3><p class="muted">Так виглядатимуть листи покупцям. Шлються з пошти підтримки через CRM, відповідь клієнта падає в його розмову в CRM. Не частіше 3 листів на адресу за добу, у кожному - «Відписатися».</p><div class="bar">' +
+        Object.keys(KIND).filter(function (k) { return k !== 'order'; }).map(function (k) { return '<button class="btnA sec" data-prev="' + k + '">' + KIND[k] + '</button>'; }).join('') + '</div><iframe class="mailframe" data-frame sandbox="" hidden></iframe></div>' +
+        '<div class="card"><h3>Журнал</h3><p class="muted">Кошиків з поштою без замовлення: ' + M.carts + ' · чекають на наявність: ' + M.watch + '</p>' +
+        (M.list.length ? '<div class="mlist">' + M.list.map(function (m) { var s = MST[m.status] || [m.status, 'mut']; return '<div class="mrow"><span class="muted">' + new Date(m.created_at).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</span><b>' + esc(KIND[m.kind] || m.kind) + '</b><span>' + esc(m.email) + '</span><span class="tag ' + s[1] + '">' + s[0] + '</span><button class="btnA sec" data-open="' + m.id + '">Переглянути</button></div>'; }).join('') + '</div>' : '<p class="muted">Ще не було жодного листа.</p>') + '</div>';
+      el.addEventListener('click', function (e) {
+        var f = $('[data-frame]', el), b = e.target.closest('[data-prev],[data-open]');
+        if (!b) return;
+        f.hidden = false; f.src = '/admin/api/' + (b.hasAttribute('data-prev') ? 'mail-preview/' + b.getAttribute('data-prev') : 'mails/' + b.getAttribute('data-open'));
+        f.scrollIntoView({ behavior: 'smooth' });
+      });
+    }).catch(fail);
+  }
+
+  // ---------- Підписки і швидкість ----------
+  function viewStats(el) {
+    el.innerHTML = '<p class="muted">Завантаження…</p>';
+    Promise.all([api('GET', '/subscriptions'), api('GET', '/speed'), api('GET', '/orders-local')]).then(function (r) {
+      var subs = r[0], sp = r[1], orders = r[2];
+      var SS = { pending: 'Очікує першої оплати', active: 'Активна', cancelled: 'Скасована', failed: 'Помилка' };
+      var good = { LCP: 2500, INP: 200, CLS: 0.1, TTFB: 800 };
+      el.innerHTML = '<div class="card"><h3>Підписки з автосписанням</h3>' + (subs.length ? '<div class="mlist">' + subs.map(function (s) { return '<div class="mrow"><b>№' + s.order_number + '</b><span>' + esc(s.sku) + ' · ' + money(s.amount) + ' грн / ' + esc(s.interval) + '</span><span>' + esc(s.email) + '</span><span class="tag ' + (s.status === 'active' ? 'ok' : 'mut') + '">' + (SS[s.status] || s.status) + '</span><span class="muted">списань: ' + s.charges + '</span></div>'; }).join('') + '</div>' : '<p class="muted">Ще немає. Увімкніть підписку в картці товару (поле «Підписка з автосписанням»).</p>') + '</div>' +
+        '<div class="card"><h3>Швидкість у реальних покупців (7 днів, 75-й перцентиль)</h3>' + (sp.length ? '<div class="mlist">' + sp.map(function (x) { var ok = x.p75 <= good[x.metric]; return '<div class="mrow"><b>' + x.metric + '</b><span>' + (x.device === 'm' ? 'Телефон' : 'Комп’ютер') + '</span><span>' + (x.metric === 'CLS' ? x.p75 : Math.round(x.p75) + ' мс') + '</span><span class="tag ' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'добре' : 'покращити') + '</span><span class="muted">замірів: ' + x.n + '</span></div>'; }).join('') + '</div>' : '<p class="muted">Ще немає замірів - збираються з відвідувань сайту.</p>') + '<p class="muted">Норми Google: LCP до 2,5 с, INP до 200 мс, CLS до 0,1.</p></div>' +
+        '<div class="card"><h3>Останні замовлення на новій платформі</h3>' + (orders.length ? '<div class="mlist">' + orders.slice(0, 30).map(function (o) { return '<div class="mrow"><b>№' + o.number + '</b><span>' + money(o.amount) + ' грн</span><span>' + esc(o.email) + '</span><span class="tag ' + (/paid|issued/.test(o.status) ? 'ok' : 'mut') + '">' + esc(o.status) + '</span><span class="muted">' + (o.upsell_of ? 'апсел до №' + o.upsell_of : o.sub_id ? 'підписка' : esc(o.payment_method || '')) + '</span></div>'; }).join('') + '</div>' : '<p class="muted">Ще немає.</p>') + '<p class="muted">Повний облік замовлень - у CRM.</p></div>';
+    }).catch(fail);
+  }
+
   function viewAccount(el) {
     el.innerHTML = '<div class="card" style="max-width:420px"><h3>Змінити пароль</h3><form><div class="fld"><span>Новий пароль</span><input type="password" name="pw" minlength="8" required autocomplete="new-password"></div><div class="fld"><span>Ще раз</span><input type="password" name="pw2" required autocomplete="new-password"></div><button class="btnA">Змінити</button><p class="muted">Після зміни всі інші пристрої вийдуть з адмінки.</p></form></div>';
     var f = $('form', el);
@@ -202,6 +281,7 @@
       '<div class="row3"><div class="fld"><span>Ціна, грн</span><input data-k="price" inputmode="numeric" value="' + esc(P.price) + '"></div><div class="fld"><span>Стара ціна</span><input data-k="old_price" inputmode="numeric" value="' + esc(P.old_price || '') + '" placeholder="—"></div><div class="fld"><span>Артикул</span><input value="' + esc(P.sku) + '" disabled title="Артикул - ключ для автовидачі, не змінюється"></div></div>' +
       '<div class="row3"><div class="fld"><span>Наявність</span><label class="sw"><input type="checkbox" data-k="in_stock"' + (P.in_stock ? ' checked' : '') + '><i></i><span>в наявності</span></label></div><div class="fld"><span>Видача</span><select data-k="delivery"><option value="auto">Автоматично (бот)</option><option value="manual"' + (P.delivery === 'manual' ? ' selected' : '') + '>Вручну</option></select></div><div class="fld"><span>Показувати на сайті</span><label class="sw"><input type="checkbox" data-k="published"' + (pages.uk.published ? ' checked' : '') + '><i></i><span>увімкнено</span></label></div></div>' +
       '<div class="fld"><span>Стікери</span><div class="chips">' + STICKERS.map(function (s) { return '<button type="button" class="chip ' + s[1] + (P.stickers.indexOf(s[0]) >= 0 ? ' on' : '') + '" data-st="' + s[0] + '">' + s[0] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="row3"><div class="fld"><span>Строк дії, днів (для листа «продовжіть»)</span><input data-k="term_days" inputmode="numeric" value="' + esc(P.term_days || '') + '" placeholder="' + (P.term_auto ? 'з назви: ' + P.term_auto : 'безстроково') + '"></div><div class="fld"><span>Підписка з автосписанням (mono)</span><select data-k="sub_interval"><option value="">Без підписки</option>' + [['1m', 'Щомісяця'], ['3m', 'Раз на 3 місяці'], ['6m', 'Раз на 6 місяців'], ['1y', 'Щороку']].map(function (o) { return '<option value="' + o[0] + '"' + (P.sub_interval === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
       '</div>' +
       '<div class="card"><h3>Фото</h3><div class="imgs" data-imgs></div><p class="muted">Перше фото - головне (картка, Google Merchant). Перетягніть файл або натисніть «+».</p></div>' +
       '<div class="card"><h3>Розділи</h3><p class="muted" style="margin-top:-6px">Позначте, де показувати товар. «Головний» - для хлібних крихт.</p><div class="cats" data-cats></div></div>' +
@@ -272,7 +352,7 @@
       var body = {
         name_uk: k('name_uk').value, name_ru: k('name_ru').value, price: k('price').value.replace(/\D/g, ''), old_price: k('old_price').value.replace(/\D/g, ''),
         in_stock: k('in_stock').checked, delivery: k('delivery').value, stickers: $$('.chips [data-st].on', el).map(function (x) { return x.getAttribute('data-st'); }),
-        images: images, cats: cats, category_path: mainCat,
+        images: images, cats: cats, category_path: mainCat, term_days: k('term_days').value.replace(/\D/g, ''), sub_interval: k('sub_interval').value,
       };
       ['uk', 'ru'].forEach(function (l) {
         var d = $('[data-pl=' + l + ']', el), o = { published: k('published').checked, body_html: editors[l].getHTML(), features: feats[l] };

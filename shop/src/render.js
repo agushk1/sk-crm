@@ -65,14 +65,33 @@ ${page.keywords ? `<meta name="keywords" content="${esc(page.keywords)}">` : ''}
 <meta name="robots" content="${esc(page.robots || 'all')}">
 ${page.canonical !== '' ? `<link rel="canonical" href="${esc(page.canonical || abs(page.path))}">` : ''}
 ${Object.entries(alt).map(([l, h]) => `<link rel="alternate" hreflang="${esc(l)}" href="${esc(h)}">`).join('\n')}
+${alt.uk || alt['uk-UA'] ? `<link rel="alternate" hreflang="x-default" href="${esc(alt.uk || alt['uk-UA'])}">` : ''}
 ${Object.entries(og).map(([k, v]) => `<meta property="${esc(k)}" content="${esc(v)}">`).join('\n')}
 <link rel="icon" href="${esc(cfg.favicon || '/assets/favicon.ico')}">
+<link rel="apple-touch-icon" href="${esc(cfg.icon192 || cfg.favicon || '/assets/favicon.ico')}">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${esc((cfg.theme && cfg.theme.brand) || '#534ab7')}">
+${page.type === 'home' ? `<script type="application/ld+json">${JSON.stringify(orgLd(site, page)).replace(/</g, '\\u003c')}</script>` : ''}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/static/shop.css?v=${site.v}">
 ${cfg.theme ? `<style>:root{${Object.entries(cfg.theme).map(([k, v]) => `--${k}:${v}`).join(';')}}</style>` : ''}
 ${tags(cfg)}
 ${extra}
 </head>`;
+}
+
+// Розмітка для Google: організація (контакти, логотип, рейтинг магазину) і пошук по сайту прямо з видачі
+function orgLd(site, page) {
+  const c = site.cfg.contacts || {}, d = `https://${site.domain}`;
+  const sr = site.storeRating;
+  return [{
+    '@context': 'https://schema.org', '@type': 'OnlineStore', name: site.name, url: d + '/', logo: d + (site.cfg.logo || ''),
+    email: c.email, telephone: c.phone, sameAs: [c.telegram].filter(Boolean),
+    contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', telephone: c.phone, email: c.email, availableLanguage: ['uk', 'ru'] }],
+    ...(sr && sr.n ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: sr.avg, reviewCount: sr.n, bestRating: 5, worstRating: 1 } } : {}),
+  }, {
+    '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: d + (page.lang === 'ru' ? '/ru/' : '/'), inLanguage: page.lang === 'ru' ? 'ru' : 'uk',
+    potentialAction: { '@type': 'SearchAction', target: `${d}${page.lang === 'ru' ? '/ru' : ''}/search/?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+  }];
 }
 
 // GA4, Google Ads, Clarity - ті самі ID, що на Хорошопі
@@ -133,7 +152,7 @@ ${c.email ? `<a class="f-mail" href="mailto:${esc(c.email)}">${esc(c.email)}</a>
 <div class="chat" data-chat><div class="chat-l">${c.telegram ? `<a href="${esc(c.telegram)}" class="ch-tg" target="_blank" rel="noopener">${ic('telegram')}<span>Telegram</span></a>` : ''}${c.viber ? `<a href="${esc(c.viber)}" class="ch-vb">${ic('viber')}<span>Viber</span></a>` : ''}${c.whatsapp ? `<a href="${esc(c.whatsapp)}" class="ch-wa" target="_blank" rel="noopener">${ic('whatsapp')}<span>WhatsApp</span></a>` : ''}${tel ? `<a href="tel:${esc(tel)}" class="ch-ph">${ic('phone')}<span>${esc(c.phone)}</span></a>` : ''}</div>
 <button type="button" class="chat-b" aria-label="${ru ? 'Написать нам' : 'Написати нам'}">${ic('chat', 'o')}${ic('close', 'x')}</button></div>
 <button type="button" class="to-top" aria-label="up" data-top>${ic('up')}</button>
-<script>window.SHOP=${JSON.stringify({ lang, site: site.id, promo: cfg.promoBanner || null })}</script>
+<script>window.SHOP=${JSON.stringify({ lang, site: site.id, promo: cfg.promoBanner || null, gcr: (cfg.tags || {}).ga4 ? cfg.gcrMerchant || null : null, bing: !!(cfg.tags || {}).bing })}</script>
 <script src="/static/shop.js?v=${site.v}" defer></script>
 ${cfg.bodyEnd || ''}
 </body></html>`;
@@ -182,7 +201,7 @@ function card(p, lang) {
   const img = J(p.images, [])[0];
   const st = J(p.stickers, []);
   return `<div class="card">
-<a class="card-img" href="${esc(p.path)}">${stickers(st, lang)}${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}" width="252" height="252">` : ''}</a>
+<a class="card-img" href="${esc(p.path)}">${stickers(st, lang)}${img ? `<img loading="lazy" decoding="async" src="${esc(img)}" alt="${esc(p.name)}" width="252" height="252">` : ''}</a>
 <a class="card-title" href="${esc(p.path)}">${esc(p.name)}</a>
 <div class="card-foot"><span class="price">${p.old_price ? `<s>${money(p.old_price)}</s> ` : ''}${money(p.price)}</span>
 ${p.in_stock ? `<button class="btn btn-sm" data-add="${esc(p.sku)}">${L.addToCart}</button>` : `<span class="na">${L.outOfStock}</span>`}</div></div>`;
@@ -217,7 +236,7 @@ ${b.rows.map((r, i) => `<a class="rd-r${i >= b.visible ? ' rd-x' : ''}" href="${
 ${hidden > 0 ? `<button type="button" class="more" data-rd>${ru ? 'Показать ещё' : 'Показати ще'} (${hidden})</button>` : ''}</div>`;
 }
 
-function productPage(site, page, prod, reviews, related, siblings = [], bundles = null) {
+function productPage(site, page, prod, reviews, related, siblings = [], bundles = null, x = {}) {
   const L = T[page.lang] || T.uk, lang = page.lang, ru = lang === 'ru';
   const d = J(page.data, {});
   const imgs = J(prod.images, []);
@@ -227,7 +246,8 @@ function productPage(site, page, prod, reviews, related, siblings = [], bundles 
   const manual = prod.delivery === 'manual';
   const guarantee = (site.cfg.guarantee || {})[lang] || (site.cfg.guarantee || {}).uk;
   const shown = 5;
-  return head(site, page) + header(site, page) + `
+  const until = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+  return head(site, page, imgs[0] ? `<link rel="preload" as="image" href="${esc(imgs[0])}" fetchpriority="high">` : '') + header(site, page) + `
 <div class="product" itemscope itemtype="https://schema.org/Product">
 <section class="grp product-header">${crumbs(page)}
 <div class="ph-row"><h1 itemprop="name">${esc(page.h1)}</h1><div class="sku"><span>${L.sku}</span>${esc(prod.sku)}</div></div>
@@ -239,7 +259,7 @@ ${rating ? `<div itemprop="aggregateRating" itemscope itemtype="https://schema.o
 </section>
 <div class="product-grid">
 <div class="pcol pcol-l">
-<section class="gallery">${stickers(st, lang)}${imgs[0] ? `<img itemprop="image" src="${esc(imgs[0])}" alt="${esc(page.h1)}" width="476" height="476">` : ''}</section>
+<section class="gallery">${stickers(st, lang)}${imgs[0] ? `<img itemprop="image" src="${esc(imgs[0])}" alt="${esc(page.h1)}" width="476" height="476" fetchpriority="high" decoding="async">` : ''}</section>
 <section class="grp pdesc"><h2 class="grp-h">${L.description}</h2><div class="text" itemprop="description">${page.body_html || ''}</div><button type="button" class="more p-desc-more" data-expand>${ru ? 'Читать полностью' : 'Читати повністю'}</button></section>
 </div>
 <div class="pcol pcol-r">
@@ -248,11 +268,17 @@ ${rating ? `<div itemprop="aggregateRating" itemscope itemtype="https://schema.o
 <div class="big-price">${prod.old_price ? `<s>${money(prod.old_price)}</s> ` : ''}${money(prod.price)}</div>
 <meta itemprop="price" content="${prod.price}"><meta itemprop="priceCurrency" content="UAH">
 <link itemprop="url" href="${esc(abs(page.path))}"><link itemprop="availability" href="https://schema.org/${prod.in_stock ? 'InStock' : 'OutOfStock'}">
+<meta itemprop="priceValidUntil" content="${until}"><link itemprop="itemCondition" href="https://schema.org/NewCondition">
+<div itemprop="seller" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="${esc(site.name)}"></div>
+<div itemprop="hasMerchantReturnPolicy" itemscope itemtype="https://schema.org/MerchantReturnPolicy"><meta itemprop="applicableCountry" content="UA"><link itemprop="returnPolicyCategory" href="https://schema.org/MerchantReturnFiniteReturnWindow"><meta itemprop="merchantReturnDays" content="14"><link itemprop="returnMethod" href="https://schema.org/ReturnByMail"><link itemprop="returnFees" href="https://schema.org/FreeReturn"></div>
+<div itemprop="shippingDetails" itemscope itemtype="https://schema.org/OfferShippingDetails"><div itemprop="shippingRate" itemscope itemtype="https://schema.org/MonetaryAmount"><meta itemprop="value" content="0"><meta itemprop="currency" content="UAH"></div><div itemprop="shippingDestination" itemscope itemtype="https://schema.org/DefinedRegion"><meta itemprop="addressCountry" content="UA"></div><div itemprop="deliveryTime" itemscope itemtype="https://schema.org/ShippingDeliveryTime"><div itemprop="handlingTime" itemscope itemtype="https://schema.org/QuantitativeValue"><meta itemprop="minValue" content="0"><meta itemprop="maxValue" content="0"><meta itemprop="unitCode" content="DAY"></div><div itemprop="transitTime" itemscope itemtype="https://schema.org/QuantitativeValue"><meta itemprop="minValue" content="0"><meta itemprop="maxValue" content="0"><meta itemprop="unitCode" content="DAY"></div></div></div>
 </div>
 <span class="chip">${ic('doc')}${L.digital}</span><hr>
 ${variants(d, page, siblings)}
 ${prod.in_stock && site.cfg.promoBanner ? `<div class="m-promo"><span>−10% ${ru ? 'с кодом' : 'з кодом'} <b>${esc(site.cfg.promoBanner.code)}</b></span><button type="button" data-copy-code="${esc(site.cfg.promoBanner.code)}">${ru ? 'Копировать' : 'Копіювати'}</button></div>` : ''}
-${prod.in_stock ? `<div class="buy-row"><div class="qty"><button type="button" data-q="-1" aria-label="-">−</button><input value="1" inputmode="numeric" data-qty aria-label="qty"><button type="button" data-q="1" aria-label="+">+</button></div><button class="btn btn-lg" data-add="${esc(prod.sku)}" data-with-qty>${L.addToCart}</button></div>` : `<p class="no">${L.outOfStock}</p>`}
+${prod.in_stock && x.subPrice ? `<div class="sub-opt"><label><input type="radio" name="buymode" value="once" checked><span><b>${ru ? 'Разовая покупка' : 'Разова покупка'}</b><em>${money(prod.price)}</em></span></label><label><input type="radio" name="buymode" value="sub"><span><b>${ru ? 'Подписка с автопродлением' : 'Підписка з автопродовженням'} <i class="save">−${x.subDiscount}%</i></b><em>${money(x.subPrice)} / ${esc(x.subLabel)}</em><small>${ru ? 'Списывается автоматически, отменить можно в любой момент' : 'Списується автоматично, скасувати можна будь-коли'}</small></span></label></div>` : ''}
+${prod.in_stock ? `<div class="buy-row"><div class="qty"><button type="button" data-q="-1" aria-label="-">−</button><input value="1" inputmode="numeric" data-qty aria-label="qty"><button type="button" data-q="1" aria-label="+">+</button></div><button class="btn btn-lg" data-add="${esc(prod.sku)}" data-with-qty>${L.addToCart}</button></div>
+<button type="button" class="btn-1c" data-quick="${esc(prod.sku)}">${ic('mobile')}<span>${ru ? 'Купить в 1 клик' : 'Купити в 1 клік'}<small>Apple Pay · Google Pay · ${ru ? 'карта' : 'картка'}</small></span></button>` : `<p class="no">${L.outOfStock}</p><form class="watch" data-watch="${esc(prod.sku)}"><b>${ru ? 'Сообщить, когда появится' : 'Повідомити, коли з’явиться'}</b><div><input type="email" name="email" required placeholder="E-mail" aria-label="E-mail"><button class="btn">${ru ? 'Сообщить' : 'Повідомити'}</button></div></form>`}
 ${guarantee ? `<div class="guarantee">${guarantee.replace('{DELIVERY}', manual ? (ru ? 'Выдача вручную' : 'Видача вручну') : (ru ? 'Ключ на e-mail до 5 минут' : 'Ключ на e-mail до 5 хвилин'))}</div>` : ''}
 ${bundlesBox(bundles, lang)}
 </section>
@@ -262,6 +288,8 @@ ${d.digitalInfo ? `<section class="grp digital p-dig">${d.digitalInfo}</section>
 <section class="grp p-rev" id="reviews"><h2 class="grp-h">${L.reviews} <span class="badge">${reviews.length}</span></h2><div class="p-reviews${reviews.length > shown ? ' clip-r' : ''}">${reviewsBlock(reviews, lang, true)}</div>${reviews.length > shown ? `<button type="button" class="more" data-more-rv>${ru ? 'Показать ещё отзывы' : 'Показати ще відгуки'}</button>` : ''}</section>
 </div></div>
 ${prod.in_stock ? `<div class="m-buy"><b>${money(prod.price)}</b><button class="btn" data-add="${esc(prod.sku)}" data-with-qty>${ru ? 'Купить' : 'Купити'}</button></div>` : ''}
+<section class="recent" data-recent hidden><h2 class="sec-h">${ru ? 'Вы смотрели' : 'Ви переглядали'}</h2>${carousel('c-cards', '')}</section>
+<script>window.SHOP_PRODUCT=${JSON.stringify({ sku: prod.sku, name: page.h1, price: prod.price, image: imgs[0] || '', path: page.path, sub: x.subPrice ? { price: x.subPrice, label: x.subLabel } : null }).replace(/</g, '\\u003c')}</script>
 ${related.length ? `<section class="related"><h2 class="sec-h">${ru ? 'Смотрите также' : 'Дивіться також'}</h2>${carousel('c-cards', related.map((r) => card(r, lang)).join(''))}</section>` : ''}
 </div>` + footer(site, page);
 }
@@ -333,35 +361,94 @@ ${blocks.reviews.length ? `<section class="home-reviews"><h2 class="sec-h">${L.s
 ${page.body_html ? `<section class="seo-text"><div class="text clip">${page.body_html}</div><button type="button" class="more" data-expand>${ru ? 'Развернуть' : 'Розгорнути'}</button></section>` : ''}` + footer(site, page);
 }
 
+// Посилання в месенджер з уже вписаним номером замовлення
+function msgLinks(site, text) {
+  const c = site.cfg.contacts || {};
+  const t = encodeURIComponent(text);
+  const ph = (c.phone || '').replace(/[^\d]/g, '');
+  return [
+    c.telegram && { k: 'tg', n: 'Telegram', ic: 'telegram', href: `${c.telegram}?text=${t}` },
+    c.viber && { k: 'vb', n: 'Viber', ic: 'viber', href: `${c.viber}&draft=${t}` },
+    c.whatsapp && { k: 'wa', n: 'WhatsApp', ic: 'whatsapp', href: `${c.whatsapp}?text=${t}` },
+    ph && { k: 'ph', n: c.phone, ic: 'phone', href: `tel:+${ph}` },
+  ].filter(Boolean);
+}
+const msgBtns = (site, text) => `<div class="msg-btns">${msgLinks(site, text).map((m) => `<a class="mb-${m.k}" href="${esc(m.href)}" target="_blank" rel="noopener">${ic(m.ic)}<span>${esc(m.n)}</span></a>`).join('')}</div>`;
+
 function cartPage(site, page) {
-  const L = T[page.lang] || T.uk;
+  const L = T[page.lang] || T.uk, ru = page.lang === 'ru';
   return head(site, { ...page, robots: 'noindex, nofollow' }) + header(site, page) + `
-<section class="box"><h1>${L.checkout}</h1>
-<div id="cart" data-empty="${esc(L.empty)}"></div>
+<section class="box co"><h1>${L.checkout}</h1>
+<div class="co-grid"><div class="co-cart"><div id="cart" data-empty="${esc(L.empty)}"></div><div id="cart-x"></div></div>
 <form id="checkout" class="checkout" hidden>
-<label>${page.lang === 'ru' ? 'Имя и фамилия' : "Ім'я та прізвище"}<input name="name" required autocomplete="name"></label>
-<label>E-mail<input name="email" type="email" required autocomplete="email"></label>
-<label>${page.lang === 'ru' ? 'Телефон' : 'Телефон'}<input name="phone" type="tel" autocomplete="tel" placeholder="+380"></label>
-<label>${page.lang === 'ru' ? 'Промокод' : 'Промокод'}<input name="promo" autocomplete="off"></label>
-<fieldset class="pay"><legend>${page.lang === 'ru' ? 'Оплата' : 'Оплата'}</legend>
-<label><input type="radio" name="pay" value="mono" checked> ${page.lang === 'ru' ? 'Картой онлайн (Apple Pay, Google Pay)' : 'Карткою онлайн (Apple Pay, Google Pay)'}</label>
-<label><input type="radio" name="pay" value="fop"> ${page.lang === 'ru' ? 'Переводом на счёт ФОП' : 'Переказом на рахунок ФОП'}</label></fieldset>
-<label>${page.lang === 'ru' ? 'Комментарий' : 'Коментар'}<textarea name="comment" rows="2"></textarea></label>
+<div class="co-h">⚡ ${ru ? 'Ключ на e-mail за 5 минут после оплаты' : 'Ключ на e-mail за 5 хвилин після оплати'}</div>
+<label>E-mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="you@gmail.com"></label>
+<label>${ru ? 'Имя' : "Ім'я"}<input name="name" required autocomplete="name"></label>
+<label>${ru ? 'Куда ещё отправить ключ' : 'Куди ще надіслати ключ'}<span class="sel"><select name="channel"><option value="email">${ru ? 'Только на e-mail' : 'Лише на e-mail'}</option><option value="telegram">Telegram</option><option value="viber">Viber</option><option value="whatsapp">WhatsApp</option></select>${ic('down')}</span></label>
+<label class="co-phone">${ru ? 'Телефон' : 'Телефон'}<input name="phone" type="tel" autocomplete="tel" placeholder="${ru ? 'Можно не указывать' : 'Можна не вказувати'}"></label>
+<details class="co-promo"><summary>${ru ? 'Есть промокод?' : 'Є промокод?'}</summary><input name="promo" autocomplete="off" aria-label="promo"></details>
+<fieldset class="pay"><legend>${ru ? 'Оплата' : 'Оплата'}</legend>
+<label class="pay-o"><input type="radio" name="pay" value="mono" checked><span><b>${ru ? 'Картой онлайн' : 'Карткою онлайн'}</b><small>Apple Pay, Google Pay, Visa, Mastercard</small></span><i class="pay-l"><img src="/static/pay/applepay.svg" alt="Apple Pay" width="38" height="24"><img src="/static/pay/googlepay.svg" alt="Google Pay" width="38" height="24"><img src="/static/pay/visa.svg" alt="Visa" width="38" height="24"><img src="/static/pay/mc.svg" alt="Mastercard" width="38" height="24"></i></label>
+<label class="pay-o"><input type="radio" name="pay" value="fop"><span><b>${ru ? 'Переводом на счёт ФОП' : 'Переказом на рахунок ФОП'}</b><small>${ru ? 'Реквизиты - после оформления' : 'Реквізити - після оформлення'}</small></span></label></fieldset>
+<details class="co-com"><summary>${ru ? 'Добавить комментарий' : 'Додати коментар'}</summary><textarea name="comment" rows="2" aria-label="comment"></textarea></details>
 <button class="btn btn-lg" type="submit">${L.order}</button><p class="err" hidden></p>
-</form></section>` + footer(site, page);
+<p class="co-note">${ic('shield')}${ru ? 'Гарантия активации 100%. Работаем и во время блэкаутов: ключ придёт автоматически.' : 'Гарантія активації 100%. Працюємо й під час блекаутів: ключ надійде автоматично.'}</p>
+</form></div></section>` + footer(site, page);
 }
 
-function thanksPage(site, page, order, payInfo) {
-  const lang = page.lang;
+// Нова «Дякую»: стан оплати і видачі оновлюється сам; ключ - одразу на сторінці
+function thanksPage(site, page, order, payInfo, howto) {
+  const lang = page.lang, ru = lang === 'ru';
   const items = J(order.items, []);
-  const ru = lang === 'ru';
+  const paid = order.status === 'paid' || order.status === 'issued';
+  const fop = order.payment_method === 'fop';
+  const st = paid ? 'paid' : fop ? 'fop' : 'wait';
+  const t = (u, r) => (ru ? r : u);
   return head(site, { ...page, robots: 'noindex, nofollow' }) + header(site, page) + `
-<section class="box"><h1>${ru ? 'Заказ' : 'Замовлення'} №${order.number}</h1>
-<p>${order.status === 'paid' || order.status === 'issued' ? (ru ? 'Оплата получена. Ключ придёт на ваш e-mail в течение нескольких минут.' : 'Оплату отримано. Ключ надійде на ваш e-mail протягом кількох хвилин.') : order.payment_method === 'fop' ? (payInfo || '') : (ru ? 'Ожидаем оплату.' : 'Очікуємо оплату.')}</p>
-<table class="features">${items.map((i) => `<tr><td>${esc(i.title)} × ${i.qty}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
-${order.discount ? `<tr><td>${ru ? 'Скидка' : 'Знижка'}</td><td>−${money(order.discount)}</td></tr>` : ''}<tr><td><b>${ru ? 'Итого' : 'Разом'}</b></td><td><b>${money(order.amount)}</b></td></tr></table>
+<section class="ty" data-ty='${esc(JSON.stringify({ n: order.number, t: order.token }))}' data-st="${st}">
+<div class="ty-top"><span class="ty-ic"></span><div><h1>${t('Дякуємо за замовлення!', 'Спасибо за заказ!')}</h1><p class="muted">${t('Замовлення', 'Заказ')} №${order.number} · ${esc(order.email.replace(/^(.).*(@.*)$/, '$1***$2'))}</p></div></div>
+<div class="ty-state">
+<div class="tys tys-wait"><h2>${t('Очікуємо оплату', 'Ожидаем оплату')}</h2><p>${t('Якщо ви вже оплатили - сторінка оновиться сама за кілька секунд.', 'Если вы уже оплатили - страница обновится сама через несколько секунд.')}</p><button type="button" class="btn btn-lg" data-repay>${t('Оплатити карткою', 'Оплатить картой')}</button></div>
+<div class="tys tys-fop"><h2>${t('Оплата переказом на рахунок ФОП', 'Оплата переводом на счёт ФОП')}</h2><div class="text">${payInfo || ''}</div><p>${t('Сума до оплати', 'Сумма к оплате')}: <b>${money(order.amount)}</b>. ${t('У призначенні платежу вкажіть', 'В назначении платежа укажите')} <b>№${order.number}</b>.</p></div>
+<div class="tys tys-paid"><h2>${t('Оплату отримано, готуємо ключ', 'Оплата получена, готовим ключ')}</h2><div class="ty-prog"><i></i></div><p class="ty-wait"></p></div>
+<div class="tys tys-issued"><h2>${t('Ваш ключ', 'Ваш ключ')}</h2><div class="ty-keys"></div><p class="muted">${t('Ключ також надіслано на вашу пошту.', 'Ключ также отправлен на вашу почту.')}</p>${howto ? `<a class="btn btn-w" href="${esc(howto)}" target="_blank">${t('Як активувати - інструкція', 'Как активировать - инструкция')}</a>` : ''}</div>
+<div class="tys tys-sent"><h2>${t('Ключ надіслано на пошту', 'Ключ отправлен на почту')}</h2><p>${t('Перевірте вхідні та папку «Спам». Не знайшли - напишіть нам, надішлемо ще раз.', 'Проверьте входящие и папку «Спам». Не нашли - напишите нам, отправим ещё раз.')}</p></div>
+</div>
+<div class="ty-help"><b>${t('Є питання? Напишіть - номер замовлення вже вписаний', 'Есть вопросы? Напишите - номер заказа уже вписан')}</b>${msgBtns(site, (ru ? 'Здравствуйте! Заказ №' : 'Вітаю! Замовлення №') + order.number)}</div>
+<div class="ty-up" hidden></div>
+<div class="ty-promo" hidden></div>
+<div class="ty-rev" hidden><b>${t('Оцініть покупку', 'Оцените покупку')}</b><div class="rv-stars" data-stars>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-r="${n}" aria-label="${n}">★</button>`).join('')}</div><textarea rows="2" placeholder="${t('Кілька слів про покупку (необов’язково)', 'Пару слов о покупке (необязательно)')}"></textarea><button type="button" class="btn" data-send-rv>${t('Надіслати відгук', 'Отправить отзыв')}</button></div>
+<table class="features ty-items">${items.map((i) => `<tr><td>${esc(i.title)}${i.qty > 1 ? ` × ${i.qty}` : ''}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
+${order.discount ? `<tr><td>${t('Знижка', 'Скидка')}${order.promo_code ? ' ' + esc(order.promo_code) : ''}</td><td>−${money(order.discount)}</td></tr>` : ''}<tr><td><b>${t('Разом', 'Итого')}</b></td><td><b>${money(order.amount)}</b></td></tr></table>
 </section>
-<script>window.SHOP_ORDER=${JSON.stringify({ number: order.number, amount: order.amount, paid: order.status === 'paid' || order.status === 'issued', items: items.map((i) => ({ item_id: i.article, item_name: i.title, price: i.price, quantity: i.qty })) })}</script>` + footer(site, page);
+<script>window.SHOP_ORDER=${JSON.stringify({ number: order.number, amount: order.amount, email: order.email, items: items.map((i) => ({ item_id: i.article, item_name: i.title, price: i.price, quantity: i.qty })) }).replace(/</g, '\\u003c')}</script>
+<script src="/static/thanks.js?v=${site.v}" defer></script>` + footer(site, page);
+}
+
+function reviewPage(site, page, order, r) {
+  const ru = page.lang === 'ru', items = J(order.items, []);
+  const done = !!J(order.mailed, {}).reviewed;
+  return head(site, page) + header(site, page) + `<section class="box ty" data-ty='${esc(JSON.stringify({ n: order.number, t: order.token, r }))}'>
+<h1>${ru ? 'Оцените покупку' : 'Оцініть покупку'}</h1><p class="muted">№${order.number}: ${esc(items.map((i) => i.title).join(', '))}</p>
+${done ? `<p>${ru ? 'Спасибо, отзыв уже получен!' : 'Дякуємо, відгук уже отримано!'}</p>` : `<div class="ty-rev"><div class="rv-stars" data-stars>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-r="${n}" class="${n <= r ? 'on' : ''}" aria-label="${n}">★</button>`).join('')}</div>
+<input name="author" value="${esc((order.name || '').split(' ')[0])}" placeholder="${ru ? 'Имя' : "Ім'я"}" aria-label="name"><textarea rows="4" placeholder="${ru ? 'Что понравилось? Как прошла активация?' : 'Що сподобалось? Як пройшла активація?'}"></textarea>
+<label class="chk"><input type="checkbox" name="store" checked> ${ru ? 'Также опубликовать как отзыв о магазине' : 'Також опублікувати як відгук про магазин'}</label>
+<button type="button" class="btn btn-lg" data-send-rv>${ru ? 'Отправить отзыв' : 'Надіслати відгук'}</button></div>`}
+<div class="ty-help"><b>${ru ? 'Что-то не работает? Напишите нам' : 'Щось не працює? Напишіть нам'}</b>${msgBtns(site, (ru ? 'Здравствуйте! Заказ №' : 'Вітаю! Замовлення №') + order.number)}</div></section>
+<script src="/static/thanks.js?v=${site.v}" defer></script>` + footer(site, page);
+}
+
+function orderLookupPage(site, page) {
+  const ru = page.lang === 'ru';
+  return head(site, page) + header(site, page) + `<section class="box lookup"><h1>${esc(page.h1)}</h1>
+<p>${ru ? 'Введите номер заказа и e-mail, указанный при оформлении. Покажем статус и ключ, если он уже выдан.' : 'Введіть номер замовлення і e-mail, вказаний під час оформлення. Покажемо статус і ключ, якщо його вже видано.'}</p>
+<form id="lookup" class="checkout"><label>${ru ? 'Номер заказа' : 'Номер замовлення'}<input name="number" inputmode="numeric" required></label><label>E-mail<input name="email" type="email" required autocomplete="email"></label><button class="btn btn-lg">${ru ? 'Проверить' : 'Перевірити'}</button><p class="err" hidden></p></form>
+<div class="ty-help"><b>${ru ? 'Не помните номер? Напишите нам' : 'Не пам’ятаєте номер? Напишіть нам'}</b>${msgBtns(site, ru ? 'Здравствуйте! Хочу проверить заказ' : 'Вітаю! Хочу перевірити замовлення')}</div></section>` + footer(site, page);
+}
+
+function simplePage(site, lang, title, text) {
+  const page = { lang, path: lang === 'ru' ? '/ru/' : '/', title, robots: 'noindex', canonical: '' };
+  return head(site, page) + header(site, page) + `<section class="box"><h1>${esc(title)}</h1><p>${esc(text)}</p></section>` + footer(site, page);
 }
 
 function storeReviewsPage(site, page, list) {
@@ -371,9 +458,14 @@ ${avg ? `<p><b>${avg}</b> ${stars(avg)} <span class="muted">${T[page.lang].revie
 <div itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="${esc(site.name)}">${reviewsBlock(list, page.lang, true)}</div></section>` + footer(site, page);
 }
 
-function notFound(site, lang) {
-  const page = { lang, path: lang === 'ru' ? '/ru/' : '/', title: '404', robots: 'noindex', canonical: '' };
-  return head(site, page) + header(site, page) + `<section class="box"><h1>404</h1><p>${lang === 'ru' ? 'Страница не найдена.' : 'Сторінку не знайдено.'} <a href="${page.path}">${T[lang].home}</a></p></section>` + footer(site, page);
+function notFound(site, lang, hits = []) {
+  const ru = lang === 'ru';
+  const page = { lang, path: ru ? '/ru/' : '/', title: ru ? 'Страница не найдена' : 'Сторінку не знайдено', robots: 'noindex', canonical: '' };
+  return head(site, page) + header(site, page) + `<section class="box nf"><h1>${ru ? 'Страница не найдена' : 'Сторінку не знайдено'}</h1>
+<p>${ru ? 'Возможно, товар переехал. Найдите его поиском или напишите нам - подберём.' : 'Можливо, товар переїхав. Знайдіть його пошуком або напишіть нам - підберемо.'}</p>
+<form class="search nf-s" action="${ru ? '/ru' : ''}/search/"><input name="q" placeholder="${T[lang].search}" aria-label="search"><button aria-label="search">${ic('search')}</button></form>
+${msgBtns(site, ru ? 'Здравствуйте! Ищу товар' : 'Вітаю! Шукаю товар')}</section>
+${hits.length ? `<section><h2 class="sec-h">${ru ? 'Популярное' : 'Популярне'}</h2>${carousel('c-cards', hits.map((p) => card(p, lang)).join(''))}</section>` : ''}` + footer(site, page);
 }
 
-module.exports = { storeReviewsPage, productPage, categoryPage, articlePage, blogPage, staticPage, homePage, cartPage, thanksPage, notFound, card, esc, money, langPath, T };
+module.exports = { reviewPage, orderLookupPage, simplePage, msgBtns, storeReviewsPage, productPage, categoryPage, articlePage, blogPage, staticPage, homePage, cartPage, thanksPage, notFound, card, esc, money, langPath, T };

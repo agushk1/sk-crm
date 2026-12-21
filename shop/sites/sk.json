@@ -396,7 +396,7 @@
   "uk": "Реквізити для переказу надішлемо на e-mail. У призначенні вкажіть номер замовлення.",
   "ru": "Реквизиты для перевода отправим на e-mail. В назначении укажите номер заказа."
  },
- "orderStart": 0,
+ "orderStart": 5000,
  "perPage": 20,
  "aliases": [
   "sk.45-67-217-218.sslip.io"
@@ -492,5 +492,27 @@
   "visible": 4
  },
  "logoWhite": "/content/images/2/200x100l90nn0/76625840228878.jpg",
- "homeBundlesPath": "/windows/"
+ "homeBundlesPath": "/windows/",
+ "gcrMerchant": 5866728273,
+ "upsell": {
+  "windows": [
+   "office2024proplus",
+   "office2021proplus"
+  ],
+  "office": [
+   "win11pro",
+   "win10pro"
+  ],
+  "default": [
+   "esetessential",
+   "win11pro",
+   "office2024proplus"
+  ]
+ },
+ "subDefaults": {
+  "canvapro": "1m",
+  "capcutpro": "1m",
+  "adobecc": "1m"
+ },
+ "roasEndpoint": "https://script.google.com/macros/s/AKfycbyOZDPoTcnUozcPbZqIi5r0wFaHhDYGCjzElEUuOIK2Ki9DKBjXbA1Dy_OTjgYTOF7fNw/exec"
 }

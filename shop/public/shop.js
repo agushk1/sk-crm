@@ -86,15 +86,32 @@
   function drawCart() {
     var c = cart();
     if (!c.length) { box.innerHTML = '<p>' + box.getAttribute('data-empty') + '</p>'; form.hidden = true; return; }
-    post('/api/cart', { items: c, lang: lang, promo: form.promo.value }).then(function (r) {
+    post('/api/cart', { items: c, lang: lang, promo: form.promo.value, email: form.email.value }).then(function (r) {
       box.innerHTML = r.lines.map(function (l) {
         return '<div class="cart-line">' + (l.image ? '<img src="' + l.image + '" alt="">' : '') + '<a class="t" href="' + (l.path || '#') + '">' + l.title + '</a><span>' + l.qty + ' × ' + money(l.price) + '</span><button data-del="' + l.article + '" aria-label="x">×</button></div>';
       }).join('') + (r.discount ? '<div class="cart-total muted">' + (ru ? 'Скидка' : 'Знижка') + ' ' + (r.promo || '') + ': −' + money(r.discount) + '</div>' : '') + '<div class="cart-total">' + (ru ? 'Итого' : 'Разом') + ': ' + money(r.total) + '</div>';
       form.hidden = !r.lines.length;
+      if (form.promo.value && r.promoErr) box.insertAdjacentHTML('beforeend', '<div class="cart-total err">' + (r.promoErr === 'email' ? (ru ? 'Этот промокод привязан к почте - введите её ниже' : 'Цей промокод прив’язаний до пошти - введіть її нижче') : (ru ? 'Промокод не действует' : 'Промокод не діє')) + '</div>');
+      var x = document.getElementById('cart-x');
+      if (x) x.innerHTML = (r.extra || []).length ? '<h3>' + (ru ? 'С этим покупают' : 'З цим купують') + '</h3>' + r.extra.map(function (p) { return '<div class="cx-i">' + (p.image ? '<img src="' + p.image + '" alt="" width="56" height="56">' : '') + '<a href="' + p.path + '">' + p.name + '</a><b>' + money(p.price) + '</b><button type="button" class="btn btn-sm" data-cx="' + p.sku + '">+</button></div>'; }).join('') : '';
       if (!box.dataset.ev) { box.dataset.ev = 1; g('event', 'begin_checkout', { currency: 'UAH', value: r.total }); }
     });
   }
   if (box && form) {
+    // посилання з листа: /cart/?add=sku:2,sku2:1&promo=CODE
+    var qs = new URLSearchParams(location.search);
+    if (qs.get('add')) { var nc = cart(); qs.get('add').split(',').forEach(function (x) { var a = x.split(':'), f2 = nc.find(function (i) { return i.sku === a[0]; }); if (!f2) nc.push({ sku: a[0], qty: Math.max(1, parseInt(a[1], 10) || 1) }); }); save(nc); }
+    if (qs.get('promo')) { form.promo.value = qs.get('promo'); form.querySelector('.co-promo').open = true; }
+    if (qs.get('add') || qs.get('promo')) history.replaceState(null, '', location.pathname);
+    try { var me = JSON.parse(localStorage.getItem('me') || '{}'); if (me.e) form.email.value = me.e; if (me.n) form.name.value = me.n; } catch (x) {}
+    var ch = form.channel, ph = form.phone;
+    var chUpd = function () { var m = ch.value !== 'email'; ph.required = m; ph.placeholder = m ? (ru ? 'Номер ' : 'Номер ') + ch.options[ch.selectedIndex].text + ', +380…' : (ru ? 'Можно не указывать' : 'Можна не вказувати'); form.querySelector('.co-h').textContent = '⚡ ' + (m ? (ru ? 'Ключ в ' : 'Ключ у ') + ch.options[ch.selectedIndex].text + (ru ? ' и на e-mail за 5 минут' : ' і на e-mail за 5 хвилин') : (ru ? 'Ключ на e-mail за 5 минут после оплаты' : 'Ключ на e-mail за 5 хвилин після оплати')); };
+    ch.addEventListener('change', chUpd);
+    // пошта введена - запам'ятовуємо кошик (лист, якщо не завершить)
+    var draft = function () { if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.value)) post('/api/cart-draft', { email: form.email.value, name: form.name.value, items: cart(), lang: lang }).catch(function () {}); };
+    form.email.addEventListener('change', function () { draft(); if (form.promo.value) drawCart(); });
+    form.name.addEventListener('change', draft);
+    document.getElementById('cart-x').addEventListener('click', function (e) { var b = e.target.closest('[data-cx]'); if (b) { var c2 = cart(); c2.push({ sku: b.getAttribute('data-cx'), qty: 1 }); save(c2); drawCart(); } });
     drawCart();
     box.addEventListener('click', function (e) { var d = e.target.closest('[data-del]'); if (d) { save(cart().filter(function (i) { return i.sku !== d.getAttribute('data-del'); })); drawCart(); } });
     form.promo.addEventListener('change', drawCart);
@@ -104,21 +121,110 @@
       btn.disabled = true; err.hidden = true;
       var src = {}; try { src = JSON.parse(localStorage.getItem('src')) || {}; } catch (x) {}
       var fd = new FormData(form);
-      post('/api/checkout', { items: cart(), lang: lang, name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone'), promo: fd.get('promo'), pay: fd.get('pay'), comment: fd.get('comment'), utm: src.utm, gclid: src.gclid, landing: src.landing, referrer: src.referrer })
+      remember(fd.get('email'), fd.get('name'));
+      post('/api/checkout', { items: cart(), lang: lang, name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone'), channel: fd.get('channel'), promo: fd.get('promo'), pay: fd.get('pay'), comment: fd.get('comment'), utm: src.utm, gclid: src.gclid, landing: src.landing, referrer: src.referrer })
         .then(function (r) { localStorage.removeItem(KEY); location.href = r.redirect; })
         .catch(function (x) { err.textContent = (x && x.error) || (ru ? 'Ошибка, попробуйте ещё раз' : 'Помилка, спробуйте ще раз'); err.hidden = false; btn.disabled = false; });
     });
   }
 
-  // ---------- «Дякуємо»: конверсія purchase один раз на замовлення ----------
-  var O = window.SHOP_ORDER;
-  if (O && O.paid && !localStorage.getItem('p_' + O.number)) {
-    localStorage.setItem('p_' + O.number, 1);
-    g('event', 'purchase', { transaction_id: String(O.number), value: O.amount, currency: 'UAH', items: O.items });
+
+  function remember(e, n) { try { localStorage.setItem('me', JSON.stringify({ e: e || '', n: n || '' })); } catch (x) {} }
+  function srcData() { try { return JSON.parse(localStorage.getItem('src')) || {}; } catch (x) { return {}; } }
+
+  // ---------- «Купити в 1 клік» і підписка: лише пошта -> сторінка mono з Apple Pay / Google Pay ----------
+  var P = window.SHOP_PRODUCT;
+  function quick(sku, sub) {
+    var me = {}; try { me = JSON.parse(localStorage.getItem('me') || '{}'); } catch (x) {}
+    var m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<form class="modal-b checkout"><button type="button" class="x" aria-label="close">×</button><h3>' + (sub ? (ru ? 'Подписка с автопродлением' : 'Підписка з автопродовженням') : (ru ? 'Купить в 1 клик' : 'Купити в 1 клік')) + '</h3>' +
+      (P ? '<p class="muted">' + P.name + ' - <b>' + money(sub ? P.sub.price : P.price) + (sub ? ' / ' + P.sub.label : '') + '</b></p>' : '') +
+      '<label>E-mail' + (ru ? ' (сюда придёт ключ)' : ' (сюди прийде ключ)') + '<input name="email" type="email" required autocomplete="email" inputmode="email" value="' + (me.e || '') + '"></label>' +
+      '<button class="btn btn-lg">' + (ru ? 'Перейти к оплате' : 'Перейти до оплати') + '</button><small class="muted">Apple Pay, Google Pay, Visa, Mastercard. ' + (sub ? (ru ? 'Отменить можно в любой момент.' : 'Скасувати можна будь-коли.') : (ru ? 'Ключ - сразу после оплаты.' : 'Ключ - одразу після оплати.')) + '</small><p class="err" hidden></p></form>';
+    document.body.appendChild(m);
+    var f = m.querySelector('form'); f.email.focus();
+    m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('.x')) m.remove(); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = f.querySelector('.btn'), er = f.querySelector('.err'), s = srcData(), qi = document.querySelector('[data-qty]');
+      b.disabled = true; er.hidden = true; remember(f.email.value, me.n);
+      g('event', sub ? 'begin_subscription' : 'begin_checkout', { currency: 'UAH', value: P ? (sub ? P.sub.price : P.price) : 0, quick: 1 });
+      var body = { lang: lang, email: f.email.value, quick: true, pay: 'mono', sku: sku, items: [{ sku: sku, qty: sub ? 1 : Math.max(1, parseInt(qi && qi.value, 10) || 1) }], utm: s.utm, gclid: s.gclid, landing: s.landing, referrer: s.referrer };
+      post(sub ? '/api/subscribe' : '/api/checkout', body).then(function (r) { location.href = r.redirect; })
+        .catch(function (x) { er.textContent = (x && x.error) || (ru ? 'Ошибка, попробуйте ещё раз' : 'Помилка, спробуйте ще раз'); er.hidden = false; b.disabled = false; });
+    });
+  }
+  var subMode = function () { var r = document.querySelector('[name=buymode]:checked'); return r && r.value === 'sub'; };
+  document.addEventListener('click', function (e) {
+    var q1 = e.target.closest('[data-quick]');
+    if (q1) { e.preventDefault(); quick(q1.getAttribute('data-quick'), subMode()); }
+    // обрано підписку - «В кошик» теж веде на оформлення підписки
+    var ad = e.target.closest('[data-add][data-with-qty]');
+    if (ad && subMode()) { e.preventDefault(); e.stopImmediatePropagation(); quick(ad.getAttribute('data-add'), true); }
+  }, true);
+
+  // ---------- «Повідомити, коли з'явиться» ----------
+  document.querySelectorAll('[data-watch]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      post('/api/stock-watch', { sku: f.getAttribute('data-watch'), email: f.email.value, lang: lang }).then(function () { f.innerHTML = '<p class="ok-msg">' + (ru ? 'Готово! Напишем, как только появится.' : 'Готово! Напишемо, щойно з’явиться.') + '</p>'; }).catch(function () {});
+    });
+  });
+
+  // ---------- нещодавно переглянуті ----------
+  try {
+    var rv = JSON.parse(localStorage.getItem('rv') || '[]');
+    if (P) { rv = rv.filter(function (x) { return x.sku !== P.sku; }); rv.unshift({ sku: P.sku, name: P.name, price: P.price, image: P.image, path: P.path }); localStorage.setItem('rv', JSON.stringify(rv.slice(0, 12))); }
+    var rs = document.querySelector('[data-recent]'), list = rv.filter(function (x) { return !P || x.sku !== P.sku; });
+    if (rs && list.length) {
+      rs.hidden = false;
+      rs.querySelector('.car-t').innerHTML = list.map(function (p) { return '<div class="card"><a class="card-img" href="' + p.path + '">' + (p.image ? '<img loading="lazy" src="' + p.image + '" alt="" width="252" height="252">' : '') + '</a><a class="card-title" href="' + p.path + '">' + p.name + '</a><div class="card-foot"><span class="price">' + money(p.price) + '</span></div></div>'; }).join('');
+    }
+  } catch (x) {}
+
+  // ---------- пошук з підказками (розкладка й транслітерація - на сервері) ----------
+  var si = document.querySelector('.search input');
+  if (si) {
+    var dd = document.createElement('div'); dd.className = 'sugg'; dd.hidden = true; si.parentNode.appendChild(dd);
+    var tm, seq = 0;
+    si.addEventListener('input', function () {
+      clearTimeout(tm); var q = si.value.trim();
+      if (q.length < 2) { dd.hidden = true; return; }
+      tm = setTimeout(function () {
+        var my = ++seq;
+        fetch('/api/suggest?lang=' + lang + '&q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (l) {
+          if (my !== seq) return;
+          dd.innerHTML = l.length ? l.map(function (p) { return '<a href="' + p.path + '">' + (p.image ? '<img src="' + p.image + '" alt="" width="40" height="40">' : '') + '<span>' + p.name + '</span><b>' + (p.in_stock ? money(p.price) : '') + '</b></a>'; }).join('') + '<a class="all" href="' + si.form.action + '?q=' + encodeURIComponent(q) + '">' + (ru ? 'Все результаты' : 'Усі результати') + ' ›</a>' : '<p>' + (ru ? 'Ничего не найдено - напишите нам, подберём' : 'Нічого не знайдено - напишіть нам, підберемо') + '</p>';
+          dd.hidden = false;
+        });
+      }, 150);
+    });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.search')) dd.hidden = true; });
   }
 
+  // ---------- перевірка замовлення ----------
+  var lk = document.getElementById('lookup');
+  if (lk) lk.addEventListener('submit', function (e) {
+    e.preventDefault(); var er = lk.querySelector('.err'); er.hidden = true;
+    post('/api/order-lookup', { number: lk.number.value, email: lk.email.value, lang: lang }).then(function (r) { location.href = r.url; }).catch(function (x) { er.textContent = (x && x.error) || 'Помилка'; er.hidden = false; });
+  });
+
+  // ---------- швидкість у реальних покупців (Core Web Vitals) ----------
+  try {
+    var vit = {}, dev = innerWidth <= 768 ? 'm' : 'd';
+    new PerformanceObserver(function (l) { var es = l.getEntries(); vit.LCP = es[es.length - 1].startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+    var cls = 0; new PerformanceObserver(function (l) { l.getEntries().forEach(function (x) { if (!x.hadRecentInput) cls += x.value; }); vit.CLS = cls; }).observe({ type: 'layout-shift', buffered: true });
+    var inp = 0; new PerformanceObserver(function (l) { l.getEntries().forEach(function (x) { if (x.interactionId && x.duration > inp) inp = x.duration; }); vit.INP = inp; }).observe({ type: 'event', buffered: true, durationThreshold: 40 });
+    var nav = performance.getEntriesByType('navigation')[0]; if (nav) vit.TTFB = nav.responseStart;
+    var sent = false;
+    addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'hidden' || sent || Math.random() > 0.5) return; sent = true;
+      Object.keys(vit).forEach(function (k) { navigator.sendBeacon('/api/rum', new Blob([JSON.stringify({ metric: k, value: Math.round(k === 'CLS' ? vit[k] * 1000 : vit[k]) / (k === 'CLS' ? 1000 : 1), path: location.pathname, device: dev })], { type: 'application/json' })); });
+    });
+  } catch (x) {}
+
   // ---------- банер промокоду ----------
-  if (S.promo && !sessionStorage.getItem('promo_x')) {
+  if (S.promo && !sessionStorage.getItem('promo_x') && !document.querySelector('[data-ty],#checkout,#lookup')) {
     var p = document.createElement('div'); p.className = 'promo';
     p.innerHTML = '<span>🔥</span><span>' + (S.promo[lang] || S.promo.uk) + '<br><b>' + S.promo.code + '</b></span><button type="button" data-copy>' + (ru ? 'Копировать' : 'Копіювати') + '</button><button type="button" class="x" aria-label="x">×</button>';
     document.body.appendChild(p);

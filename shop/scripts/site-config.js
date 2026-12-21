@@ -44,3 +44,10 @@ if (fs.existsSync(seed('media-extra'))) {
   })();
   if (k) console.log('media extra', k);
 }
+
+// Підписка з автосписанням за замовчуванням (місячні товари) - один раз; далі керує адмінка
+if (cfg.subDefaults && !db.prepare("SELECT 1 FROM kv WHERE k=?").get('seed:sub:' + id)) {
+  for (const [sku, iv] of Object.entries(cfg.subDefaults)) db.prepare('UPDATE products SET sub_interval=? WHERE site=? AND sku=? AND sub_interval IS NULL').run(iv, id, sku);
+  db.prepare("INSERT INTO kv(k,v) VALUES(?, '1')").run('seed:sub:' + id);
+  console.log('sub defaults', Object.keys(cfg.subDefaults).length);
+}

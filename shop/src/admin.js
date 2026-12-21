@@ -135,6 +135,7 @@ router.patch('/api/products/:sku', auth, (req, res) => {
   if (!keys.length) return res.status(400).json({ error: 'nothing to update' });
   const r = db.prepare(`UPDATE products SET ${keys.map((k) => k + '=?').join(',')}, updated_at=? WHERE site=? AND sku=?`).run(...keys.map((k) => set[k]), Date.now(), site, req.params.sku);
   if (!r.changes) return res.status(404).json({ error: 'Товар не знайдено' });
+  indexNow(req.site, req.params.sku);
   res.json(productList(req).find((p) => p.sku === req.params.sku));
 });
 
@@ -151,7 +152,7 @@ router.get('/api/products/:sku', auth, (req, res) => {
   if (!p) return res.status(404).json({ error: 'Товар не знайдено' });
   const pg = pagePair(site, sku);
   const cats = catPages(site).filter((c) => (J(c.data, {}).products || []).includes(sku)).map((c) => c.path);
-  res.json({ sku, name_uk: p.name_uk, name_ru: p.name_ru, price: p.price, old_price: p.old_price, in_stock: p.in_stock, delivery: p.delivery, stickers: normSt(J(p.stickers, [])), images: J(p.images, []), brand: p.brand, category_path: (p.category_path || '').replace(/^\/ru\//, '/'), cats, uk: pageOut(pg.uk), ru: pageOut(pg.ru) });
+  res.json({ sku, name_uk: p.name_uk, name_ru: p.name_ru, price: p.price, old_price: p.old_price, in_stock: p.in_stock, delivery: p.delivery, stickers: normSt(J(p.stickers, [])), images: J(p.images, []), brand: p.brand, term_days: p.term_days, term_auto: require('./extra').termDays({ name_uk: p.name_uk }), sub_interval: p.sub_interval || '', category_path: (p.category_path || '').replace(/^\/ru\//, '/'), cats, uk: pageOut(pg.uk), ru: pageOut(pg.ru) });
 });
 
 // головний розділ товару -> хлібні крихти обох мов
@@ -201,6 +202,7 @@ router.put('/api/products/:sku', auth, (req, res) => {
     const catPath = (b.category_path || (b.cats || [])[0] || prod.category_path || '').replace(/^\/ru\//, '/');
     db.prepare('UPDATE products SET name_uk=?, name_ru=?, price=?, old_price=?, in_stock=?, delivery=?, stickers=?, images=?, brand=?, category_path=?, updated_at=? WHERE site=? AND sku=?')
       .run(String(b.name_uk).trim(), String(b.name_ru || b.name_uk).trim(), price, intOrNull(b.old_price) || null, b.in_stock ? 1 : 0, b.delivery === 'manual' ? 'manual' : 'auto', JSON.stringify(normSt(b.stickers)), JSON.stringify((b.images || []).filter((u) => String(u).startsWith('/'))), b.brand || prod.brand || null, catPath, Date.now(), site.id, sku);
+    db.prepare('UPDATE products SET term_days=?, sub_interval=? WHERE site=? AND sku=?').run(intOrNull(b.term_days) || null, ['1m', '3m', '6m', '1y'].includes(b.sub_interval) ? b.sub_interval : null, site.id, sku);
     const fresh = db.prepare('SELECT * FROM products WHERE site=? AND sku=?').get(site.id, sku);
     const pg = pagePair(site.id, sku);
     savePage(site, pg.uk, b.uk, fresh);
@@ -209,6 +211,7 @@ router.put('/api/products/:sku', auth, (req, res) => {
     // крихти: назва товару і головний розділ
     if (catPath) for (const [lang, p] of Object.entries(pg)) if (p) db.prepare('UPDATE pages SET breadcrumbs=? WHERE site=? AND path=?').run(crumbsFor(site.id, catPath, lang, lang === 'ru' ? fresh.name_ru : fresh.name_uk, p.path), site.id, p.path);
   })();
+  indexNow(site, sku);
   res.json({ ok: true });
 });
 
@@ -331,6 +334,92 @@ router.post('/api/upload', auth, express.raw({ type: Object.keys(EXT), limit: '8
 });
 
 // ---------- сторінка адмінки ----------
+// IndexNow: Bing та інші пошуковики дізнаються про зміну ціни/наявності за хвилини (лише бойовий режим)
+function indexNow(site, sku) {
+  if (process.env.SHOP_LIVE !== '1' || site.staging) return;
+  let key = kvGet('indexnow:key');
+  if (!key) { key = crypto.randomBytes(16).toString('hex'); kvSet('indexnow:key', key); }
+  const urls = db.prepare("SELECT path FROM pages WHERE site=? AND sku=? AND type='product' AND published=1").all(site.id, sku).map((r) => `https://${site.domain}${r.path}`);
+  if (!urls.length) return;
+  fetch('https://api.indexnow.org/indexnow', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ host: site.domain, key, keyLocation: `https://${site.domain}/${key}.txt`, urlList: urls }) }).catch(() => {});
+}
+
+// ---------- налаштування: оплата, апсел, листи ----------
+const settings = require('./settings');
+const pay = require('./pay');
+router.get('/api/settings', auth, (req, res) => {
+  const tok = settings.monoToken(req.site.id);
+  const st = settings.get(req.site.id);
+  res.json({ ...st, ga4Secret: st.ga4Secret ? '••••' + st.ga4Secret.slice(-3) : '', mono: { set: !!tok, tail: tok ? tok.slice(-4) : '', info: J(kvGet('mono:info:' + req.site.id), null) }, fopDefault: req.site.cfg.fopInfo || null, live: process.env.SHOP_LIVE === '1' });
+});
+router.put('/api/settings', auth, (req, res) => {
+  const b = { ...(req.body || {}) };
+  if (typeof b.ga4Secret === 'string' && b.ga4Secret.startsWith('••••')) delete b.ga4Secret;
+  for (const k of ['upsellPercent', 'upsellHours', 'nextPromoPercent', 'nextPromoDays', 'subDiscount', 'expiryDays', 'cartMailMinutes', 'reviewMailHours']) if (k in b) b[k] = Math.max(0, Math.min(k.endsWith('Hours') || k.endsWith('Days') || k.endsWith('Minutes') ? 10000 : 90, parseInt(b[k], 10) || 0));
+  res.json(settings.set(req.site.id, b));
+});
+// Токен MonoPay: перевіряємо в mono (дані мерчанта, без платежів) і лише тоді зберігаємо. Назад не віддаємо.
+router.put('/api/mono-token', auth, async (req, res) => {
+  const token = String((req.body || {}).token || '').trim();
+  if (!token) { settings.setMonoToken(req.site.id, ''); kvDel('mono:info:' + req.site.id); return res.json({ ok: true, removed: true }); }
+  if (!/^[A-Za-z0-9_-]{20,120}$/.test(token)) return res.status(400).json({ error: 'Схоже, це не токен: скопіюйте його повністю з кабінету mono' });
+  try {
+    const info = await pay.merchantDetails(token);
+    settings.setMonoToken(req.site.id, token);
+    const keep = { merchantName: info.merchantName, merchantId: info.merchantId, edrpou: info.edrpou, at: Date.now() };
+    kvSet('mono:info:' + req.site.id, JSON.stringify(keep));
+    res.json({ ok: true, info: keep });
+  } catch (e) { res.status(400).json({ error: 'mono не прийняв токен: ' + e.message }); }
+});
+router.post('/api/mono-check', auth, async (req, res) => {
+  const tok = settings.monoToken(req.site.id);
+  if (!tok) return res.status(400).json({ error: 'Токен ще не введено' });
+  try { const info = await pay.merchantDetails(tok); res.json({ ok: true, info: { merchantName: info.merchantName, merchantId: info.merchantId } }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+router.get('/api/mails', auth, (req, res) => {
+  const list = db.prepare('SELECT id, kind, ref, email, subject, status, error, created_at FROM mail_log WHERE site=? ORDER BY id DESC LIMIT 200').all(req.site.id);
+  const stats = db.prepare('SELECT kind, status, count(*) n FROM mail_log WHERE site=? GROUP BY 1,2').all(req.site.id);
+  res.json({ list, stats, carts: db.prepare('SELECT count(*) n FROM carts WHERE site=? AND recovered IS NULL').get(req.site.id).n, watch: db.prepare('SELECT count(*) n FROM stock_watch WHERE site=? AND notified_at IS NULL').get(req.site.id).n });
+});
+router.get('/api/mails/:id', auth, (req, res) => {
+  const m = db.prepare('SELECT html FROM mail_log WHERE site=? AND id=?').get(req.site.id, +req.params.id);
+  if (!m) return res.status(404).end();
+  res.set('Content-Security-Policy', "default-src 'none'; img-src * data:; style-src 'unsafe-inline'").type('html').send(m.html);
+});
+// Зразки листів для перегляду (на тестовому замовленні), нічого не надсилає
+router.get('/api/mail-preview/:kind', auth, (req, res) => {
+  const mail = require('./mail');
+  const site = req.site, base = `https://${site.domain}`;
+  const samples = {
+    cart: '<p>Вітаю, Олено!</p><p>Ви почали оформлювати замовлення, але не завершили його. Товари чекають у кошику:</p><ul><li>Windows 11 Pro - ключ активації (1 ПК, безстроково) - 469 грн</li></ul><p>Після оплати ключ приходить на пошту автоматично, зазвичай за кілька хвилин.</p><p><a href="' + base + '/cart/" style="background:#534ab7;color:#fff;padding:13px 26px;border-radius:8px;text-decoration:none;font-weight:bold">Завершити замовлення</a></p>',
+    review: '<p>Вітаю, Олено!</p><p>Дякуємо за замовлення №3100. Підкажіть, будь ласка, чи все вдалося з активацією? Оцініть покупку - це займе 10 секунд:</p><p style="font-size:30px;color:#f5a623">★★★★★</p><p style="background:#f0eefc;border-radius:8px;padding:14px">Ваш особистий промокод на наступну покупку: <b>SK4F2A9C</b> (−7%, діє 60 днів).</p>',
+    expiry: '<p>Вітаю, Олено!</p><p>Нагадуємо: 28 грудня закінчується строк дії товару із замовлення №3100:</p><ul><li>ESET Home Security Essential - ключ активації (12 місяців, 1 ПК)</li></ul><p>Щоб не залишитися без захисту, продовжте заздалегідь - з вашим промокодом <b>SK4F2A9C</b> буде на 7% дешевше.</p>',
+    stock: '<p>Вітаю!</p><p>Товар, на який ви підписалися, знову в наявності:</p><p><b>Disney+ Premium - готовий акаунт (3 місяці)</b> - 899 грн</p>',
+  };
+  if (!samples[req.params.kind]) return res.status(404).end();
+  res.set('Content-Security-Policy', "default-src 'none'; img-src * data:; style-src 'unsafe-inline'").type('html').send(mail.layout(site, 'client@example.com', samples[req.params.kind]));
+});
+router.get('/api/subscriptions', auth, (req, res) => res.json(db.prepare('SELECT * FROM subscriptions WHERE site=? ORDER BY created_at DESC LIMIT 200').all(req.site.id)));
+router.get('/api/speed', auth, (req, res) => {
+  const since = Date.now() - 7 * 864e5;
+  const rows = db.prepare('SELECT metric, device, value FROM rum WHERE site=? AND at>? ORDER BY metric, device, value').all(req.site.id, since);
+  const g = {};
+  for (const r of rows) (g[r.metric + '|' + r.device] ||= []).push(r.value);
+  res.json(Object.entries(g).map(([k, v]) => { const [metric, device] = k.split('|'); return { metric, device, n: v.length, p75: v[Math.floor(v.length * 0.75)] }; }));
+});
+router.get('/api/orders-local', auth, (req, res) => res.json(db.prepare('SELECT number, created_at, status, amount, payment_method, email, channel, upsell_of, sub_id, next_promo FROM orders WHERE site=? ORDER BY number DESC LIMIT 100').all(req.site.id)));
+// Лише на тестовому магазині: позначити тестове замовлення оплаченим/виданим, щоб перевірити «Дякую»
+router.post('/api/test-order/:n', auth, (req, res) => {
+  if (process.env.SHOP_LIVE === '1') return res.status(403).json({ error: 'Лише в тестовому режимі' });
+  const b = req.body || {};
+  const status = ['awaiting_payment', 'paid', 'issued'].includes(b.status) ? b.status : 'paid';
+  const d = status === 'issued' ? JSON.stringify({ found: true, paid: true, issued: true, keys: b.keys || 'XXXXX-XXXXX-XXXXX-XXXXX-TEST1', at: Date.now() }) : null;
+  const r = db.prepare('UPDATE orders SET status=?, paid_at=CASE WHEN ?=\'awaiting_payment\' THEN NULL ELSE COALESCE(paid_at, ?) END, delivery=? WHERE site=? AND number=?').run(status, status, Date.now(), d, req.site.id, +req.params.n);
+  res.json({ changed: r.changes });
+});
+
 router.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin', 'index.html')));
 router.use('/static', express.static(path.join(__dirname, '..', 'public', 'admin'), { maxAge: 0 }));
 

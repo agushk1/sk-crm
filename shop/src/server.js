@@ -43,11 +43,26 @@ app.use((req, res, next) => {
   next();
 });
 
+// Заголовки безпеки (HSTS - лише на бойових доменах за HTTPS)
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
+  if (req.secure && !req.staging) res.set('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
+
+// IndexNow (Bing, Seznam, Naver...): ключ-файл у корені, пінг після зміни товару в адмінці
+app.get(/^\/([a-f0-9]{32})\.txt$/, (req, res, next) => {
+  const k = (db.prepare("SELECT v FROM kv WHERE k='indexnow:key'").get() || {}).v;
+  if (!k || req.params[0] !== k) return next();
+  res.type('text/plain').send(k);
+});
+
 // ---------- адмінка (/admin/) ----------
 app.use('/admin', require('./admin'));
 
 // ---------- статика ----------
-app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d' }));
+// статика з ?v=версія - кешується назавжди; без версії - на добу
+app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1d', setHeaders: (res, p) => { if (res.req && res.req.query && res.req.query.v) res.set('Cache-Control', 'public, max-age=31536000, immutable'); } }));
 // Картинки і файли сайту лежать за тими самими шляхами, що на Хорошопі (/content/images/..., /assets/...)
 app.use((req, res, next) => {
   if (!/^\/(content|assets|uploads)\//.test(req.path)) return next();
@@ -92,11 +107,15 @@ app.get('/sitemap.xml', (req, res) => {
 app.get('/content/export/:domain/:group-sitemap.xml', (req, res, next) => {
   const g = SM_GROUPS[req.params.group];
   if (!g || req.params.domain !== req.site.domain) return next();
-  const rows = db.prepare(`SELECT path, alternates, updated_at FROM pages WHERE site=? AND published=1 AND in_sitemap=1 AND type IN (${g.map(() => '?').join(',')}) ORDER BY sort, path`).all(req.site.id, ...g);
+  const rows = db.prepare(`SELECT pg.path, pg.alternates, pg.updated_at, pg.type, pg.data, p.images, p.updated_at AS pu FROM pages pg LEFT JOIN products p ON p.site=pg.site AND p.sku=pg.sku AND pg.type='product' WHERE pg.site=? AND pg.published=1 AND pg.in_sitemap=1 AND pg.type IN (${g.map(() => '?').join(',')}) ORDER BY pg.sort, pg.path`).all(req.site.id, ...g);
   const d = req.site.domain;
-  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${rows.map((r) => {
+  const abs = (u) => (u && u.startsWith('/') ? `https://${d}${u}` : u);
+  const iso = (t) => { const n = Number(t); return n > 1e12 ? new Date(n).toISOString().slice(0, 10) : null; };
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${rows.map((r) => {
     const alt = J(r.alternates, {});
-    return `<url><loc>https://${d}${R.esc(r.path)}</loc>${Object.entries(alt).map(([l, h]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${R.esc(h)}"/>`).join('')}</url>`;
+    const lm = iso(r.pu) || iso(r.updated_at) || (J(r.data, {}).modified || J(r.data, {}).date || '').slice(0, 10);
+    const img = r.type === 'product' ? J(r.images, [])[0] : J(r.data, {}).cover;
+    return `<url><loc>https://${d}${R.esc(r.path)}</loc>${lm ? `<lastmod>${lm}</lastmod>` : ''}${Object.entries(alt).map(([l, h]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${R.esc(h)}"/>`).join('')}${img ? `<image:image><image:loc>${R.esc(abs(img))}</image:loc></image:image>` : ''}</url>`;
   }).join('\n')}\n</urlset>`);
 });
 
@@ -118,23 +137,33 @@ app.use('/api', express.json({ limit: '100kb', verify: (req, res, buf) => { req.
 function productRow(site, sku, lang) {
   return db.prepare(`SELECT p.*, pg.path FROM products p LEFT JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.type='product' AND pg.lang=? AND pg.published=1 WHERE p.site=? AND p.sku=?`).get(lang, site.id, sku);
 }
-function priceCart(site, items, promo, lang) {
+function priceCart(site, items, promo, lang, email) {
   const lines = [];
   for (const it of (items || []).slice(0, 50)) {
     const p = productRow(site, String(it.sku), lang);
     if (!p || !p.in_stock) continue;
     const qty = Math.max(1, Math.min(99, parseInt(it.qty, 10) || 1));
-    lines.push({ article: p.sku, title: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, qty, price: p.price, path: p.path, image: J(p.images, [])[0] || '' });
+    lines.push({ article: p.sku, title: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, qty, price: p.price, path: p.path, image: J(p.images, [])[0] || '', manual: p.delivery === 'manual' });
   }
   const sum = lines.reduce((a, l) => a + l.price * l.qty, 0);
-  let discount = 0, code = null;
+  let discount = 0, code = null, promoErr = null;
   if (promo) {
     const pc = db.prepare("SELECT * FROM promo_codes WHERE site=? AND code=? COLLATE NOCASE AND active=1 AND (expires IS NULL OR expires >= date('now','localtime'))").get(site.id, String(promo).trim());
-    if (pc) { code = pc.code; discount = Math.floor((sum * pc.percent) / 100); }
+    // персональний код (з «Дякую») - лише для своєї пошти і з лімітом використань
+    const okEmail = pc && (!pc.email || (email && pc.email.toLowerCase() === String(email).trim().toLowerCase()));
+    const okUses = pc && (!pc.max_uses || pc.uses < pc.max_uses);
+    if (pc && okUses && (okEmail || !email)) { code = pc.code; discount = Math.floor((sum * pc.percent) / 100); if (pc.email && !email) promoErr = 'email'; }
+    else promoErr = pc ? 'limit' : 'unknown';
   }
-  return { lines, sum, discount, promo: code, total: sum - discount };
+  return { lines, sum, discount, promo: code, total: sum - discount, promoErr };
 }
-app.post('/api/cart', (req, res) => res.json(priceCart(req.site, req.body.items, req.body.promo, req.body.lang === 'ru' ? 'ru' : 'uk')));
+app.post('/api/cart', (req, res) => {
+  const lang = req.body.lang === 'ru' ? 'ru' : 'uk';
+  const c = priceCart(req.site, req.body.items, req.body.promo, lang, req.body.email);
+  // «З цим купують»: ті ж пари, що й апсел на «Дякую», але без знижки
+  c.extra = c.lines.length ? X.upsellFor(req.site, { items: JSON.stringify(c.lines) }, lang).map(({ sku, name, price, image, path }) => ({ sku, name, price, image, path })) : [];
+  res.json(c);
+});
 app.get('/api/products', (req, res) => {
   const lang = req.query.lang === 'ru' ? 'ru' : 'uk';
   const skus = String(req.query.skus || '').split(',').filter(Boolean).slice(0, 50);
@@ -150,40 +179,64 @@ const nextNumber = db.transaction((siteId, start) => {
   return n;
 });
 
-app.post('/api/checkout', async (req, res) => {
-  const site = req.site, b = req.body || {};
-  const lang = b.lang === 'ru' ? 'ru' : 'uk';
-  const email = String(b.email || '').trim();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: lang === 'ru' ? 'Проверьте e-mail' : 'Перевірте e-mail' });
-  const name = String(b.name || '').trim().slice(0, 120);
-  if (!name) return res.status(400).json({ error: lang === 'ru' ? 'Укажите имя' : "Вкажіть ім'я" });
-  const c = priceCart(site, b.items, b.promo, lang);
-  if (!c.lines.length) return res.status(400).json({ error: lang === 'ru' ? 'Корзина пуста' : 'Кошик порожній' });
-  const method = b.pay === 'fop' ? 'fop' : 'mono';
+const CHANNELS = ['email', 'telegram', 'viber', 'whatsapp'];
+// Створення замовлення: спільне для кошика, «Купити в 1 клік», апселу на «Дякую» і підписки
+async function placeOrder(req, f) {
+  const site = req.site;
   const number = nextNumber(site.id, site.cfg.orderStart || 0);
   const o = {
-    site: site.id, number, created_at: Date.now(), status: method === 'mono' ? 'awaiting_payment' : 'new', amount: c.total, discount: c.discount,
-    promo_code: c.promo, payment_method: method, name, email, phone: String(b.phone || '').slice(0, 40), comment: String(b.comment || '').slice(0, 1000), lang,
-    items: JSON.stringify(c.lines.map(({ article, title, qty, price }) => ({ article, title, qty, price }))),
-    utm: JSON.stringify(b.utm || {}), gclid: b.gclid || null, referrer: String(b.referrer || '').slice(0, 500), landing_page: String(b.landing || '').slice(0, 500),
-    token: crypto.randomBytes(12).toString('hex'),
+    site: site.id, number, created_at: Date.now(), status: f.method === 'fop' ? 'new' : 'awaiting_payment', amount: f.total, discount: f.discount || 0,
+    promo_code: f.promo || null, payment_method: f.method, name: f.name, email: f.email, phone: String(f.phone || '').slice(0, 40), comment: String(f.comment || '').slice(0, 1000), lang: f.lang,
+    items: JSON.stringify(f.lines.map(({ article, title, qty, price }) => ({ article, title, qty, price }))),
+    utm: JSON.stringify(f.utm || {}), gclid: f.gclid || null, referrer: String(f.referrer || '').slice(0, 500), landing_page: String(f.landing || '').slice(0, 500),
+    token: crypto.randomBytes(12).toString('hex'), channel: CHANNELS.includes(f.channel) ? f.channel : 'email', upsell_of: f.upsell_of || null, sub_id: f.sub_id || null,
   };
-  db.prepare(`INSERT INTO orders (site,number,created_at,status,amount,discount,promo_code,payment_method,name,email,phone,comment,lang,items,utm,gclid,referrer,landing_page,token)
-    VALUES (@site,@number,@created_at,@status,@amount,@discount,@promo_code,@payment_method,@name,@email,@phone,@comment,@lang,@items,@utm,@gclid,@referrer,@landing_page,@token)`).run(o);
+  db.prepare(`INSERT INTO orders (site,number,created_at,status,amount,discount,promo_code,payment_method,name,email,phone,comment,lang,items,utm,gclid,referrer,landing_page,token,channel,upsell_of,sub_id)
+    VALUES (@site,@number,@created_at,@status,@amount,@discount,@promo_code,@payment_method,@name,@email,@phone,@comment,@lang,@items,@utm,@gclid,@referrer,@landing_page,@token,@channel,@upsell_of,@sub_id)`).run(o);
+  if (o.promo_code) db.prepare('UPDATE promo_codes SET uses=uses+1 WHERE site=? AND code=?').run(site.id, o.promo_code);
+  // покупець дійшов до замовлення - лист «ви не завершили» вже не потрібен
+  db.prepare('UPDATE carts SET recovered=? WHERE site=? AND email=? COLLATE NOCASE').run(number, site.id, o.email);
   const base = `https://${req.hostname}`;
   let redirect = `${base}/order/${number}/${o.token}/`;
-  if (method === 'mono') {
+  if (f.method === 'mono') {
     try {
       const inv = await pay.createInvoice(site, o, base);
       o.mono_invoice_id = inv.invoiceId;
       db.prepare('UPDATE orders SET mono_invoice_id=? WHERE site=? AND number=?').run(inv.invoiceId, site.id, number);
       redirect = inv.pageUrl;
     } catch (e) { console.error(e.message); }
+  } else if (f.method === 'mono_sub' && f.sub) {
+    try {
+      const r = await pay.createSubscription(site, o, f.sub, base);
+      const sid = r.subscriptionId || `local-${number}`;
+      db.prepare("INSERT INTO subscriptions(site,id,order_number,email,name,lang,sku,amount,interval,status,created_at,raw) VALUES (?,?,?,?,?,?,?,?,?,'pending',?,?)")
+        .run(site.id, sid, number, o.email, o.name, o.lang, f.sub.sku, f.sub.amount, f.sub.interval, Date.now(), JSON.stringify(r));
+      db.prepare('UPDATE orders SET sub_id=? WHERE site=? AND number=?').run(sid, site.id, number);
+      redirect = r.pageUrl;
+    } catch (e) { console.error(e.message); }
   }
   // Бот автовидачі й CRM - лише на бойовому сервері (SHOP_LIVE=1) і не на тестових адресах
   if (!req.staging && process.env.SHOP_LIVE === '1') { pay.notifyBot(site, o); pay.syncOrder(site, o); }
-  res.json({ number, redirect });
+  return { number, token: o.token, redirect };
+}
+
+app.post('/api/checkout', async (req, res) => {
+  const site = req.site, b = req.body || {};
+  const lang = b.lang === 'ru' ? 'ru' : 'uk';
+  const email = String(b.email || '').trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: lang === 'ru' ? 'Проверьте e-mail' : 'Перевірте e-mail' });
+  // «Купити в 1 клік»: лише пошта, ім'я - з пошти
+  const name = String(b.name || '').trim().slice(0, 120) || (b.quick ? email.split('@')[0] : '');
+  if (!name) return res.status(400).json({ error: lang === 'ru' ? 'Укажите имя' : "Вкажіть ім'я" });
+  const channel = CHANNELS.includes(b.channel) ? b.channel : 'email';
+  if (channel !== 'email' && String(b.phone || '').replace(/\D/g, '').length < 9) return res.status(400).json({ error: lang === 'ru' ? 'Укажите номер для мессенджера' : 'Вкажіть номер для месенджера' });
+  const c = priceCart(site, b.items, b.promo, lang, email);
+  if (!c.lines.length) return res.status(400).json({ error: lang === 'ru' ? 'Корзина пуста' : 'Кошик порожній' });
+  const r = await placeOrder(req, { ...c, method: b.pay === 'fop' ? 'fop' : 'mono', lang, name, email, phone: b.phone, comment: b.comment, channel, utm: b.utm, gclid: b.gclid, referrer: b.referrer, landing: b.landing });
+  res.json(r);
 });
+
+const X = require('./extra')(app, { priceCart, productRow, placeOrder, nextNumber, sites, cardsFor: (...a) => cardsFor(...a), pageAt: (...a) => pageAt(...a) });
 
 // Вебхук MonoPay: статус рахунку. Підпис X-Sign перевіряємо публічним ключем мерчанта.
 app.post('/api/mono/webhook', async (req, res) => {
@@ -195,7 +248,7 @@ app.post('/api/mono/webhook', async (req, res) => {
   if (b.status === 'success' && o.status !== 'paid' && o.status !== 'issued') {
     db.prepare("UPDATE orders SET status='paid', paid_at=? WHERE site=? AND number=?").run(Date.now(), o.site, o.number);
     const n = db.prepare('SELECT * FROM orders WHERE site=? AND number=?').get(o.site, o.number);
-    if (!site.cfg.staging && process.env.SHOP_LIVE === '1') pay.syncStatus(site, n);
+    if (!site.cfg.staging && process.env.SHOP_LIVE === '1') { pay.syncStatus(site, n); pay.serverConversion(site, n); }
   } else if (b.status === 'reversed') {
     db.prepare("UPDATE orders SET status='refunded' WHERE site=? AND number=?").run(o.site, o.number);
     pay.syncStatus(site, { ...o, status: 'refunded' });
@@ -266,12 +319,15 @@ app.get('/order/:n/:token/', (req, res, next) => {
   const o = db.prepare('SELECT * FROM orders WHERE site=? AND number=? AND token=?').get(req.site.id, +req.params.n, req.params.token);
   if (!o) return next();
   const lang = o.lang || 'uk';
-  res.send(R.thanksPage(req.site, { lang, path: lang === 'ru' ? '/ru/' : '/', title: `№${o.number}`, canonical: '' }, o, (req.site.cfg.fopInfo || {})[lang]));
+  const st = require('./settings').get(req.site.id);
+  const fop = (st.fopText || req.site.cfg.fopInfo || {})[lang];
+  const howto = (req.site.cfg.topMenu || []).find((m) => /yak-aktyv/.test(m.path));
+  res.send(R.thanksPage(req.site, { lang, path: lang === 'ru' ? '/ru/' : '/', title: `№${o.number}`, canonical: '' }, o, fop, howto ? R.langPath(howto.path, lang) : ''));
 });
 app.get(['/search/', '/ru/search/', '/katalog/search/', '/ru/katalog/search/'], (req, res) => {
   const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk';
   const q = String(req.query.q || '').trim().slice(0, 80);
-  const rows = q ? db.prepare(`SELECT sku FROM pages WHERE site=? AND type='product' AND lang=? AND published=1 AND (h1 LIKE ? OR title LIKE ? OR keywords LIKE ? OR sku LIKE ?) LIMIT 60`).all(req.site.id, lang, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`) : [];
+  const rows = q ? X.search(req.site, q, 60) : [];
   const page = { lang, path: req.path, title: q, h1: (lang === 'ru' ? 'Поиск: ' : 'Пошук: ') + q, robots: 'noindex, follow', canonical: '' };
   res.send(R.categoryPage(req.site, page, cardsFor(req.site, rows.map((r) => r.sku), lang), {}));
 });
@@ -294,7 +350,10 @@ app.get(/.*/, (req, res, next) => {
   if (m) { p = m[1]; num = +m[2]; }
   const page = pageAt(site, p);
   const lang = p.startsWith('/ru/') ? 'ru' : 'uk';
-  if (!page) return res.status(404).send(R.notFound(site, lang));
+  if (!page) {
+    const home = pageAt(site, lang === 'ru' ? '/ru/' : '/');
+    return res.status(404).send(R.notFound(site, lang, home ? cardsFor(site, (J(home.data, {}).hits || []).slice(0, 10), lang) : []));
+  }
   res.set('Cache-Control', 'public, max-age=60');
   const d = J(page.data, {});
   switch (page.type) {
@@ -306,7 +365,10 @@ app.get(/.*/, (req, res, next) => {
       // сусідні модифікації: сторінки тієї ж групи і мови з їхніми значеннями властивостей
       const siblings = prod.grp ? db.prepare(`SELECT pg.path, pg.data FROM pages pg JOIN products p ON p.site=pg.site AND p.sku=pg.sku WHERE pg.site=? AND p.grp=? AND pg.lang=? AND pg.type='product' AND pg.published=1`).all(site.id, prod.grp, page.lang)
         .map((r) => ({ path: r.path, vals: Object.fromEntries((J(r.data, {}).mods || []).map((m) => [m.prop, m.value])) })) : [];
-      return res.send(R.productPage(site, page, prod, reviews, related, siblings, bundlesFor(site, page)));
+      const st = require('./settings').get(site.id);
+      const SUBL = { '1m': lang === 'ru' ? 'месяц' : 'місяць', '3m': lang === 'ru' ? '3 месяца' : '3 місяці', '6m': lang === 'ru' ? '6 месяцев' : '6 місяців', '1y': lang === 'ru' ? 'год' : 'рік' };
+      const x = prod.sub_interval && st.subDiscount >= 0 ? { subPrice: require('./extra').discounted(prod.price, st.subDiscount), subDiscount: st.subDiscount, subLabel: SUBL[prod.sub_interval] || prod.sub_interval } : {};
+      return res.send(R.productPage(site, page, prod, reviews, related, siblings, bundlesFor(site, page), x));
     }
     case 'category': {
       const sort = ['price_asc', 'price_desc', 'name'].includes(req.query.sort) ? req.query.sort : '';
@@ -338,7 +400,8 @@ app.get(/.*/, (req, res, next) => {
       const combos = bp ? cardsFor(site, J(bp.data, {}).products || [], page.lang).filter((p) => p.in_stock && p.name.includes('+')).slice(0, 15) : [];
       const posts = db.prepare(`SELECT * FROM pages WHERE site=? AND type='article' AND lang=? AND published=1 ORDER BY json_extract(data,'$.date') DESC LIMIT 12`).all(site.id, page.lang);
       const reviews = db.prepare('SELECT * FROM reviews WHERE site=? AND sku IS NULL AND approved=1 ORDER BY created_at DESC LIMIT 9').all(site.id);
-      return res.send(R.homePage(site, page, { hits, combos, posts, reviews }));
+      const sr = db.prepare('SELECT count(*) n, round(avg(COALESCE(rating,5)),1) avg FROM reviews WHERE site=? AND sku IS NULL AND approved=1').get(site.id);
+      return res.send(R.homePage({ ...site, storeRating: sr }, page, { hits, combos, posts, reviews }));
     }
     default: return res.send(R.staticPage(site, page));
   }

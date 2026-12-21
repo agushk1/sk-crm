@@ -102,4 +102,50 @@ CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
 
 const J = (s, d) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
 
+// ---------- міграції: нові колонки й таблиці (21.12 - «Дякую», підписки, листи, апсел) ----------
+function addCol(table, col, def) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+}
+addCol('orders', 'channel', 'TEXT');            // куди надіслати ключ: email | telegram | viber | whatsapp
+addCol('orders', 'upsell_of', 'INTEGER');       // номер замовлення, з «Дякую» якого зроблено апсел
+addCol('orders', 'sub_id', 'TEXT');             // підписка mono, якщо замовлення - її платіж
+addCol('orders', 'next_promo', 'TEXT');         // персональний промокод на наступну покупку
+addCol('orders', 'delivery', 'TEXT');           // останній відомий стан видачі з CRM (JSON)
+addCol('orders', 'mailed', "TEXT NOT NULL DEFAULT '{}'"); // які листи вже пішли: {review:ts, expiry:ts}
+addCol('products', 'term_days', 'INTEGER');     // строк дії (днів) - для нагадування про продовження
+addCol('products', 'sub_interval', 'TEXT');     // підписка mono: 1m | 3m | 1y; NULL = без підписки
+addCol('promo_codes', 'email', 'TEXT');         // персональний код - лише для цієї пошти
+addCol('promo_codes', 'max_uses', 'INTEGER');
+addCol('promo_codes', 'uses', 'INTEGER NOT NULL DEFAULT 0');
+addCol('promo_codes', 'note', 'TEXT');
+
+db.exec(`
+-- Кошик, у якому покупець уже ввів пошту (для листа «ви не завершили замовлення»)
+CREATE TABLE IF NOT EXISTS carts (
+  site TEXT NOT NULL, email TEXT NOT NULL, name TEXT, lang TEXT, items TEXT NOT NULL,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, mailed_at INTEGER, recovered INTEGER,
+  PRIMARY KEY (site, email)
+);
+CREATE TABLE IF NOT EXISTS subscriptions (
+  site TEXT NOT NULL, id TEXT NOT NULL,          -- subscriptionId mono (до відповіді - local-<n>)
+  order_number INTEGER NOT NULL, email TEXT, name TEXT, lang TEXT, sku TEXT NOT NULL, amount INTEGER NOT NULL,
+  interval TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', -- pending | active | cancelled | failed
+  created_at INTEGER NOT NULL, last_charge_at INTEGER, charges INTEGER NOT NULL DEFAULT 0, raw TEXT,
+  PRIMARY KEY (site, id)
+);
+CREATE TABLE IF NOT EXISTS mail_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, site TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT, email TEXT NOT NULL,
+  subject TEXT, html TEXT, status TEXT NOT NULL, error TEXT, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mail_log_ref ON mail_log(site, kind, ref);
+CREATE TABLE IF NOT EXISTS stock_watch (
+  site TEXT NOT NULL, sku TEXT NOT NULL, email TEXT NOT NULL, lang TEXT, created_at INTEGER NOT NULL, notified_at INTEGER,
+  PRIMARY KEY (site, sku, email)
+);
+CREATE TABLE IF NOT EXISTS unsub (email TEXT PRIMARY KEY, at INTEGER);
+CREATE TABLE IF NOT EXISTS rum (site TEXT, path TEXT, metric TEXT, value REAL, device TEXT, at INTEGER);
+CREATE INDEX IF NOT EXISTS rum_at ON rum(site, at);
+`);
+
 module.exports = { db, J, DIR };
