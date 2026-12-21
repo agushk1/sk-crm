@@ -38,12 +38,22 @@ async function offerDraft(draftId) {
   const { clientPart } = require('./assistant');
   const note = (d.text.split(/\n*ДЛЯ ВАДИМА:/)[1] || '').trim();
   const sent = await notify(`${head(d.conv_id)}\n\nЧернетка клієнту:\n${clientPart(d.text)}`, { reply_markup: { inline_keyboard: [[
-    { text: 'Надіслати', callback_data: `send:${d.id}` }, { text: 'Змінити', callback_data: `edit:${d.id}` }, { text: 'Пропустити', callback_data: `skip:${d.id}` }]] } });
+    { text: 'Надіслати', callback_data: `send:${d.id}` }, { text: 'Змінити', callback_data: `edit:${d.id}` }, { text: 'Пропустити', callback_data: `skip:${d.id}` }],
+    [{ text: 'Надіслати і далі веде Claude', callback_data: `auto:${d.id}` }]] } });
   const first = (sent || []).find(Boolean);
   if (first) db.prepare('UPDATE drafts SET tg_message_id=? WHERE id=?').run(first.message_id, d.id);
   if (note) await notify(`Для тебе (клієнт цього не побачить):\n${note}`);
 }
 
+// Відправка тексту клієнту: у месенджерах кожен абзац окремим повідомленням
+async function sendParts(convId, text, who) {
+  const c = db.prepare('SELECT channel FROM conversations WHERE id=?').get(convId);
+  const parts = c && c.channel !== 'email' ? text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean) : [text];
+  for (let i = 0; i < parts.length; i++) {
+    if (i) await new Promise(r => setTimeout(r, 1200));
+    await hub.send(convId, parts[i], who);
+  }
+}
 async function sendDraft(d, text, who) {
   // У месенджерах - як пише Вадим: кожен абзац окремим повідомленням (команди - теж окремо, щоб легко копіювати)
   const c = db.prepare('SELECT channel FROM conversations WHERE id=?').get(d.conv_id);
@@ -69,6 +79,11 @@ async function onUpdate(u) {
     if (d.status !== 'new') return done(d.status === 'sent' ? 'Вже надіслано' : 'Чернетка застаріла: клієнту вже відповіли або він написав ще');
     if (act === 'send') {
       try { await sendDraft(d, require('./assistant').clientPart(d.text), q.from.first_name); await done('Надіслано клієнту'); }
+      catch (e) { await done('Не надіслано: ' + e.message); }
+    } else if (act === 'auto') {
+      try { await sendDraft(d, require('./assistant').clientPart(d.text), q.from.first_name);
+        db.prepare('UPDATE conversations SET autopilot=1 WHERE id=?').run(d.conv_id); hub.bus.emit('update', { convId: d.conv_id });
+        await done('Надіслано. Далі цю розмову веде Claude сам (вимкнути - кнопка в CRM)'); }
       catch (e) { await done('Не надіслано: ' + e.message); }
     } else if (act === 'skip') { db.prepare(`UPDATE drafts SET status='skipped' WHERE id=?`).run(d.id); await done('Пропущено'); }
     else if (act === 'edit') {
@@ -113,4 +128,4 @@ function start() {
   state.running = true; poll(); console.log('[bot] запущено');
 }
 const status = () => ({ ...state, token: !!TOKEN(), admins: ADMINS().length });
-module.exports = { start, notify, offerDraft, status };
+module.exports = { start, notify, offerDraft, status, sendParts, head };

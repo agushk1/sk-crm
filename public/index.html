@@ -60,7 +60,7 @@ async function openConv(id){cur=id;location.hash='c'+id;document.body.classList.
  const ms=await api(`/api/conversations/${id}/messages`);const conv=(await api('/api/conversations?filter=all')).concat(await api('/api/conversations?filter=ignored')).find(c=>c.id==id)||{};
  $('#ctitle').innerHTML=`${esc(conv.client_name||conv.title)} <span class="ch ${conv.channel}">${LBL[conv.channel]||''}</span>`;
  $('#chathead').querySelectorAll('.x').forEach(e=>e.remove());
- $('#chathead').insertAdjacentHTML('beforeend',`<button class="x" onclick="done(${id})">Відповів в іншому місці</button><button class="x" onclick="ignore(${id},${conv.ignored?0:1})">${conv.ignored?'Це клієнт':'Не клієнт'}</button><button class="x back" onclick="document.body.classList.add('cardon')">Картка</button>`);
+ $('#chathead').insertAdjacentHTML('beforeend',`<button class="x" onclick="done(${id})">Відповів в іншому місці</button><button class="x" onclick="ignore(${id},${conv.ignored?0:1})">${conv.ignored?'Це клієнт':'Не клієнт'}</button><button class="x" style="${conv.autopilot?'background:#16a34a;color:#fff':''}" onclick="autopilot(${id},${conv.autopilot?0:1})">${conv.autopilot?'Веде Claude ✓ (вимкнути)':'Веде Claude'}</button><button class="x back" onclick="document.body.classList.add('cardon')">Картка</button>`);
  $('#msgs').innerHTML=ms.map(msgHtml).join('');$('#msgs').scrollTop=1e9;
  if(conv.client_id)loadCard(conv.client_id);loadConvs();loadDraft(id);}
 async function loadDraft(id){const d=await api(`/api/conversations/${id}/draft`);const el=$('#draft');
@@ -86,6 +86,7 @@ async function saveCard(id){let st=$('#c_status').value;if(st=='__new'){st=promp
  await api('/api/clients/'+id,{method:'PUT',body:{status:st,name:$('#c_name').value,phone:$('#c_phone').value,email:$('#c_email').value,notes:$('#c_notes').value,fields}});loadCard(id);loadConvs();}
 async function link(){const t=+$('#c_link').value;if(t&&confirm('Прив\'язати цей чат до клієнта #'+t+'?')){await api(`/api/conversations/${cur}/link`,{method:'POST',body:{client_id:t}});openConv(cur)}}
 async function done(id){await api(`/api/conversations/${id}/done`,{method:'POST'});loadConvs()}
+async function autopilot(id,v){if(v&&!confirm('Claude сам відповідатиме цьому клієнту без твого перегляду, доки питання не буде вирішено. Увімкнути?'))return;await api(`/api/conversations/${id}/autopilot`,{method:'POST',body:{on:v}});openConv(id)}
 async function ignore(id,v){await api(`/api/conversations/${id}/ignore`,{method:'POST',body:{ignored:v}});openConv(id)}
 async function send(){const t=$('#txt').value.trim();if(!t||!cur)return;$('#send').disabled=true;const r=await api(`/api/conversations/${cur}/send`,{method:'POST',body:{text:t}});$('#send').disabled=false;
  if(r.error)return alert('Не надіслано: '+r.error);$('#txt').value='';openConv(cur)}

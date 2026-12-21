@@ -250,6 +250,14 @@ app.post('/api/conversations/:id/done', (req, res) => { // «відповів в
   db.prepare('UPDATE conversations SET last_out_at=?, unread=0, alerted_at=NULL WHERE id=?').run(Date.now(), req.params.id);
   hub.bus.emit('update', {}); res.json({ ok: true });
 });
+app.post('/api/conversations/:id/autopilot', async (req, res) => { // «Веде Claude»
+  const on = req.body.on ? 1 : 0;
+  db.prepare('UPDATE conversations SET autopilot=? WHERE id=?').run(on, req.params.id);
+  hub.bus.emit('update', { convId: +req.params.id }); res.json({ ok: true });
+  // якщо клієнт чекає відповіді - Claude відповідає одразу
+  const c = db.prepare('SELECT last_in_at, last_out_at FROM conversations WHERE id=?').get(req.params.id);
+  if (on && c && c.last_in_at > (c.last_out_at || 0)) require('./assistant').draft(+req.params.id).catch(e => console.error('[claude]', e.message));
+});
 app.post('/api/conversations/:id/ignore', (req, res) => {
   db.prepare('UPDATE conversations SET ignored=? WHERE id=?').run(req.body.ignored ? 1 : 0, req.params.id);
   hub.bus.emit('update', {}); res.json({ ok: true });

@@ -55,6 +55,8 @@ const MIGRATIONS = [
    'utm_term TEXT', 'utm_content TEXT', 'gclid TEXT', 'items TEXT', 'note TEXT', 'lang TEXT', 'promo_code TEXT', 'discount REAL',
    'mono_invoice_id TEXT', 'referrer TEXT', 'landing_page TEXT', 'updated_at INTEGER', 'source TEXT']
     .map(c => `ALTER TABLE orders ADD COLUMN ${c};`).join('\n') + '\nCREATE INDEX IF NOT EXISTS orders_created ON orders(created_at);',
+  // 3: «Веде Claude» - Claude сам відповідає клієнту в цій розмові
+  `ALTER TABLE conversations ADD COLUMN autopilot INTEGER DEFAULT 0;`,
 ];
 
 db.exec('CREATE TABLE IF NOT EXISTS _migrations (n INTEGER PRIMARY KEY)');

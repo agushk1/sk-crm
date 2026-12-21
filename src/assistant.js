@@ -106,6 +106,21 @@ function linkOrders(cl, rows) {
   hub.bus.emit('update', {});
 }
 
+// «Веде Claude»: відповідь іде клієнту одразу, Вадиму - копія в бот
+async function autoSend(conv, text, finished) {
+  const bot = require('./crmbot');
+  const note = (text.split(/\n*ДЛЯ ВАДИМА:/)[1] || '').trim();
+  const body = clientPart(text);
+  if (body && body !== '-') {
+    try { await bot.sendParts(conv.id, body, 'Claude (веде сам)'); }
+    catch (e) { await bot.notify(`${bot.head(conv.id)}\n\nClaude не зміг надіслати: ${e.message}\nТекст:\n${body}`); return; }
+  } else db.prepare('UPDATE conversations SET alerted_at=?, unread=0 WHERE id=?').run(9e15, conv.id);
+  if (finished) db.prepare('UPDATE conversations SET autopilot=0 WHERE id=?').run(conv.id);
+  hub.bus.emit('update', { convId: conv.id });
+  const msg = [body && body !== '-' ? `Claude відповів:\n${body}` : '', note ? `Потрібна твоя дія:\n${note}` : '', finished ? 'Питання вирішено - Claude більше не веде цю розмову.' : ''].filter(Boolean).join('\n\n');
+  if (msg) await bot.notify(`🤖 ${bot.head(conv.id)}\n\n${msg}`);
+}
+
 async function draft(convId, opt = {}) {
   const { conv, cl, orders, msgs } = context(convId);
   if (!opt.dry && (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored)) return;
@@ -135,8 +150,11 @@ async function draft(convId, opt = {}) {
     (keys.length ? 'Актуальні СПІЛЬНІ ключі для заміни, коли старий вичерпав ліміт або заблокований (давати одразу, без питань): ' + keys.join('; ') + '\n' : '') +
     (cfg.get('STOCK_NOTE') ? 'Наявність зараз: ' + cfg.get('STOCK_NOTE') + '\n' : '') +
     '\n' + knowledge();
+  const auto = conv.autopilot && !opt.dry ? 'РЕЖИМ «ВЕДЕ CLAUDE»: Вадим доручив тобі вести цю розмову самому - твій текст піде клієнту ОДРАЗУ, без перегляду. Веди клієнта до результату максимально швидко: конкретні кроки, команди, рішення. ' +
+    'Не обіцяй того, що може зробити лише Вадим (новий ключ, якого немає в блоці спільних ключів, повернення, знижку, ціну, якої не знаєш) - напиши клієнту «Зараз перевірю і повернуся», а в «ДЛЯ ВАДИМА» - яка дія потрібна. ' +
+    'Коли клієнт підтвердив, що все працює, і питань більше немає - відповідь «-» і окремим рядком «ГОТОВО».\n' : '';
   const grp = String(conv.external_id).startsWith('-') ? 'УВАГА: це робоча група Telegram з маркетологом Дімою (Google Ads), а не клієнт. Відповідай коротко від Романа, фактами й цифрами, без підпису; змін у рекламі, бюджетів і стратегій не погоджуй - рішення за Вадимом. Рядок ВІДГУК тут не додавай.\n' : '';
-  const user = grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
+  const user = auto + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
   let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
   const dm = text.match(/\n?ДАНІ:\s*([^\n]*)/);
   if (dm) {
@@ -153,6 +171,9 @@ async function draft(convId, opt = {}) {
   if (opt.dry) return text;
   const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);
   if (rv) { text = text.slice(0, rv.index).trim(); await review(convId, rv[1].trim()).catch(e => console.error('[review]', e.message)); }
+  const finished = /(^|\n)\s*ГОТОВО\s*$/.test(text);
+  text = text.replace(/\n?\s*ГОТОВО\s*$/, '').trim();
+  if (conv.autopilot && !opt.dry) return autoSend(conv, text, finished);
   // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
   if (!text || text === '-') { db.prepare('UPDATE conversations SET alerted_at=?, unread=0 WHERE id=?').run(9e15, convId); hub.bus.emit('update', { convId }); return; }
   const lastIn = db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId);
@@ -171,7 +192,8 @@ function start() {
     if (!live) return;
     clearTimeout(timers.get(convId));
     const ch = (db.prepare('SELECT channel FROM conversations WHERE id=?').get(convId) || {}).channel;
-    timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? 150 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
+    const ap = (db.prepare('SELECT autopilot FROM conversations WHERE id=?').get(convId) || {}).autopilot;
+    timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? (ap ? 60 : 150) : ap ? 15 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
   });
   hub.bus.on('outgoing', ({ convId }) => clearTimeout(timers.get(convId)));
   console.log('[claude] чернетки увімкнено, режим', mode);
