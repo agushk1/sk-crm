@@ -92,7 +92,7 @@ db.transaction(() => {
     upPage.run(base); n.pages++;
   }
   // Повні відгуки (tools/reviews.py): магазин і товари, де в HTML було лише 5
-  const rvFile = require('path').join(__dirname, '..', 'seed', `${siteId}-reviews.json`);
+  const rvFile = process.env.REVIEWS_FILE || require('path').join(__dirname, '..', 'seed', `${siteId}-reviews.json`);
   if (fs.existsSync(rvFile)) {
     const all = JSON.parse(fs.readFileSync(rvFile, 'utf8'));
     for (const [url, list] of Object.entries(all)) {

@@ -37,7 +37,8 @@ async function send(site, kind, ref, email, subject, html) {
   email = String(email || '').toLowerCase();
   if (db.prepare('SELECT 1 FROM mail_log WHERE site=? AND kind=? AND ref=? AND status IN (?,?)').get(site.id, kind, String(ref), 'sent', 'dry')) return 'dup';
   if (kind !== 'order' && db.prepare('SELECT 1 FROM unsub WHERE email=?').get(email)) return 'unsub';
-  const live = process.env.SHOP_LIVE === '1' && !site.cfg.staging && process.env.CRM_SHOP_KEY;
+  // Справжня відправка - лише з SHOP_MAIL_LIVE=1 (тексти й частоту погоджує Вадим), інакше «чернетка» в адмінці
+  const live = process.env.SHOP_LIVE === '1' && process.env.SHOP_MAIL_LIVE === '1' && !site.cfg.staging && process.env.CRM_SHOP_KEY;
   let status = 'dry', error = null;
   if (live) {
     try {
