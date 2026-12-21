@@ -123,6 +123,7 @@ a:hover>.circ{border-color:#3a3691}
 .c-posts .post{width:calc(100% / 6);min-width:200px;padding:0 15px}
 .post{display:flex;flex-direction:column;color:var(--text)}
 .post-i{display:block;border-radius:5px;overflow:hidden;aspect-ratio:3/2;margin-bottom:14px;background:var(--soft)}.post-i img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .3s}
+.post-i.full{aspect-ratio:1200/630}
 .post:hover .post-i img{transform:scale(1.04)}
 .post-d{font-size:13px;color:var(--muted);margin-bottom:2px}.post-t{font-size:14px;line-height:20px}.post:hover .post-t{color:var(--brand)}
 .home-reviews{margin:24px 0}
