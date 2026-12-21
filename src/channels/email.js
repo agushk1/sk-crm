@@ -99,5 +99,13 @@ module.exports = async function startEmail() {
       });
       return info.messageId;
     },
+    // Новий лист від магазину (кошик, підписка, відгук, замовлення) - лист і відповідь клієнта йдуть у його розмову
+    async sendNew({ from, to, subject, html, text, kind }) {
+      const info = await smtp.sendMail({ from: `Роман · Smart Keys <${from}>`, to, subject, html, text,
+        headers: kind === 'order' ? {} : { 'List-Unsubscribe': `<mailto:${from}?subject=unsubscribe>` } });
+      hub.ingest('email', to, { email: to }, { direction: 'out', text: `Тема: ${subject}\n${text || String(html || '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim()}`, externalId: info.messageId,
+        author: `магазин:${kind}`, meta: { subject, messageId: info.messageId, to: from } });
+      return info.messageId;
+    },
   };
 };

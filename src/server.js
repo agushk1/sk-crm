@@ -227,6 +227,25 @@ app.get('/api/shop/orders/:shop/:number/delivery', shopKey, async (req, res) => 
   res.json(v);
 });
 
+// Листи магазину через пошту CRM: не більше 60 на годину і 3 на адресу за добу (рахуємо з бази, переживає перезапуск)
+const MAIL_KINDS = ['cart', 'expiry', 'review', 'order'], SHOP_FROM = { SK: 'support@smart-keys.com.ua', BK: 'support@buykey.com.ua' };
+app.post('/api/shop/mail', shopKey, async (req, res) => {
+  const b = req.body || {}, shop = String(b.shop || '').toUpperCase(), to = hub.normEmail(b.to);
+  if (!SHOP_FROM[shop] || !to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || !b.subject || !(b.html || b.text) || !MAIL_KINDS.includes(b.kind))
+    return res.status(400).json({ error: 'shop SK|BK, to, subject, html|text, kind ' + MAIL_KINDS.join('|') });
+  const ch = hub.channels.email;
+  if (!ch || !ch.sendNew) return res.status(503).json({ error: 'пошта не підключена' });
+  const n = (since, extra = '', ...a) => db.prepare(`SELECT COUNT(*) n FROM messages m JOIN conversations c ON c.id=m.conv_id
+    WHERE m.direction='out' AND m.author LIKE 'магазин:%' AND m.ts>? ${extra}`).get(since, ...a).n;
+  if (n(Date.now() - 3600e3) >= 60) return res.status(429).json({ error: 'ліміт 60 листів на годину' });
+  if (n(Date.now() - 86400e3, "AND c.channel='email' AND c.external_id=?", to) >= 3) return res.status(429).json({ error: 'ліміт 3 листи на адресу за добу' });
+  try {
+    const id = await ch.sendNew({ from: SHOP_FROM[shop], to, subject: String(b.subject).slice(0, 200), html: b.html || undefined, text: b.text || undefined, kind: b.kind });
+    console.log('[shop-mail]', shop, b.kind, b.ref || '', id);
+    res.json({ ok: true, id });
+  } catch (e) { res.status(502).json({ error: e.message }); }
+});
+
 // ---- далі лише для залогінених
 app.use((req, res, next) => {
   const u = authed(req);
