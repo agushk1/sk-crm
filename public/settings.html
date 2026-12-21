@@ -24,7 +24,8 @@ async function load(){st=await api('/api/setup');const v=st.values,s=st.status;
   t.qr?`<p>Telegram на телефоні → Налаштування → Пристрої → Підключити пристрій → скануй:</p><img src="${t.qr}">`:
   `<span class="no">Не підключено</span>${t.error?'<br><small>'+t.error+'</small>':''}<br><button onclick="tgqr()">Показати QR-код</button><br><small>Спершу внизу мають бути збережені api_id і api_hash.</small>`);
  const w=s.whatsapp;$('#wa').innerHTML=w.connected?'<span class="ok">Підключено</span>':w.qr?`<p>WhatsApp → Пов'язані пристрої → Прив'язати пристрій → скануй:</p><img src="${w.qr}">`:'<span class="no">Не підключено</span><br><button onclick="wa()">Показати QR-код</button>';
- $('#vb').innerHTML=(s.viber?'<span class="ok">Відправка налаштована</span>':'<span class="no">Не підключено</span>')+`<p><small>Номер підключається QR-кодом у кабінеті e-chat. Туди вставити адресу для вхідних:</small><br><code style="word-break:break-all">${s.viber_webhook}</code></p>`;}
+ $('#vb').innerHTML=(s.viber?'<span class="ok">Підключено</span>':'<span class="no">Не підключено</span>')+`<p><small>Екран Viber на сервері. Якщо там QR - відкрий Viber на телефоні з номером підтримки → Більше → QR-сканер і наведи на код. Оновлюється кожні 5 с.</small></p><img id="vbimg" src="/api/viber/screen?${Date.now()}" style="max-width:100%;border:1px solid #ddd">`;
+ clearInterval(window._vbt);window._vbt=setInterval(()=>{const i=document.getElementById('vbimg');if(i)i.src='/api/viber/screen?'+Date.now()},5000);}
 async function tgqr(){const r=await api('/api/setup/tg/qr',{method:'POST'});if(r.error)alert(r.error);load()}
 async function pw(){await api('/api/setup/tg/password',{method:'POST',body:{password:$('#pw').value}});load()}
 async function wa(){await api('/api/setup/wa/start',{method:'POST'});load()}

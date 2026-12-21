@@ -147,6 +147,15 @@ app.put('/api/agent/client/:id', agentKey, (req, res) => {
 // Бот автовидачі перевіряє, що запит crm_order/crm_review справді від CRM
 app.get('/hooks/crm-verify/:n', (req, res) => res.json({ ok: require('./nonce').check(String(req.params.n)) }));
 
+// ---- Viber Desktop на віртуальному екрані :99 (налаштування й діагностика)
+const viberShot = (req, res) => require('child_process').execFile('import', ['-window', 'root', 'png:-'], { env: { ...process.env, DISPLAY: ':99' }, encoding: 'buffer', maxBuffer: 20e6 },
+  (e, out) => e ? res.status(500).send(String(e.message)) : res.type('png').send(out));
+app.get('/api/agent/viber/screen', agentKey, viberShot);
+app.post('/api/agent/viber/xdo', agentKey, (req, res) => {
+  const args = (req.body && req.body.args || []).map(String);
+  require('child_process').execFile('xdotool', args, { env: { ...process.env, DISPLAY: ':99' }, timeout: 15000 }, (e, out, err) => res.json({ ok: !e, out: String(out), err: String(err || (e && e.message) || '') }));
+});
+
 // ---- Власний магазин -> CRM: замовлення і статуси оплати (заголовок X-Shop-Key, на сервері лише хеш у cfg SHOP_KEY_SHA256)
 const shopKey = (req, res, next) => {
   const h = require('./config').get('SHOP_KEY_SHA256');
@@ -195,6 +204,7 @@ app.use((req, res, next) => {
   res.redirect('/login.html');
 });
 app.use(express.static(path.join(__dirname, '..', 'public')));
+app.get('/api/viber/screen', viberShot);
 // Фото/файли клієнтів з data/media (лише для залогінених)
 app.get('/api/media', (req, res) => {
   const DIR = require('./media').DIR; const p = path.resolve(DIR, path.relative(DIR, path.resolve(String(req.query.p || ''))));
