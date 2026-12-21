@@ -331,8 +331,15 @@ ${d.cover ? `<img class="cover" itemprop="image" src="${esc(d.cover)}" alt="${es
 }
 
 // мініатюра обкладинки статті 300x200 (той самий файл, інший розмір - як у блозі Хорошопу)
+const ADV_SVG = Object.fromEntries(Object.entries({
+  card: '<rect x="3" y="6" width="26" height="20" rx="3"/><path d="M3 12h26M8 20h6"/>',
+  swap: '<path d="M6 11h18l-5-5M26 21H8l5 5"/>',
+  bolt: '<path d="M18 3 7 18h8l-2 11 12-16h-8z"/>',
+  shield: '<path d="M16 3 5 7v8c0 7 5 12 11 14 6-2 11-7 11-14V7z"/><path d="m11 16 4 4 7-8"/>',
+  user: '<circle cx="16" cy="11" r="5"/><path d="M6 28c1-6 5-9 10-9s9 3 10 9"/>',
+}).map(([k, v]) => [k, `<svg viewBox="0 0 32 32" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${v}</svg>`]));
 const thumb = (u) => String(u || '').replace(/\/\d+x\d+e\d+nn0\//, '/300x200e80nn0/');
-const postCard = (a, lang, full) => { const d = J(a.data, {}); return `<a class="post" href="${esc(a.path)}"><span class="post-i${full && !d.thumb ? ' full' : ''}">${d.cover || d.thumb ? `<img loading="lazy" src="${esc(d.thumb || (full ? d.cover : thumb(d.cover)))}" alt="${esc(a.h1)}" width="300" height="200">` : ''}</span><span class="post-d">${dateLong(d.date, lang)}</span><span class="post-t">${esc(a.h1)}</span></a>`; };
+const postCard = (a, lang, full) => { const d = J(a.data, {}); if (full === 'text' && !d.thumb) return `<a class="post" href="${esc(a.path)}"><span class="post-i txt"><b>${esc(a.h1)}</b></span><span class="post-d">${dateLong(d.date, lang)}</span><span class="post-t">${esc(a.h1)}</span></a>`; return `<a class="post" href="${esc(a.path)}"><span class="post-i${full && !d.thumb ? ' full' : ''}">${d.cover || d.thumb ? `<img loading="lazy" src="${esc(d.thumb || (full ? d.cover : thumb(d.cover)))}" alt="${esc(a.h1)}" width="300" height="200">` : ''}</span><span class="post-d">${dateLong(d.date, lang)}</span><span class="post-t">${esc(a.h1)}</span></a>`; };
 
 function blogPage(site, page, articles, pager) {
   return head(site, page) + header(site, page) + `
@@ -355,7 +362,7 @@ ${banners.length ? `<section class="banners${site.cfg.bannersDouble ? ' dbl' : '
 <button type="button" class="m-cat" data-burger>${ic('grid')}${ru ? 'Каталог товаров' : 'Каталог товарів'}</button>
 ${front.length ? `<section class="home-cats"><h2 class="sec-h">${ru ? 'Популярные категории' : 'Популярні категорії'}</h2>${carousel('c-cats', front.map((c) => `<a href="${esc(langPath(c.path, lang))}"><span class="circ"><img src="${esc(c.img)}" alt="${esc(c[lang] || c.uk)}" width="110" height="110" loading="lazy"></span><span class="hc-t">${esc(c[lang] || c.uk)}</span></a>`).join(''))}</section>` : ''}
 ${tabs.length ? `<section class="home-tabs"><nav class="ht-nav">${tabs.map((t, i) => `<button type="button" class="${i ? '' : 'on'}" data-ht="${i}">${t[0]}</button>`).join('')}</nav>${tabs.map((t, i) => `<div class="ht-p${i ? '' : ' on'}" data-ht="${i}">${carousel('c-cards', t[1].map((p) => card(p, lang)).join(''))}</div>`).join('')}</section>` : ''}
-${(site.cfg.advantages || []).length ? `<section class="adv">${site.cfg.advantages.map((a) => `<div>${a.img ? `<img src="${esc(a.img)}" alt="" width="80" height="80" loading="lazy">` : `<span class="adv-i">${esc(a.icon || '')}</span>`}<b>${esc(a[lang] || a.uk)}</b></div>`).join('')}</section>` : ''}
+${(site.cfg.advantages || []).length ? `<section class="adv">${site.cfg.advantages.map((a) => `<div>${a.img ? `<img src="${esc(a.img)}" alt="" width="80" height="80" loading="lazy">` : a.svg && ADV_SVG[a.svg] ? `<span class="adv-s">${ADV_SVG[a.svg]}</span>` : `<span class="adv-i">${esc(a.icon || '')}</span>`}<b>${esc(a[lang] || a.uk)}</b></div>`).join('')}</section>` : ''}
 ${blocks.posts.length ? `<section class="home-blog"><h2 class="sec-h left"><a href="${ru ? '/ru' : ''}/blog/">${L.blog}</a></h2>${carousel('c-posts', blocks.posts.map((a) => postCard(a, lang, site.cfg.blogFullCover)).join(''))}</section>` : ''}
 ${blocks.reviews.length ? `<section class="home-reviews"><h2 class="sec-h">${L.storeReviews}</h2>${carousel('c-reviews', reviewsBlock(blocks.reviews, lang, false))}<p class="center"><a class="btn btn-w" href="${ru ? '/ru' : ''}/store-reviews/">${L.allReviews}</a></p></section>` : ''}
 ${page.body_html ? `<section class="seo-text"><div class="text clip">${page.body_html}</div><button type="button" class="more" data-expand>${ru ? 'Развернуть' : 'Розгорнути'}</button></section>` : ''}` + footer(site, page);

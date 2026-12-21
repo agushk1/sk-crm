@@ -51,3 +51,21 @@ if (cfg.subDefaults && !db.prepare("SELECT 1 FROM kv WHERE k=?").get('seed:sub:'
   db.prepare("INSERT INTO kv(k,v) VALUES(?, '1')").run('seed:sub:' + id);
   console.log('sub defaults', Object.keys(cfg.subDefaults).length);
 }
+
+// Відгуки зі Smart Keys на BK (Вадим 21.12: «відгуки підтягнув частково з смарткіс») - один раз
+if (fs.existsSync(seed('reviews-from-sk')) && !db.prepare('SELECT 1 FROM kv WHERE k=?').get('seed:rvsk:' + id)) {
+  const rv = JSON.parse(fs.readFileSync(seed('reviews-from-sk'), 'utf8'));
+  const has = db.prepare('SELECT 1 FROM reviews WHERE site=? AND text=?');
+  const ins = db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES(?,?,?,?,?,?,?,1)');
+  const okSku = db.prepare('SELECT 1 FROM products WHERE site=? AND sku=?');
+  let k = 0;
+  db.transaction(() => {
+    for (const r of rv.store || []) if (!has.get(id, r.text)) { ins.run(id, null, 'uk', r.author, r.rating, r.text, r.date); k++; }
+    for (const [sku, list] of Object.entries(rv.products || {})) {
+      if (!okSku.get(id, sku)) continue;
+      for (const r of list) if (!has.get(id, r.text)) { ins.run(id, sku, r.lang || 'uk', r.author, r.rating, r.text, r.date); k++; }
+    }
+    db.prepare("INSERT INTO kv(k,v) VALUES(?, '1')").run('seed:rvsk:' + id);
+  })();
+  console.log('reviews from sk', k);
+}

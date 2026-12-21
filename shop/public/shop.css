@@ -410,3 +410,9 @@ a:hover>.circ{border-color:#3a3691}
 #cart-x .cx-n{flex:0;font-size:14px;font-weight:600;color:var(--text);line-height:1.25;min-height:2.5em}
 #cart-x .cx-i b{font-size:17px;color:var(--brand)}#cart-x .cx-i .btn{width:100%}
 @media (max-width:768px){.cx-g{grid-template-columns:repeat(2,1fr);gap:8px}}
+
+/* BK: іконки переваг (SVG у кольорі бренду) і текстові обкладинки блогу */
+.adv-s{display:flex;align-items:center;justify-content:center;width:72px;height:72px;margin:0 auto 10px;border-radius:50%;background:var(--circ);color:var(--brand)}
+.post-i.txt{aspect-ratio:3/2;display:flex;align-items:flex-end;padding:16px;background:linear-gradient(135deg,var(--dark),var(--brand));color:#fff}
+.post-i.txt b{font-size:17px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.post-i.txt+.post-d+.post-t{display:none}
