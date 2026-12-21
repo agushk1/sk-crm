@@ -156,6 +156,7 @@ app.post('/api/agent/viber/paste', agentKey, (req, res) => {
   p.on('close', () => require('child_process').execFile('xdotool', ['key', '--clearmodifiers', 'ctrl+v'], { env: { ...process.env, DISPLAY: ':99' } }, e => res.json({ ok: !e })));
   p.stdin.end(String(req.body && req.body.text || ''));
 });
+app.post('/api/agent/viber/ocr', agentKey, async (req, res) => { const b = req.body || {}; try { res.json({ text: await require('./channels/viber-desktop').ocr(+b.x, +b.y, +b.w, +b.h) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.post('/api/agent/viber/xdo', agentKey, (req, res) => {
   const args = (req.body && req.body.args || []).map(String);
   require('child_process').execFile('xdotool', args, { env: { ...process.env, DISPLAY: ':99' }, timeout: 15000 }, (e, out, err) => res.json({ ok: !e, out: String(out), err: String(err || (e && e.message) || '') }));

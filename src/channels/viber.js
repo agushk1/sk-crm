@@ -20,7 +20,10 @@ module.exports = function viberRoutes(app) {
       { direction: m.out ? 'out' : 'in', text: m.text, externalId: m.id, author: m.out ? 'телефон/Viber' : m.name });
     res.json({ ok: true });
   });
-  if (cfg.get('VIBER_SEND_URL')) {
+  if (!cfg.get('VIBER_SEND_URL')) {
+    // Viber Desktop на сервері (без посередника)
+    hub.channels.viber = { send: (conv, text) => require('./viber-desktop').send(conv, text) };
+  } else {
     hub.channels.viber = {
       async send(conv, text) {
         const r = await fetch(cfg.get('VIBER_SEND_URL'), {
