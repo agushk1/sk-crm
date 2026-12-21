@@ -88,7 +88,7 @@ app.get('/api/agent/conv/:id', agentKey, (req, res) => {
   const c = db.prepare('SELECT * FROM conversations WHERE id=?').get(req.params.id); if (!c) return res.sendStatus(404);
   const cl = c.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(c.client_id) : null;
   res.json({ conv: c, client: cl, orders: cl ? db.prepare('SELECT * FROM orders WHERE client_id=? ORDER BY created_at DESC').all(cl.id) : [],
-    messages: db.prepare('SELECT direction,text,ts,author FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT ?').all(c.id, Number(req.query.limit || 40)).reverse() });
+    messages: db.prepare('SELECT direction,text,ts,author,meta FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT ?').all(c.id, Number(req.query.limit || 40)).reverse() });
 });
 app.get('/api/agent/search', agentKey, (req, res) => {
   const q = `%${req.query.q || ''}%`;
@@ -157,6 +157,12 @@ app.post('/api/agent/viber/paste', agentKey, (req, res) => {
   p.stdin.end(String(req.body && req.body.text || ''));
 });
 app.post('/api/agent/viber/ocr', agentKey, async (req, res) => { const b = req.body || {}; try { res.json({ text: await require('./channels/viber-desktop').ocr(+b.x, +b.y, +b.w, +b.h) }); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.get('/api/agent/media', agentKey, (req, res) => {
+  const DIR = require('./media').DIR; const p = path.resolve(String(req.query.p || ''));
+  if (!p.startsWith(DIR + path.sep) || !require('fs').existsSync(p)) return res.sendStatus(404);
+  res.sendFile(p);
+});
+app.post('/api/agent/autopilot/:id', agentKey, (req, res) => { db.prepare('UPDATE conversations SET autopilot=? WHERE id=?').run(req.body.on ? 1 : 0, req.params.id); hub.bus.emit('update', {}); res.json({ ok: true }); });
 app.post('/api/agent/viber/xdo', agentKey, (req, res) => {
   const args = (req.body && req.body.args || []).map(String);
   require('child_process').execFile('xdotool', args, { env: { ...process.env, DISPLAY: ':99' }, timeout: 15000 }, (e, out, err) => res.json({ ok: !e, out: String(out), err: String(err || (e && e.message) || '') }));

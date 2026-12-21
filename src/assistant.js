@@ -152,6 +152,8 @@ async function draft(convId, opt = {}) {
     '\n' + knowledge();
   const auto = conv.autopilot && !opt.dry ? 'РЕЖИМ «ВЕДЕ CLAUDE»: Вадим доручив тобі вести цю розмову самому - твій текст піде клієнту ОДРАЗУ, без перегляду. Веди клієнта до результату максимально швидко: конкретні кроки, команди, рішення. ' +
     'Не обіцяй того, що може зробити лише Вадим (новий ключ, якого немає в блоці спільних ключів, повернення, знижку, ціну, якої не знаєш) - напиши клієнту «Зараз перевірю і повернуся», а в «ДЛЯ ВАДИМА» - яка дія потрібна. ' +
+    'ФОРМА: одна коротка відповідь (2-3 речення) на останнє повідомлення клієнта і ЛИШЕ ОДИН наступний крок, потім чекай його відповіді. Не давай кілька варіантів чи запасних планів наперед, не повторюй уже сказане, не пиши «я тут», «не хвилюйтеся». Команда - окремим рядком. ' +
+    'Якщо за 2-3 спроби крок не виходить або клієнт розгубився - не ганяй його далі: напиши, що зараз підготуєш простіший варіант, і в «ДЛЯ ВАДИМА» опиши ситуацію. ' +
     'Коли клієнт підтвердив, що все працює, і питань більше немає - відповідь «-» і окремим рядком «ГОТОВО».\n' : '';
   const grp = String(conv.external_id).startsWith('-') ? 'УВАГА: це робоча група Telegram з маркетологом Дімою (Google Ads), а не клієнт. Відповідай коротко від Романа, фактами й цифрами, без підпису; змін у рекламі, бюджетів і стратегій не погоджуй - рішення за Вадимом. Рядок ВІДГУК тут не додавай.\n' : '';
   const user = auto + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
@@ -193,7 +195,7 @@ function start() {
     clearTimeout(timers.get(convId));
     const ch = (db.prepare('SELECT channel FROM conversations WHERE id=?').get(convId) || {}).channel;
     const ap = (db.prepare('SELECT autopilot FROM conversations WHERE id=?').get(convId) || {}).autopilot;
-    timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? (ap ? 60 : 150) : ap ? 15 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
+    timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? (ap ? 60 : 150) : ap ? 30 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
   });
   hub.bus.on('outgoing', ({ convId }) => clearTimeout(timers.get(convId)));
   console.log('[claude] чернетки увімкнено, режим', mode);
