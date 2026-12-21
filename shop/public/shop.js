@@ -93,7 +93,7 @@
       form.hidden = !r.lines.length;
       if (form.promo.value && r.promoErr) box.insertAdjacentHTML('beforeend', '<div class="cart-total err">' + (r.promoErr === 'email' ? (ru ? 'Этот промокод привязан к почте - введите её ниже' : 'Цей промокод прив’язаний до пошти - введіть її нижче') : (ru ? 'Промокод не действует' : 'Промокод не діє')) + '</div>');
       var x = document.getElementById('cart-x');
-      if (x) x.innerHTML = (r.extra || []).length ? '<h3>' + (ru ? 'С этим покупают' : 'З цим купують') + '</h3>' + r.extra.map(function (p) { return '<div class="cx-i">' + (p.image ? '<img src="' + p.image + '" alt="" width="56" height="56">' : '') + '<a href="' + p.path + '">' + p.name + '</a><b>' + money(p.price) + '</b><button type="button" class="btn btn-sm" data-cx="' + p.sku + '">+</button></div>'; }).join('') : '';
+      if (x) x.innerHTML = (r.extra || []).length ? '<h3>' + (ru ? 'С этим покупают' : 'З цим купують') + '</h3>' + '<div class="cx-g">' + r.extra.map(function (p) { return '<div class="cx-i"><a class="cx-im" href="' + p.path + '">' + (p.image ? '<img src="' + p.image + '" alt="" width="160" height="160" loading="lazy">' : '') + '</a><a class="cx-n" href="' + p.path + '">' + p.name + '</a><b>' + money(p.price) + '</b><button type="button" class="btn btn-sm" data-cx="' + p.sku + '">' + (ru ? 'В корзину' : 'Додати') + '</button></div>'; }).join('') + '</div>' : '';
       if (!box.dataset.ev) { box.dataset.ev = 1; g('event', 'begin_checkout', { currency: 'UAH', value: r.total }); }
     });
   }

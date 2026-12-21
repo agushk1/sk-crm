@@ -402,3 +402,11 @@ a:hover>.circ{border-color:#3a3691}
 .up-p b,.up-p s,.cx-i b{white-space:nowrap}.cx-i a{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:768px){.co-grid{display:flex;flex-direction:column}.co-cart{display:contents}#cart{order:1}.co .checkout{order:2}#cart-x{order:3}.cx-i a{font-size:14px}}
 @media (max-width:768px){.ty-key code{font-size:15px;letter-spacing:0}}
+
+/* «З цим купують» у кошику: 4 картки в ряд (телефон - 2) */
+.cx-g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+#cart-x .cx-i{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+#cart-x .cx-im{display:block;aspect-ratio:1;background:var(--soft);border-radius:8px;overflow:hidden}#cart-x .cx-im img{width:100%;height:100%;object-fit:cover}
+#cart-x .cx-n{flex:0;font-size:14px;font-weight:600;color:var(--text);line-height:1.25;min-height:2.5em}
+#cart-x .cx-i b{font-size:17px;color:var(--brand)}#cart-x .cx-i .btn{width:100%}
+@media (max-width:768px){.cx-g{grid-template-columns:repeat(2,1fr);gap:8px}}

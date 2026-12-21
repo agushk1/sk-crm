@@ -161,7 +161,7 @@ app.post('/api/cart', (req, res) => {
   const lang = req.body.lang === 'ru' ? 'ru' : 'uk';
   const c = priceCart(req.site, req.body.items, req.body.promo, lang, req.body.email);
   // «З цим купують»: ті ж пари, що й апсел на «Дякую», але без знижки
-  c.extra = c.lines.length ? X.upsellFor(req.site, { items: JSON.stringify(c.lines) }, lang).map(({ sku, name, price, image, path }) => ({ sku, name, price, image, path })) : [];
+  c.extra = c.lines.length ? X.upsellFor(req.site, { items: JSON.stringify(c.lines) }, lang, 4).map(({ sku, name, price, image, path }) => ({ sku, name, price, image, path })) : [];
   res.json(c);
 });
 app.get('/api/products', (req, res) => {

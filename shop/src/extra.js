@@ -29,7 +29,7 @@ module.exports = function (app, C) {
   const prodBySku = (site, sku, lang = 'uk') => C.productRow(site, sku, lang);
 
   // ---------- апсел: що запропонувати після покупки ----------
-  function upsellFor(site, order, lang) {
+  function upsellFor(site, order, lang, max = 2) {
     const st = settings.get(site.id);
     const items = J(order.items, []);
     const bought = new Set(items.map((i) => i.article));
@@ -44,9 +44,10 @@ module.exports = function (app, C) {
     if (hasWin && !hasOff) cand.push(...(cfgU.windows || ['office2024proplus', 'office2021proplus']));
     if (hasOff && !hasWin) cand.push(...(cfgU.office || ['win11pro', 'win10pro']));
     cand.push(...(cfgU.default || ['esetessential', 'win11pro', 'office2024proplus']));
+    if (max > 2) { const h = db.prepare("SELECT data FROM pages WHERE site=? AND path='/'").get(site.id); cand.push(...(J(h && h.data, {}).hits || [])); }
     const out = [];
     for (const sku of [...new Set(cand)]) {
-      if (bought.has(sku) || out.length >= 2) continue;
+      if (bought.has(sku) || out.length >= max) continue;
       const p = prodBySku(site, sku, lang);
       if (!p || !p.in_stock || !p.path) continue;
       out.push({ sku, name: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, price: p.price, newPrice: discounted(p.price, st.upsellPercent), image: J(p.images, [])[0] || '', path: p.path });
