@@ -152,7 +152,7 @@ const viberShot = (req, res) => require('child_process').execFile('import', ['-w
   (e, out) => e ? res.status(500).send(String(e.message)) : res.type('png').send(out));
 app.get('/api/agent/viber/screen', agentKey, viberShot);
 app.post('/api/agent/viber/paste', agentKey, (req, res) => {
-  const p = require('child_process').spawn('xclip', ['-selection', 'clipboard'], { env: { ...process.env, DISPLAY: ':99' } });
+  const p = require('child_process').spawn('xclip', ['-selection', 'clipboard'], { env: { ...process.env, DISPLAY: ':99' }, stdio: ['pipe', 'ignore', 'ignore'] });
   p.on('close', () => require('child_process').execFile('xdotool', ['key', '--clearmodifiers', 'ctrl+v'], { env: { ...process.env, DISPLAY: ':99' } }, e => res.json({ ok: !e })));
   p.stdin.end(String(req.body && req.body.text || ''));
 });
