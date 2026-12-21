@@ -151,6 +151,11 @@ app.get('/hooks/crm-verify/:n', (req, res) => res.json({ ok: require('./nonce').
 const viberShot = (req, res) => require('child_process').execFile('import', ['-window', 'root', 'png:-'], { env: { ...process.env, DISPLAY: ':99' }, encoding: 'buffer', maxBuffer: 20e6 },
   (e, out) => e ? res.status(500).send(String(e.message)) : res.type('png').send(out));
 app.get('/api/agent/viber/screen', agentKey, viberShot);
+app.post('/api/agent/viber/paste', agentKey, (req, res) => {
+  const p = require('child_process').spawn('xclip', ['-selection', 'clipboard'], { env: { ...process.env, DISPLAY: ':99' } });
+  p.on('close', () => require('child_process').execFile('xdotool', ['key', '--clearmodifiers', 'ctrl+v'], { env: { ...process.env, DISPLAY: ':99' } }, e => res.json({ ok: !e })));
+  p.stdin.end(String(req.body && req.body.text || ''));
+});
 app.post('/api/agent/viber/xdo', agentKey, (req, res) => {
   const args = (req.body && req.body.args || []).map(String);
   require('child_process').execFile('xdotool', args, { env: { ...process.env, DISPLAY: ':99' }, timeout: 15000 }, (e, out, err) => res.json({ ok: !e, out: String(out), err: String(err || (e && e.message) || '') }));
