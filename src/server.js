@@ -208,6 +208,25 @@ app.post('/api/shop/orders/:shop/:number/status', shopKey, (req, res) => {
   hub.bus.emit('update', {}); res.json({ ok: true });
 });
 
+// Сторінка «Дякую» магазину: чи оплачено/видано і ключ з таблиці бота. Кеш 5 с на замовлення, не більше 40 запитів до Apps Script за хвилину.
+const deliveryCache = new Map(); let deliveryHits = [];
+app.get('/api/shop/orders/:shop/:number/delivery', shopKey, async (req, res) => {
+  const shop = String(req.params.shop).toUpperCase(), number = String(req.params.number).replace(/\D/g, ''), email = String(req.query.email || '').trim().toLowerCase();
+  if (!number || !email) return res.status(400).json({ error: 'number, email' });
+  if (require('./config').get('ORDERS_LOOKUP') !== '1') return res.status(503).json({ error: 'lookup off' });
+  const ck = `${shop}|${number}|${email}`, c = deliveryCache.get(ck);
+  if (c && Date.now() - c.t < 5000) return res.json(c.v);
+  const now = Date.now(); deliveryHits = deliveryHits.filter(t => now - t < 60000);
+  if (deliveryHits.length >= 40) return res.status(429).set('Retry-After', '10').json({ error: 'busy' });
+  deliveryHits.push(now);
+  const rows = await require('./assistant').sheetRows([number], '', '');
+  const r = rows.find(({ v }) => String(v[0] || '').toUpperCase() === shop && String(v[1]) === number && String(v[4] || '').trim().toLowerCase() === email);
+  const v = r ? { found: true, paid: !!r.v[14], issued: !!r.v[15], keys: r.v[15] && r.v[12] ? String(r.v[12]) : null, status: r.v[11] || null } : { found: false };
+  deliveryCache.set(ck, { t: Date.now(), v });
+  for (const [k, x] of deliveryCache) if (Date.now() - x.t > 60000) deliveryCache.delete(k);
+  res.json(v);
+});
+
 // ---- далі лише для залогінених
 app.use((req, res, next) => {
   const u = authed(req);
