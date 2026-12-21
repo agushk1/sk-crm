@@ -69,3 +69,61 @@ if (fs.existsSync(seed('reviews-from-sk')) && !db.prepare('SELECT 1 FROM kv WHER
   })();
   console.log('reviews from sk', k);
 }
+
+// Нові товари з асортименту SK з власними текстами сайту (Вадим 21.12: «бк не заважав ск, але хай буде ще сильнішим»).
+// Той самий артикул, що на SK (бот знає), свої адреса/title/опис. Додається лише те, чого ще нема; картинки копіюються з media/sk.
+if (fs.existsSync(seed('new-products'))) {
+  const list = JSON.parse(fs.readFileSync(seed('new-products'), 'utf8'));
+  const J = (s, d) => { try { return JSON.parse(s) || d; } catch { return d; } };
+  const DATA = process.env.SHOP_DATA || path.join(__dirname, '..', 'data');
+  const site = db.prepare('SELECT * FROM sites WHERE id=?').get(id);
+  const abs = (p) => `https://${site.domain}${p}`;
+  const page = db.prepare('SELECT * FROM pages WHERE site=? AND path=?');
+  const anyProd = db.prepare("SELECT data FROM pages WHERE site=? AND type='product' AND lang=? AND data LIKE '%\"tabs\"%' LIMIT 1");
+  const fetchImg = [];
+  let k = 0;
+  db.transaction(() => {
+    for (const p of list) {
+      if (db.prepare('SELECT 1 FROM products WHERE site=? AND sku=?').get(id, p.sku)) continue;
+      const pu = `/${p.slug}/`, pr = `/ru/${p.slug}/`;
+      if (page.get(id, pu) || page.get(id, pr)) continue;
+      const now = Date.now();
+      const cat = p.cats[0];
+      db.prepare('INSERT INTO products(site,sku,name_uk,name_ru,price,old_price,in_stock,category_path,images,stickers,brand,delivery,grp,updated_at) VALUES(?,?,?,?,?,NULL,?,?,?,?,?,?,?,?)')
+        .run(id, p.sku, p.name_uk, p.name_ru, p.price, p.in_stock ? 1 : 0, cat, JSON.stringify(p.images), '[]', p.brand || null, p.delivery, p.sku, now);
+      for (const [lang, pth] of [['uk', pu], ['ru', pr]]) {
+        const t = p[lang], name = lang === 'ru' ? p.name_ru : p.name_uk;
+        const cp = page.get(id, lang === 'ru' ? '/ru' + cat : cat);
+        const crumbs = [...(cp ? J(cp.breadcrumbs, []) : [{ name: lang === 'ru' ? 'Главная' : 'Головна', url: lang === 'ru' ? '/ru/' : '/' }]), { name, url: pth }];
+        const tabs = J((anyProd.get(id, lang) || {}).data, {}).tabs || [];
+        const og = { 'og:locale': lang === 'ru' ? 'ru_RU' : 'ua_UA', 'og:site_name': site.name, 'og:title': t.title, 'og:description': t.description, 'og:url': abs(pth), 'og:type': 'product', 'og:image': p.images[0] ? abs(p.images[0]) : undefined };
+        db.prepare(`INSERT INTO pages(site,path,lang,type,sku,title,description,keywords,robots,canonical,h1,og,alternates,breadcrumbs,body_html,data,published,in_sitemap,sort,updated_at)
+          VALUES(?,?,?,'product',?,?,?,?,'all',?,?,?,?,?,?,?,1,1,0,?)`)
+          .run(id, pth, lang, p.sku, t.title, t.description, t.keywords, abs(pth), t.h1, JSON.stringify(og), JSON.stringify({ uk: abs(pu), ru: abs(pr) }), JSON.stringify(crumbs), t.body_html,
+            JSON.stringify({ features: t.features, tabs, category: cp ? cp.h1 : '' }), now);
+      }
+      for (const c of p.cats) for (const cpath of [c, '/ru' + c]) {
+        const row = page.get(id, cpath); if (!row) continue;
+        const d = J(row.data, {}); d.products = d.products || [];
+        if (!d.products.includes(p.sku)) { d.products.push(p.sku); db.prepare('UPDATE pages SET data=?, updated_at=? WHERE site=? AND path=?').run(JSON.stringify(d), now, id, cpath); }
+      }
+      for (const img of p.images) {
+        const dst = path.join(DATA, 'media', id, img), src = path.join(DATA, 'media', 'sk', img);
+        if (fs.existsSync(dst)) continue;
+        fs.mkdirSync(path.dirname(dst), { recursive: true });
+        if (fs.existsSync(src)) fs.copyFileSync(src, dst); else fetchImg.push([img, dst]);
+      }
+      k++;
+    }
+  })();
+  if (k) console.log('new products', k);
+  (async () => {
+    for (const [img, dst] of fetchImg) {
+      try {
+        const r = await fetch('https://smart-keys.com.ua' + img, { headers: { 'User-Agent': 'Mozilla/5.0 (shop media)' }, signal: AbortSignal.timeout(20000) });
+        if (r.ok && /^image\//.test(r.headers.get('content-type') || '')) fs.writeFileSync(dst, Buffer.from(await r.arrayBuffer()));
+        else console.log('img fail', img, r.status);
+      } catch (e) { console.log('img fail', img, e.message); }
+    }
+  })();
+}
