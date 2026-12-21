@@ -20,6 +20,12 @@ async function ocr(x, y, w, h) {
 }
 const norm = s => String(s || '').toLowerCase().replace(/[^a-zа-яіїєґ0-9]/gi, '');
 
+// Після відправки - закрити пошук і відкрити закріплений чат ChatGPT, щоб чат клієнта не лишався відкритим
+// (відкритий чат не дає сповіщень про нові повідомлення в ньому)
+async function park() {
+  await xdo('mousemove', 476, 85, 'click', 1); await sleep(600);
+  await xdo('mousemove', 360, 277, 'click', 1); await sleep(300);
+}
 let chain = Promise.resolve();
 function send(conv, text) {
   const job = chain.then(() => doSend(conv, text));
@@ -36,13 +42,13 @@ async function doSend(conv, text) {
   await xdo('mousemove', 360, 247, 'click', 1); await sleep(1800);
   const head = norm(await ocr(580, 112, 200, 32));
   if (!head || !(head.includes(norm(name)) || norm(name).includes(head))) {
-    await xdo('mousemove', 476, 85, 'click', 1);
+    await park();
     throw new Error(`у Viber відкрився не той чат (бачу «${head}», треба «${name}») - не надсилаю`);
   }
   await xdo('mousemove', 770, 813, 'click', 1); await sleep(300);
   await paste(text); await sleep(400);
   await xdo('key', 'Return'); await sleep(1200);
-  await xdo('mousemove', 476, 85, 'click', 1); // закрити пошук
+  await park();
   return 'vd-' + Date.now();
 }
-module.exports = { send, ocr };
+module.exports = { send, ocr, park };
