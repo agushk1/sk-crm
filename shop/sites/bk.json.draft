@@ -1,0 +1,188 @@
+{
+ "name": "BuyKey",
+ "logo": "/content/images/2/200x100l90nn0/67116149895211.webp",
+ "favicon": "/favicon.ico",
+ "tags": {
+  "ga4": "G-EKM2JDZENS",
+  "ads": "AW-17264696229",
+  "clarity": "ynygznne0y"
+ },
+ "theme": {
+  "brand": "#ff6f00",
+  "brand-h": "#e06200",
+  "dark": "#0d1b2a",
+  "text": "#404040",
+  "line": "#f1f1f1",
+  "circ": "#ffe1c9",
+  "btn2": "#ffb27a"
+ },
+ "topMenu": [
+  {
+   "path": "/katalog/",
+   "uk": "Каталог",
+   "ru": "Каталог"
+  },
+  {
+   "path": "/oplata-ta-dostavka/",
+   "uk": "Оплата та доставка",
+   "ru": "Оплата и доставка"
+  },
+  {
+   "path": "/oplata-i-dostavka/",
+   "uk": "Для клієнтів",
+   "ru": "Для клиентов"
+  },
+  {
+   "path": "/publichnyi-dohovovir-oferta/",
+   "uk": "Публічний договір (оферта)",
+   "ru": "Публичный договор (оферта)"
+  }
+ ],
+ "catalog": [
+  {
+   "path": "/microsoft-windows/",
+   "uk": "Microsoft Windows",
+   "ru": "Microsoft Windows",
+   "icon": "🖥",
+   "children": [],
+   "front": true
+  },
+  {
+   "path": "/microsoft-office/",
+   "uk": "Microsoft Office",
+   "ru": "Microsoft Office",
+   "icon": "📄",
+   "children": [],
+   "front": true
+  },
+  {
+   "path": "/videoservisy-ta-stryminh/",
+   "uk": "Відеосервіси та стримінг",
+   "ru": "Відеосервіси та стримінг",
+   "icon": "▶",
+   "children": [],
+   "front": true
+  },
+  {
+   "path": "/autodesk/",
+   "uk": "Autodesk",
+   "ru": "Autodesk",
+   "icon": "📐",
+   "children": [],
+   "front": true
+  },
+  {
+   "path": "/antyvirusy/",
+   "uk": "Антивіруси",
+   "ru": "Антивіруси",
+   "icon": "🛡",
+   "children": [],
+   "front": true
+  },
+  {
+   "path": "/dyzain-i-hrafika/",
+   "uk": "Дизайн і графіка",
+   "ru": "Дизайн і графіка",
+   "icon": "🎨",
+   "children": [],
+   "front": true
+  },
+  {
+   "path": "/windows-server/",
+   "uk": "Сервери та бази даних",
+   "ru": "Сервери та бази даних",
+   "icon": "🗄",
+   "children": [],
+   "front": true
+  },
+  {
+   "path": "/prohramy/",
+   "uk": "Програми та утиліти",
+   "ru": "Програми та утиліти",
+   "icon": "🧰",
+   "children": [],
+   "front": true
+  },
+  {
+   "path": "/navchannia/",
+   "uk": "Навчання",
+   "ru": "Навчання",
+   "icon": "🎓",
+   "children": [],
+   "front": true
+  }
+ ],
+ "contacts": {
+  "phone": "+38 (096) 736-36-63",
+  "viber": "viber://chat?number=%2B380967363663",
+  "whatsapp": "https://wa.me/380967363663",
+  "telegram": "https://t.me/roman_support_ua",
+  "email": "support@buykey.com.ua"
+ },
+ "footerText": {
+  "uk": "незалежний магазин ліцензійних ключів. Усі права захищені.",
+  "ru": "независимый магазин лицензионных ключей. Все права защищены."
+ },
+ "guarantee": {
+  "uk": "<b class=\"g-t\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#i-shield\"/></svg>Гарантія активації 100%</b><br>Ключ не активується - замінимо або повернемо кошти. Якщо активація злетить протягом 12 місяців, замінимо безкоштовно.<br><span class=\"g-c\">✓ {DELIVERY} &nbsp; ✓ Робочий ключ з гарантією &nbsp; ✓ Роман допоможе з активацією</span>",
+  "ru": "<b class=\"g-t\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#i-shield\"/></svg>Гарантия активации 100%</b><br>Ключ не активируется - заменим или вернём деньги. Если активация слетит в течение 12 месяцев, заменим бесплатно.<br><span class=\"g-c\">✓ {DELIVERY} &nbsp; ✓ Рабочий ключ с гарантией &nbsp; ✓ Роман поможет с активацией</span>"
+ },
+ "fopInfo": {
+  "uk": "Реквізити для переказу надішлемо на e-mail. У призначенні вкажіть номер замовлення.",
+  "ru": "Реквизиты для перевода отправим на e-mail. В назначении укажите номер заказа."
+ },
+ "manualRe": "/(parallels-desktop-|jetbrains-all-products-1-rik|grammarly-pro-1-rik|evernote-starter-1-rik|easeus-data-recovery-wizard-pro|easeus-partition-master-pro|cleanmymac-1-rik|nordpass-premium-1-rik|wondershare-filmora-1-rik)",
+ "botEndpoint": "https://script.google.com/macros/s/AKfycbxWxkTak0E-N7_v_ME3CZfawIVErQ9dMBJt4g517YD2GLBfe4Wom2BqOkWNiAo-KZM/exec",
+ "orderStart": 7000,
+ "perPage": 20,
+ "aliases": [
+  "bk.45-67-217-218.sslip.io"
+ ],
+ "advantages": [
+  {
+   "icon": "💳",
+   "uk": "Оплата карткою онлайн",
+   "ru": "Оплата картой онлайн"
+  },
+  {
+   "icon": "⇄",
+   "uk": "Обмін та повернення",
+   "ru": "Обмен и возврат"
+  },
+  {
+   "icon": "✉",
+   "uk": "Швидка доставка",
+   "ru": "Быстрая доставка"
+  },
+  {
+   "icon": "🛡",
+   "uk": "Гарантія якості",
+   "ru": "Гарантия качества"
+  },
+  {
+   "icon": "🛍",
+   "uk": "Замовлення без реєстрації",
+   "ru": "Заказ без регистрации"
+  }
+ ],
+ "upsell": {
+  "windows": [
+   "office2024proplus",
+   "office2021proplus"
+  ],
+  "office": [
+   "win11pro",
+   "win10pro"
+  ],
+  "default": [
+   "esetessential",
+   "win11pro",
+   "office2024proplus"
+  ]
+ },
+ "subDefaults": {
+  "canvapro": "1m",
+  "capcutpro": "1m",
+  "adobecc": "1m"
+ }
+}
