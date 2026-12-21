@@ -17,6 +17,7 @@ function termDays(p) {
   if (p.term_days) return p.term_days;
   const n = String(p.name_uk || '');
   if (/безстроков/i.test(n)) return null;
+  const ms = require('./kinds').monthsFromSku(p.sku); if (ms) return ms * 30;
   let m = n.match(/(\d+)\s*(місяц|міс\b|месяц)/i); if (m) return +m[1] * 30;
   m = n.match(/(\d+)\s*(рок|рік|год)/i); if (m) return +m[1] * 365;
   m = n.match(/(\d+)\s*(дн|день)/i); if (m) return +m[1];
@@ -100,7 +101,12 @@ module.exports = function (app, C) {
     const items = J(o.items, []).map((i) => { const p = prodBySku(site, i.article); return { title: i.title, qty: i.qty, manual: !p || p.delivery === 'manual' }; });
     const manual = items.some((i) => i.manual);
     const out = { number: o.number, status: o.status, paid, issued, keys: issued ? (d && d.keys) || null : null, manual, method: o.payment_method, channel: o.channel || 'email', email: o.email.replace(/^(.).*(@.*)$/, '$1***$2') };
-    out.wait = (manual ? st.manualWait : st.autoWait)[lang];
+    const K = require('./kinds'); const kind = K.orderKind(site, J(o.items, []));
+    const tx = K.texts(kind, lang);
+    // власні тексти з адмінки - лише для ключів (вони про ключ)
+    out.kind = kind;
+    out.texts = { paid: manual ? tx.paidM : tx.paid, issued: tx.issued, sent: tx.sent, note: tx.note, sentBody: tx.sentBody };
+    out.wait = kind === 'key' ? (manual ? st.manualWait : st.autoWait)[lang] : (manual ? tx.waitM : tx.wait);
     if (paid) {
       out.promo = ensureNextPromo(site, o);
       out.promoPercent = st.nextPromoPercent;

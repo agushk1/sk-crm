@@ -151,7 +151,7 @@ async function notifyBot(site, o) {
   const body = {
     t: 'sk_order', site: site.domain, order_id: String(o.number), name: o.name || '', email: o.email || '', phone: o.phone || '',
     total: o.amount, pay: o.payment_method === 'fop' ? 'fop' : 'mono', delivery: o.channel || 'email',
-    products: items.map((i) => ({ article: i.article, title: i.title, quantity: i.qty, price: i.price })),
+    products: items.map((i) => ({ article: i.article, title: require('./kinds').titleWithTerm(i.article, i.title), quantity: i.qty, price: i.price })),
   };
   try { await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), redirect: 'manual' }); }
   catch (e) { console.error('bot', e.message); }

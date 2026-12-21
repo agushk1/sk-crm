@@ -64,6 +64,7 @@
     box.setAttribute('data-st', st);
     if (r.paid) conversions();
     var w = box.querySelector('.ty-wait'); if (w) w.textContent = r.wait || '';
+    if (r.texts) Object.keys(r.texts).forEach(function (k) { var e = box.querySelectorAll('[data-tx="' + k + '"]'); for (var i = 0; i < e.length; i++) e[i].textContent = r.texts[k]; });
     if (r.keys && r.keys !== last) {
       last = r.keys;
       var lines = String(r.keys).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);

@@ -404,22 +404,24 @@ function thanksPage(site, page, order, payInfo, howto) {
   const fop = order.payment_method === 'fop';
   const st = paid ? 'paid' : fop ? 'fop' : 'wait';
   const t = (u, r) => (ru ? r : u);
+  const TX = require('./kinds').texts(require('./kinds').orderKind(site, items), lang);
   return head(site, { ...page, robots: 'noindex, nofollow' }) + header(site, page) + `
 <section class="ty" data-ty='${esc(JSON.stringify({ n: order.number, t: order.token }))}' data-st="${st}">
 <div class="ty-top"><span class="ty-ic"></span><div><h1>${t('Дякуємо за замовлення!', 'Спасибо за заказ!')}</h1><p class="muted">${t('Замовлення', 'Заказ')} №${order.number} · ${esc(order.email.replace(/^(.).*(@.*)$/, '$1***$2'))}</p></div></div>
 <div class="ty-state">
 <div class="tys tys-wait"><h2>${t('Очікуємо оплату', 'Ожидаем оплату')}</h2><p>${t('Якщо ви вже оплатили - сторінка оновиться сама за кілька секунд.', 'Если вы уже оплатили - страница обновится сама через несколько секунд.')}</p><button type="button" class="btn btn-lg" data-repay>${t('Оплатити карткою', 'Оплатить картой')}</button></div>
 <div class="tys tys-fop"><h2>${t('Оплата переказом на рахунок ФОП', 'Оплата переводом на счёт ФОП')}</h2><div class="text">${payInfo || ''}</div><p>${t('Сума до оплати', 'Сумма к оплате')}: <b>${money(order.amount)}</b>. ${t('У призначенні платежу вкажіть', 'В назначении платежа укажите')} <b>№${order.number}</b>.</p></div>
-<div class="tys tys-paid"><h2>${t('Оплату отримано, готуємо ключ', 'Оплата получена, готовим ключ')}</h2><div class="ty-prog"><i></i></div><p class="ty-wait"></p></div>
-<div class="tys tys-issued"><h2>${t('Ваш ключ', 'Ваш ключ')}</h2><div class="ty-keys"></div><p class="muted">${t('Ключ також надіслано на вашу пошту.', 'Ключ также отправлен на вашу почту.')}</p>${howto ? `<a class="btn btn-w" href="${esc(howto)}" target="_blank">${t('Як активувати - інструкція', 'Как активировать - инструкция')}</a>` : ''}</div>
-<div class="tys tys-sent"><h2>${t('Ключ надіслано на пошту', 'Ключ отправлен на почту')}</h2><p>${t('Перевірте вхідні та папку «Спам». Не знайшли - напишіть нам, надішлемо ще раз.', 'Проверьте входящие и папку «Спам». Не нашли - напишите нам, отправим ещё раз.')}</p></div>
+<div class="tys tys-paid"><h2 data-tx="paid">${esc(TX.paid)}</h2><div class="ty-prog"><i></i></div><p class="ty-wait"></p></div>
+<div class="tys tys-issued"><h2 data-tx="issued">${esc(TX.issued)}</h2><div class="ty-keys"></div><p class="muted" data-tx="note">${esc(TX.note)}</p>${howto ? `<a class="btn btn-w" href="${esc(howto)}" target="_blank">${t('Як активувати - інструкція', 'Как активировать - инструкция')}</a>` : ''}</div>
+<div class="tys tys-sent"><h2 data-tx="sent">${esc(TX.sent)}</h2><p data-tx="sentBody">${esc(TX.sentBody)}</p></div>
 </div>
+<table class="features ty-items">${items.map((i) => `<tr><td>${esc(require('./kinds').titleWithTerm(i.article, i.title, lang))}${i.qty > 1 ? ` × ${i.qty}` : ''}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
+${order.discount ? `<tr><td>${t('Знижка', 'Скидка')}${order.promo_code ? ' ' + esc(order.promo_code) : ''}</td><td>−${money(order.discount)}</td></tr>` : ''}<tr><td><b>${t('Разом', 'Итого')}</b></td><td><b>${money(order.amount)}</b></td></tr></table>
 <div class="ty-help"><b>${t('Є питання? Напишіть - номер замовлення вже вписаний', 'Есть вопросы? Напишите - номер заказа уже вписан')}</b>${msgBtns(site, (ru ? 'Здравствуйте! Заказ №' : 'Вітаю! Замовлення №') + order.number)}</div>
 <div class="ty-up" hidden></div>
 <div class="ty-promo" hidden></div>
 <div class="ty-rev" hidden><b>${t('Оцініть покупку', 'Оцените покупку')}</b><div class="rv-stars" data-stars>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-r="${n}" aria-label="${n}">★</button>`).join('')}</div><textarea rows="2" placeholder="${t('Кілька слів про покупку (необов’язково)', 'Пару слов о покупке (необязательно)')}"></textarea><button type="button" class="btn" data-send-rv>${t('Надіслати відгук', 'Отправить отзыв')}</button></div>
-<table class="features ty-items">${items.map((i) => `<tr><td>${esc(i.title)}${i.qty > 1 ? ` × ${i.qty}` : ''}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
-${order.discount ? `<tr><td>${t('Знижка', 'Скидка')}${order.promo_code ? ' ' + esc(order.promo_code) : ''}</td><td>−${money(order.discount)}</td></tr>` : ''}<tr><td><b>${t('Разом', 'Итого')}</b></td><td><b>${money(order.amount)}</b></td></tr></table>
+
 </section>
 <script>window.SHOP_ORDER=${JSON.stringify({ number: order.number, amount: order.amount, email: order.email, items: items.map((i) => ({ item_id: i.article, item_name: i.title, price: i.price, quantity: i.qty })) }).replace(/</g, '\\u003c')}</script>
 <script src="/static/thanks.js?v=${site.v}" defer></script>` + footer(site, page);
