@@ -127,3 +127,27 @@ if (fs.existsSync(seed('new-products'))) {
     }
   })();
 }
+
+// Власні мініатюри статей блогу (seed/<id>-blog/*.jpg, «ru-» - для /ru/); малює tools/blog-covers.js. Один раз на кожну картинку.
+{
+  const dir = path.join(__dirname, '..', 'seed', `${id}-blog`);
+  if (fs.existsSync(dir)) {
+    const DATA = process.env.SHOP_DATA || path.join(__dirname, '..', 'data');
+    const get = db.prepare("SELECT data FROM pages WHERE site=? AND path=? AND type='article'");
+    const put = db.prepare('UPDATE pages SET data=? WHERE site=? AND path=?');
+    let k = 0;
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.jpg'))) {
+      const slug = f.replace(/^ru-/, '').replace(/\.jpg$/, '');
+      const p = (f.startsWith('ru-') ? '/ru/' : '/') + slug + '/';
+      const url = `/content/blog/${f}`;
+      const row = get.get(id, p); if (!row) continue;
+      const d = JSON.parse(row.data || '{}');
+      if (d.thumb === url) continue;
+      const dst = path.join(DATA, 'media', id, url);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(dir, f), dst);
+      d.thumb = url; put.run(JSON.stringify(d), id, p); k++;
+    }
+    if (k) console.log('blog covers', k);
+  }
+}
