@@ -87,7 +87,7 @@ for line in lines:
     for r in s.select('[itemprop=review]'):
         rv.append({'author':txt(r.find(attrs={'itemprop':'author'})),'date':meta(r,itemprop='datePublished'),'rating':meta(r,itemprop='ratingValue'),'text':txt(r.select_one('[itemprop=reviewBody]') or r.select_one('.comment__text, .review-text'))})
     if rv: p['reviews']=rv
-    p['images_all']=sorted(set(re.findall(r'(?:https://smart-keys\.com\.ua)?/content/images/[^"\'\s\)\\]+\.(?:png|jpe?g|webp|gif|svg)',h)))
+    p['images_all']=sorted(set(re.findall(r'(?:https://[a-z0-9.-]+)?/content/images/[^"\'\s\)\\]+\.(?:png|jpe?g|webp|gif|svg)',h)))
     pages.append(p)
 json.dump(pages,open(out,'w'),ensure_ascii=False,indent=1)
 from collections import Counter
