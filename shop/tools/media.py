@@ -16,7 +16,8 @@ for body, data, og in c.execute('SELECT body_html, data, og FROM pages WHERE sit
     add(d.get('cover'))
     og = json.loads(og or '{}'); add(og.get('og:image'))
 cfg = json.loads(c.execute('SELECT config FROM sites WHERE id=?', (site,)).fetchone()[0])
-add(cfg.get('logo')); add(cfg.get('favicon'))
+add(cfg.get('logo')); add(cfg.get('favicon')); add(cfg.get('logoWhite'))
+for b in cfg.get('homeBanners') or []: add(b.get('img')); add(b.get('img2x')); add(b.get('mimg'))
 for k in cfg.get('catalog', []):
     for ch in k.get('children', []): add(ch.get('img'))
 urls = sorted(u for u in urls if u and u.startswith('/'))

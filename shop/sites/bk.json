@@ -1,6 +1,6 @@
 {
  "name": "BuyKey",
- "logo": "/content/images/2/200x100l90nn0/67116149895211.webp",
+ "logo": "/content/images/2/200x100l90nn0/67116149895211.jpg",
  "favicon": "/favicon.ico",
  "tags": {
   "ga4": "G-EKM2JDZENS",
@@ -44,7 +44,33 @@
    "uk": "Microsoft Windows",
    "ru": "Microsoft Windows",
    "icon": "🖥",
-   "children": [],
+   "children": [
+    {
+     "path": "/windows-11/",
+     "uk": "Windows 11",
+     "ru": "Windows 11"
+    },
+    {
+     "path": "/windows-10/",
+     "uk": "Windows 10",
+     "ru": "Windows 10"
+    },
+    {
+     "path": "/windows-8/",
+     "uk": "Windows 8",
+     "ru": "Windows 8"
+    },
+    {
+     "path": "/windows-7/",
+     "uk": "Windows 7",
+     "ru": "Windows 7"
+    },
+    {
+     "path": "/komplekty-windows-office/",
+     "uk": "Комплекти Windows + Office",
+     "ru": "Комплекты Windows + Office"
+    }
+   ],
    "front": true
   },
   {
@@ -52,15 +78,57 @@
    "uk": "Microsoft Office",
    "ru": "Microsoft Office",
    "icon": "📄",
-   "children": [],
+   "children": [
+    {
+     "path": "/office-2024/",
+     "uk": "Office 2024",
+     "ru": "Office 2024"
+    },
+    {
+     "path": "/office-2021/",
+     "uk": "Office 2021",
+     "ru": "Office 2021"
+    },
+    {
+     "path": "/office-2019/",
+     "uk": "Office 2019",
+     "ru": "Office 2019"
+    },
+    {
+     "path": "/office-2016/",
+     "uk": "Office 2016",
+     "ru": "Office 2016"
+    },
+    {
+     "path": "/office-2013/",
+     "uk": "Office 2013",
+     "ru": "Office 2013"
+    },
+    {
+     "path": "/microsoft-visio/",
+     "uk": "Visio",
+     "ru": "Visio"
+    },
+    {
+     "path": "/microsoft-project/",
+     "uk": "Project",
+     "ru": "Project"
+    }
+   ],
    "front": true
   },
   {
    "path": "/videoservisy-ta-stryminh/",
    "uk": "Відеосервіси та стримінг",
-   "ru": "Відеосервіси та стримінг",
+   "ru": "Видеосервисы и стриминг",
    "icon": "▶",
-   "children": [],
+   "children": [
+    {
+     "path": "/netflix/",
+     "uk": "Netflix",
+     "ru": "Netflix"
+    }
+   ],
    "front": true
   },
   {
@@ -74,23 +142,45 @@
   {
    "path": "/antyvirusy/",
    "uk": "Антивіруси",
-   "ru": "Антивіруси",
+   "ru": "Антивирусы",
    "icon": "🛡",
-   "children": [],
+   "children": [
+    {
+     "path": "/eset/",
+     "uk": "ESET",
+     "ru": "ESET"
+    },
+    {
+     "path": "/bitdefender/",
+     "uk": "Bitdefender",
+     "ru": "Bitdefender"
+    }
+   ],
    "front": true
   },
   {
    "path": "/dyzain-i-hrafika/",
    "uk": "Дизайн і графіка",
-   "ru": "Дизайн і графіка",
+   "ru": "Дизайн и графика",
    "icon": "🎨",
-   "children": [],
+   "children": [
+    {
+     "path": "/adobe/",
+     "uk": "Adobe",
+     "ru": "Adobe"
+    },
+    {
+     "path": "/canva/",
+     "uk": "Canva",
+     "ru": "Canva"
+    }
+   ],
    "front": true
   },
   {
    "path": "/windows-server/",
    "uk": "Сервери та бази даних",
-   "ru": "Сервери та бази даних",
+   "ru": "Серверы и базы данных",
    "icon": "🗄",
    "children": [],
    "front": true
@@ -98,7 +188,7 @@
   {
    "path": "/prohramy/",
    "uk": "Програми та утиліти",
-   "ru": "Програми та утиліти",
+   "ru": "Программы и утилиты",
    "icon": "🧰",
    "children": [],
    "front": true
@@ -106,7 +196,7 @@
   {
    "path": "/navchannia/",
    "uk": "Навчання",
-   "ru": "Навчання",
+   "ru": "Обучение",
    "icon": "🎓",
    "children": [],
    "front": true
@@ -184,5 +274,21 @@
   "canvapro": "1m",
   "capcutpro": "1m",
   "adobecc": "1m"
- }
+ },
+ "logoWhite": "/content/images/2/196x100l90nn0/94734972277006.jpg",
+ "bannersDouble": true,
+ "homeBanners": [
+  {
+   "img": "/content/images/46/720x432e90nn0/40852128875892.webp",
+   "img2x": "/content/images/46/1440x864e90nn0/40852128875892.webp",
+   "alt": "Активація Windows",
+   "href": "/microsoft-windows/"
+  },
+  {
+   "img": "/content/images/45/720x432e90nn0/66573235578266.webp",
+   "img2x": "/content/images/45/1440x864e90nn0/66573235578266.webp",
+   "alt": "Microsoft Office",
+   "href": "/microsoft-office/"
+  }
+ ]
 }

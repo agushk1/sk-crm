@@ -93,6 +93,8 @@ hr{border:0;border-top:1px solid #d1d1d1;margin:25px 0 25px}
 .banners{position:relative;margin:0 0 24px;border-radius:7px;overflow:hidden}
 .bn-t{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.bn-t::-webkit-scrollbar{display:none}
 .bn-t a{flex:0 0 100%;scroll-snap-align:start}.bn-t img{display:block;width:100%;height:auto;aspect-ratio:2.5}
+.banners.dbl{overflow:visible}.banners.dbl .bn-t{gap:12px}.banners.dbl .bn-t a{flex:0 0 calc(50% - 6px)}.banners.dbl .bn-t img{aspect-ratio:720/432;border-radius:7px}.banners.dbl .bn-a,.banners.dbl .bn-dots{display:none}
+@media(max-width:768px){.banners.dbl .bn-t{gap:8px;padding:0 16px}.banners.dbl .bn-t a{flex:0 0 88%}}
 .bn-a{position:absolute;top:0;bottom:0;width:60px;border:0;background:none;cursor:pointer;opacity:.8}.bn-a:hover{opacity:1}
 .bn-a:after{content:"";position:absolute;top:50%;left:50%;margin:-15px 0 0 -8px;border:15px solid transparent}
 .bn-a.prev{left:0}.bn-a.prev:after{border-right:16px solid rgba(255,255,255,.75);border-left:0}
