@@ -382,6 +382,29 @@ function msgLinks(site, text) {
 }
 const msgBtns = (site, text) => `<div class="msg-btns">${msgLinks(site, text).map((m) => `<a class="mb-${m.k}" href="${esc(m.href)}" target="_blank" rel="noopener">${ic(m.ic)}<span>${esc(m.n)}</span></a>`).join('')}</div>`;
 
+// «Завантажити» на «Дякую» (Вадим 22.12 «ок»): ті самі файли, що в листах бота; Windows і ESET - офіційні сервери
+const DL = {
+  win11: ['Windows 11 - Media Creation Tool (Microsoft)', 'https://go.microsoft.com/fwlink/?linkid=2156295'],
+  win10: ['Windows 10 - Media Creation Tool (Microsoft)', 'https://go.microsoft.com/fwlink/?LinkId=691209'],
+  office2024: ['Office 2024 - інсталятор українською', 'https://drive.google.com/uc?export=download&id=1wciORjcvv1BwqSeFEhnthzIecULTU-V1'],
+  office2021: ['Office 2021 - інсталятор українською', 'https://drive.google.com/uc?export=download&id=1WRZVpwUz6UsbLe9vSrF3H3-C9FsMncFF'],
+  office2019: ['Office 2019 - інсталятор українською', 'https://drive.google.com/uc?export=download&id=1LYk99nFZ0CoKwJQEldhzhcGRJHTo4nnA'],
+  eset: ['ESET - інсталятор (ESET)', 'https://download.eset.com/com/eset/apps/home/eis/windows/latest/eis_nt64.exe'],
+};
+function downloads(items, ru) {
+  const keys = new Set();
+  for (const i of items) {
+    const a = String(i.article || '');
+    if (/bind|mac/.test(a)) continue;
+    const w = a.match(/^win(10|11)(pro|home)/); if (w) keys.add('win' + w[1]);
+    const o = a.match(/office(2019|2021|2024)/); if (o) keys.add('office' + o[1]);
+    if (/^eset(essential|premium|nod32)/.test(a)) keys.add('eset');
+  }
+  if (!keys.size) return '';
+  const tr = (x) => (ru ? x.replace('інсталятор українською', 'установщик на украинском').replace('інсталятор', 'установщик') : x);
+  return `<div class="ty-dl"><b>${ru ? 'Скачать' : 'Завантажити'}</b>${[...keys].map((k) => `<a class="btn btn-w" href="${DL[k][1]}" rel="nofollow noopener" target="_blank">${esc(tr(DL[k][0]))}</a>`).join('')}</div>`;
+}
+
 function cartPage(site, page) {
   const L = T[page.lang] || T.uk, ru = page.lang === 'ru';
   return head(site, { ...page, robots: 'noindex, nofollow' }) + header(site, page) + `
@@ -422,6 +445,7 @@ function thanksPage(site, page, order, payInfo, howto) {
 <div class="tys tys-issued"><h2 data-tx="issued">${esc(TX.issued)}</h2><div class="ty-keys"></div><p class="muted" data-tx="note">${esc(TX.note)}</p>${howto ? `<a class="btn btn-w" href="${esc(howto)}" target="_blank">${t('Як активувати - інструкція', 'Как активировать - инструкция')}</a>` : ''}</div>
 <div class="tys tys-sent"><h2 data-tx="sent">${esc(TX.sent)}</h2><p data-tx="sentBody">${esc(TX.sentBody)}</p></div>
 </div>
+${downloads(items, ru)}
 <table class="features ty-items">${items.map((i) => `<tr><td>${esc(require('./kinds').titleWithTerm(i.article, i.title, lang))}${i.qty > 1 ? ` × ${i.qty}` : ''}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
 ${order.discount ? `<tr><td>${t('Знижка', 'Скидка')}${order.promo_code ? ' ' + esc(order.promo_code) : ''}</td><td>−${money(order.discount)}</td></tr>` : ''}<tr><td><b>${t('Разом', 'Итого')}</b></td><td><b>${money(order.amount)}</b></td></tr></table>
 <div class="ty-help"><b>${t('Є питання? Напишіть - номер замовлення вже вписаний', 'Есть вопросы? Напишите - номер заказа уже вписан')}</b>${msgBtns(site, (ru ? 'Здравствуйте! Заказ №' : 'Вітаю! Замовлення №') + order.number)}</div>

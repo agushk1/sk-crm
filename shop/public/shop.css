@@ -421,3 +421,4 @@ a:hover>.circ{border-color:#3a3691}
 
 .ty-man .ty-prog{display:none}
 .co-h-man{background:#fff6e5}
+.ty-dl{display:none;margin:14px 0;gap:8px;flex-wrap:wrap;align-items:center}.ty[data-st=issued] .ty-dl,.ty[data-st=sent] .ty-dl{display:flex}.ty-dl b{width:100%}
