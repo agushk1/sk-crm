@@ -22,7 +22,10 @@ for f in /opt/crm/scripts/ops/*.sh; do
 done
 chown -R crm:crm /opt/crm
 [ "$OLD" = "$NEW" ] && exit 0
-git diff --name-only "$OLD" "$NEW" | grep -q package-lock.json && sudo -u crm npm ci --omit=dev
+CH=$(git diff --name-only "$OLD" "$NEW")
+echo "$CH" | grep -q package-lock.json && sudo -u crm npm ci --omit=dev
+# перезапуск лише коли змінився код CRM (не ops/магазин/знання) - перезапуск рве відправки клієнтам
+echo "$CH" | grep -qE '^(src/|package)' || exit 0
 systemctl restart crm
 echo "$(date -Is) оновлено до $NEW" >> /var/log/crm-update.log
 UPD
