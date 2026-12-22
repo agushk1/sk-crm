@@ -491,6 +491,20 @@ ${avg ? `<p><b>${avg}</b> ${stars(avg)} <span class="muted">${T[page.lang].revie
 <div itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="${esc(site.name)}">${reviewsBlock(list, page.lang, true)}</div></section>` + footer(site, page);
 }
 
+// Старі посилання Хорошопу з листів (сторінка замовлення, кабінет, повторна оплата): замість 404 - що робити далі. Даних замовлення не показуємо.
+function oldOrderPage(site, lang, num, pay) {
+  const ru = lang === 'ru';
+  const page = { lang, path: ru ? '/ru/' : '/', title: ru ? 'Ваш заказ' : 'Ваше замовлення', robots: 'noindex', canonical: '' };
+  const n = num ? ' №' + num : '';
+  const sup = (site.cfg.contacts && site.cfg.contacts.email) || ('support@' + site.domain);
+  return head(site, page) + header(site, page) + `<section class="box nf"><h1>${ru ? 'Заказ' : 'Замовлення'}${esc(n)}</h1>
+<p>${ru ? 'Мы обновили сайт, поэтому старые ссылки на страницу заказа и личный кабинет больше не работают. Ваш заказ' + esc(n) + ' действителен.' : 'Ми оновили сайт, тому старі посилання на сторінку замовлення та особистий кабінет більше не працюють. Ваше замовлення' + esc(n) + ' дійсне.'}</p>
+<p>${ru ? 'Ключ и инструкция пришли письмом с адреса <b>' + esc(sup) + '</b>. Если не видите письма, проверьте папки «Спам» и «Промоакции».' : 'Ключ та інструкція прийшли листом з адреси <b>' + esc(sup) + '</b>. Якщо не бачите листа, перевірте папки «Спам» і «Промоакції».'}</p>
+${pay ? `<p>${ru ? 'Если заказ не был оплачен, оформите его заново - это займёт минуту.' : 'Якщо замовлення не було оплачене, оформіть його заново - це займе хвилину.'}</p><p><a class="btn btn-lg" href="${ru ? '/ru/' : '/'}">${ru ? 'Перейти в каталог' : 'Перейти до каталогу'}</a></p>` : ''}
+<div class="ty-help"><b>${ru ? 'Не нашли письмо или нужна помощь? Напишите нам' + (n ? ' - номер заказа уже вписан' : '') : 'Не знайшли лист або потрібна допомога? Напишіть нам' + (n ? ' - номер замовлення вже вписаний' : '')}</b>${msgBtns(site, (ru ? 'Здравствуйте! Заказ' : 'Вітаю! Замовлення') + n)}</div>
+${pay ? '' : `<p><a href="${ru ? '/ru/' : '/'}">${ru ? 'На главную' : 'На головну'}</a></p>`}</section>` + footer(site, page);
+}
+
 function notFound(site, lang, hits = []) {
   const ru = lang === 'ru';
   const page = { lang, path: ru ? '/ru/' : '/', title: ru ? 'Страница не найдена' : 'Сторінку не знайдено', robots: 'noindex', canonical: '' };
@@ -501,4 +515,4 @@ ${msgBtns(site, ru ? 'Здравствуйте! Ищу товар' : 'Вітаю
 ${hits.length ? `<section><h2 class="sec-h">${ru ? 'Популярное' : 'Популярне'}</h2>${carousel('c-cards', hits.map((p) => card(p, lang)).join(''))}</section>` : ''}` + footer(site, page);
 }
 
-module.exports = { reviewPage, orderLookupPage, simplePage, msgBtns, storeReviewsPage, productPage, categoryPage, articlePage, blogPage, staticPage, homePage, cartPage, thanksPage, notFound, card, esc, money, langPath, T };
+module.exports = { oldOrderPage, reviewPage, orderLookupPage, simplePage, msgBtns, storeReviewsPage, productPage, categoryPage, articlePage, blogPage, staticPage, homePage, cartPage, thanksPage, notFound, card, esc, money, langPath, T };

@@ -360,6 +360,13 @@ app.get(/.*/, (req, res, next) => {
   const page = pageAt(site, p);
   const lang = p.startsWith('/ru/') ? 'ru' : 'uk';
   if (!page) {
+    // старі посилання Хорошопу з листів і повідомлень
+    const om = p.match(/^\/(?:ru\/)?(profile|checkout\/(?:complete|success|done|finish|thank)|order|orders|payment|pay|cabinet|personal|account|login|logout|registration|register|signup|restore|remind|recovery|password|unsubscribe|download|downloads)(?:\/|$)/);
+    if (om) {
+      const nm = (p + ' ' + JSON.stringify(req.query || {})).match(/(?:^|[^\da-z])(\d{4,5})(?![\da-z])/i);
+      const num = nm && +nm[1] > 1000 && +nm[1] < 100000 ? nm[1] : '';
+      return res.status(200).set('X-Robots-Tag', 'noindex').send(R.oldOrderPage(site, lang, num, /^(payment|pay|checkout)/.test(om[1])));
+    }
     const home = pageAt(site, lang === 'ru' ? '/ru/' : '/');
     return res.status(404).send(R.notFound(site, lang, home ? cardsFor(site, (J(home.data, {}).hits || []).slice(0, 10), lang) : []));
   }
