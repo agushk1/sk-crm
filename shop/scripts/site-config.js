@@ -128,6 +128,39 @@ if (fs.existsSync(seed('new-products'))) {
   })();
 }
 
+// Нові статті блогу (seed/<id>-new-articles.json + картинки seed/<id>-new-articles/), гілка «Розширити блог SK» 22.12.
+// Додаються лише ті, яких ще немає (правки в адмінці не перезаписуються). Викладка по 2-3 на день - дописуванням у json.
+{
+  const f = seed('new-articles');
+  if (fs.existsSync(f)) {
+    const DATA = process.env.SHOP_DATA || path.join(__dirname, '..', 'data');
+    const dom = db.prepare('SELECT domain FROM sites WHERE id=?').get(id).domain, abs = (p) => `https://${dom}${p}`;
+    const has = db.prepare('SELECT 1 FROM pages WHERE site=? AND path=?');
+    const ins = db.prepare(`INSERT INTO pages(site,path,lang,type,sku,title,description,keywords,robots,canonical,h1,og,alternates,breadcrumbs,body_html,data,published,in_sitemap,sort,updated_at)
+      VALUES(?,?,?,'article',NULL,?,?,?,'all',?,?,?,?,?,?,?,1,1,0,?)`);
+    const now = Date.now(); let k = 0;
+    db.transaction(() => {
+      for (const a of JSON.parse(fs.readFileSync(f, 'utf8'))) {
+        const pu = `/${a.slug}/`, pr = `/ru/${a.slug}/`;
+        for (const [lang, p] of [['uk', pu], ['ru', pr]]) {
+          if (has.get(id, p)) continue;
+          const t = a[lang], ru = lang === 'ru', pre = ru ? '/ru' : '';
+          const og = { 'og:locale': ru ? 'ru_RU' : 'ua_UA', 'og:site_name': cfg.name || id, 'og:title': t.title, 'og:url': abs(p), 'og:description': t.description, 'og:image': abs(a.cover), 'og:type': 'article' };
+          const crumbs = [{ name: ru ? 'Главная' : 'Головна', url: pre + '/' }, { name: 'Блог', url: pre + '/blog/' }, { name: t.h1, url: p }];
+          ins.run(id, p, lang, t.title, t.description, t.keywords, abs(p), t.h1, JSON.stringify(og), JSON.stringify({ uk: abs(pu), ru: abs(pr) }), JSON.stringify(crumbs), t.body_html,
+            JSON.stringify({ date: a.date, modified: a.date, cover: a.cover, thumb: a.thumb }), now);
+          k++;
+        }
+        for (const u of [a.cover, a.thumb]) {
+          const src = path.join(__dirname, '..', 'seed', `${id}-new-articles`, path.basename(u)), dst = path.join(DATA, 'media', id, u);
+          if (fs.existsSync(src) && !fs.existsSync(dst)) { fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(src, dst); }
+        }
+      }
+    })();
+    if (k) console.log('new articles', k);
+  }
+}
+
 // Власні мініатюри статей блогу (seed/<id>-blog/*.jpg, «ru-» - для /ru/); малює tools/blog-covers.js. Один раз на кожну картинку.
 {
   const dir = path.join(__dirname, '..', 'seed', `${id}-blog`);
