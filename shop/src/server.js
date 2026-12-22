@@ -211,6 +211,7 @@ async function placeOrder(req, f) {
       o.mono_invoice_id = inv.invoiceId;
       db.prepare('UPDATE orders SET mono_invoice_id=? WHERE site=? AND number=?').run(inv.invoiceId, site.id, number);
       redirect = inv.pageUrl;
+      o.pay_url = inv.pageUrl; o.pay_url_at = new Date().toISOString(); // бот кладе в «Посилання на оплату» і нагадує цим самим рахунком
     } catch (e) { console.error(e.message); }
   } else if (f.method === 'mono_sub' && f.sub) {
     try {

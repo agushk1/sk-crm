@@ -153,6 +153,7 @@ async function notifyBot(site, o) {
     total: o.amount, pay: o.payment_method === 'fop' ? 'fop' : 'mono', delivery: o.channel || 'email',
     products: items.map((i) => ({ article: i.article, title: require('./kinds').titleWithTerm(i.article, i.title), quantity: i.qty, price: i.price })),
   };
+  if (o.pay_url) { body.payUrl = o.pay_url; body.payUrlAt = o.pay_url_at; }
   try { await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), redirect: 'manual' }); }
   catch (e) { console.error('bot', e.message); }
 }

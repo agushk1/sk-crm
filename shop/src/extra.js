@@ -345,6 +345,7 @@ module.exports = function (app, C) {
   });
 
   mail.start(C, { termDays, upsellFor, ensureNextPromo, discounted });
+  require('./reconcile').start(C.sites); // звірка оплат з випискою mono (оплата за рахунком бота теж закриває замовлення)
   return { search, upsellFor, termDays };
 };
 module.exports.termDays = termDays;
