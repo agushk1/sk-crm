@@ -55,7 +55,7 @@ async function openChat(conv, lastIn) {
   if (second && second.includes(norm(name).slice(0, 4))) {
     // Кілька чатів з таким ім'ям: шукаємо в загальному списку (свіжі зверху) рядок з цим ім'ям І текстом останнього повідомлення клієнта
     // OCR плутає кирилицю з латиницею («Bu рекламуєте») - зводимо схожі літери і шукаємо хоч одне довге слово з повідомлення
-    const words = clean(lastIn).split(/\s+/).slice(0, 8).map(fold).filter(w => w.length >= 5);
+    const words = [...new Set(clean(lastIn).split(/\s+/).map(fold).filter(w => w.length >= 5))].slice(0, 16);
     if (!words.length) throw new Error(`у Viber кілька чатів «${name}» - надішли вручну`);
     await xdo('key', 'ctrl+a'); await xdo('key', 'BackSpace'); await sleep(300); await xdo('key', 'Escape'); await sleep(700);
     let hit = null;
@@ -81,7 +81,9 @@ async function openChat(conv, lastIn) {
   }
   return head;
 }
-const lastInOf = conv => { try { return (require('../db').prepare(`SELECT text FROM messages WHERE conv_id=? AND direction='in' AND text NOT LIKE 'Photo message%' ORDER BY ts DESC LIMIT 1`).get(conv.id) || {}).text || ''; } catch { return ''; } };
+// Текст для впізнавання рядка в списку чатів: останнє повідомлення будь-якої сторони + останнє вхідне (у списку видно найсвіжіше)
+const lastInOf = conv => { try { const q = d => require('../db').prepare(`SELECT text FROM messages WHERE conv_id=? ${d} AND text NOT LIKE 'Photo message%' ORDER BY ts DESC LIMIT 1`).get(conv.id) || {};
+  return [q('').text, q("AND direction='in'").text].filter(Boolean).join(' '); } catch { return ''; } };
 async function doSend(conv, text) {
   // Повтор лише відкриття чату (до 3 спроб) - текст ще не вставлено, тож дубля бути не може
   for (let i = 1; ; i++) {
