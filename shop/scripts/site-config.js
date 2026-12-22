@@ -151,3 +151,45 @@ if (fs.existsSync(seed('new-products'))) {
     if (k) console.log('blog covers', k);
   }
 }
+
+// Картинки нових товарів BK у стилі сайту (seed/<id>-cards/<sku>.jpg, малює tools/bk-cards.js) - лише замість картинки, взятої з SK
+{
+  const dir = path.join(__dirname, '..', 'seed', `${id}-cards`);
+  const np = seed('new-products');
+  if (fs.existsSync(dir) && fs.existsSync(np)) {
+    const DATA = process.env.SHOP_DATA || path.join(__dirname, '..', 'data');
+    const orig = Object.fromEntries(JSON.parse(fs.readFileSync(np, 'utf8')).map((p) => [p.sku, JSON.stringify(p.images)]));
+    let k = 0;
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.jpg'))) {
+      const sku = f.replace(/\.jpg$/, ''), url = `/content/cards/${f}`;
+      const row = db.prepare('SELECT images FROM products WHERE site=? AND sku=?').get(id, sku);
+      if (!row || row.images !== orig[sku]) continue;
+      const dst = path.join(DATA, 'media', id, url);
+      fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(path.join(dir, f), dst);
+      db.prepare('UPDATE products SET images=?, updated_at=? WHERE site=? AND sku=?').run(JSON.stringify([url]), Date.now(), id, sku);
+      for (const pgr of db.prepare("SELECT path, og FROM pages WHERE site=? AND sku=? AND type='product'").all(id, sku)) {
+        const og = JSON.parse(pgr.og || '{}'); og['og:image'] = `https://${db.prepare('SELECT domain FROM sites WHERE id=?').get(id).domain}${url}`;
+        db.prepare('UPDATE pages SET og=? WHERE site=? AND path=?').run(JSON.stringify(og), id, pgr.path);
+      }
+      k++;
+    }
+    if (k) console.log('bk cards', k);
+  }
+}
+
+// Кружечки розділів без своєї картинки (BK) - картинка першого товару розділу в наявності, щоб не було порожніх кіл
+if (cfg.autoCatImg) {
+  const pg = db.prepare("SELECT data FROM pages WHERE site=? AND path=? AND type='category'");
+  const pr = db.prepare('SELECT images FROM products WHERE site=? AND sku=? AND in_stock=1');
+  const fill = (n) => {
+    for (const c of n || []) {
+      if (!c.img) {
+        const row = pg.get(id, c.path);
+        for (const sku of row ? (JSON.parse(row.data || '{}').products || []) : []) { const p = pr.get(id, sku); const im = p && JSON.parse(p.images || '[]')[0]; if (im) { c.img = im; break; } }
+      }
+      fill(c.children);
+    }
+  };
+  fill(cfg.catalog);
+}
+if (cfg.autoCatImg) db.prepare('UPDATE sites SET config=? WHERE id=?').run(JSON.stringify(cfg), id);
