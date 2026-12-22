@@ -7,6 +7,9 @@
   function count() { var n = cart().reduce(function (a, i) { return a + i.qty; }, 0); document.querySelectorAll('[data-cart-count]').forEach(function (e) { e.textContent = n || ''; }); }
   function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); }); }
   var g = function () { if (window.gtag) gtag.apply(null, arguments); };
+  // ремаркетинг як на Хорошопі: view_item з id = артикул (динамічний ремаркетинг Google Ads)
+  (function () { var b = document.querySelector('.buy[data-sku]'); if (!b) return; var pm = b.querySelector('meta[itemprop=price]'), v = pm ? +pm.content : 0, sku = b.getAttribute('data-sku');
+    g('event', 'view_item', { currency: 'UAH', value: v, items: [{ id: sku, item_id: sku, price: v, google_business_vertical: 'retail' }], ecomm_prodid: sku, ecomm_pagetype: 'product', ecomm_totalvalue: v }); })();
   var money = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' грн'; };
 
   // UTM і gclid - запам'ятовуємо перший візит, щоб знати, звідки замовлення
@@ -27,7 +30,7 @@
       var c = cart(), sku = t.getAttribute('data-add'), f = c.find(function (i) { return i.sku === sku; });
       if (f) f.qty += qty; else c.push({ sku: sku, qty: qty });
       save(c);
-      g('event', 'add_to_cart', { currency: 'UAH', items: [{ item_id: sku, quantity: qty }] });
+      g('event', 'add_to_cart', { currency: 'UAH', items: [{ id: sku, item_id: sku, quantity: qty, google_business_vertical: 'retail' }], ecomm_prodid: sku, ecomm_pagetype: 'cart' });
       location.href = (ru ? '/ru' : '') + '/cart/';
       return;
     }
@@ -118,6 +121,7 @@
     form.promo.addEventListener('change', drawCart);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      try { var cs = cart(); g('event', 'begin_checkout', { currency: 'UAH', items: cs.map(function (i) { return { id: i.sku, item_id: i.sku, quantity: i.qty, google_business_vertical: 'retail' }; }), ecomm_prodid: cs.map(function (i) { return i.sku; }), ecomm_pagetype: 'cart' }); } catch (x) {}
       var btn = form.querySelector('button[type=submit]'), err = form.querySelector('.err');
       btn.disabled = true; err.hidden = true;
       var src = {}; try { src = JSON.parse(localStorage.getItem('src')) || {}; } catch (x) {}

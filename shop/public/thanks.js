@@ -46,7 +46,7 @@
     var email = String(O.email || '').trim().toLowerCase();
     if (window.gtag) {
       if (email) gtag('set', 'user_data', { email: email }); // розширені конверсії Google Ads
-      gtag('event', 'purchase', { transaction_id: String(D.n), value: O.amount, currency: 'UAH', items: O.items });
+      gtag('event', 'purchase', { transaction_id: String(D.n), value: O.amount, currency: 'UAH', items: (O.items || []).map(function (i) { return Object.assign({ id: i.item_id, google_business_vertical: 'retail' }, i); }), ecomm_prodid: (O.items || []).map(function (i) { return i.item_id; }), ecomm_pagetype: 'purchase', ecomm_totalvalue: O.amount });
     }
     if (window.uetq || S.bing) { window.uetq = window.uetq || []; uetq.push('event', 'purchase', { revenue_value: O.amount, currency: 'UAH', transaction_id: (S.site || 'sk') + '_' + D.n }); }
     if (window.oaiq) sha(email).then(function (h) { try { oaiq('measure', 'order_created', { type: 'contents', amount: Math.round(O.amount * 100), currency: 'UAH', contents: (O.items || []).map(function (i) { return { id: i.item_id, name: i.item_name, content_type: 'product', quantity: i.quantity }; }) }, { event_id: (S.site || 'sk') + '_' + D.n, user: h ? { email_sha256: h } : undefined }); } catch (e) {} });
