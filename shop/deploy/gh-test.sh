@@ -5,7 +5,7 @@
 set -e
 cd /opt/shop
 test -f shop/src/goods/index.js || { echo "goods module not deployed yet"; exit 1; }
-sudo -u crm SHOP_DATA=/opt/shop-data node shop/scripts/gh-seed.js gh.45-67-217-218.sslip.io --demo
+sudo -u crm SHOP_DATA=/opt/shop-data node shop/scripts/gh-seed.js gh.45-67-217-218.sslip.io --demo --refresh
 sudo -u crm SHOP_DATA=/opt/shop-data node shop/scripts/site-config.js gh shop/sites/gh.json
 if ! grep -q '^gh.45-67-217-218.sslip.io' /etc/caddy/Caddyfile; then
   cat >> /etc/caddy/Caddyfile <<'CADDY'

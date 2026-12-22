@@ -83,7 +83,7 @@ ${extra}
 }
 function orgLd(site, page) {
   const c = site.cfg.contacts || {}, d = `https://${site.domain}`;
-  return [{ '@context': 'https://schema.org', '@type': 'OnlineStore', name: site.name, url: d + '/', logo: d + (site.cfg.logo || ''), email: c.email || undefined, telephone: /_/.test(c.phone || '') ? undefined : c.phone, sameAs: [c.instagram, c.telegram].filter((x) => x && !/_{3}/.test(x)) },
+  return [{ '@context': 'https://schema.org', '@type': 'OnlineStore', name: site.name, url: d + '/', logo: d + (site.cfg.logoPng || site.cfg.logo || ''), email: c.email || undefined, telephone: /_/.test(c.phone || '') ? undefined : c.phone, sameAs: [c.instagram, c.telegram].filter((x) => x && !/_{3}/.test(x)) },
     { '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: d + (page.lang === 'ru' ? '/ru/' : '/'), potentialAction: { '@type': 'SearchAction', target: `${d}${page.lang === 'ru' ? '/ru' : ''}/search/?q={q}`, 'query-input': 'required name=q' } }];
 }
 // GA4 / Google Ads / Meta Pixel - коли ID задані в конфігу сайту
@@ -124,14 +124,14 @@ function header(site, page) {
 <a class="skip" href="#main">${t(lang, 'До змісту', 'К содержанию')}</a>
 <div class="topbar"><p class="tb-d">${esc(tr(cfg.topbar, lang))}</p><p class="tb-m">${esc(tr(cfg.topbarMobile || cfg.topbar, lang))}</p></div>
 <header class="hdr"><div class="wrap hdr-in">
-<button type="button" class="burger" aria-label="menu" data-menu>${ic('menu')}</button>
+<button type="button" class="burger" aria-label="${t(lang, 'Меню', 'Меню')}" data-menu>${ic('menu')}</button>
 <a class="logo" href="${home}"><img src="${esc(cfg.logo || '/static/gh/logo.png')}" alt="${esc(site.name)}" width="150" height="55"></a>
 ${search}
 <div class="hdr-r">${langs}<a class="cart-a" href="${lang === 'ru' ? '/ru' : ''}/cart/" aria-label="${t(lang, 'Кошик', 'Корзина')}" data-fly>${ic('bag')}<b data-cart-n></b></a></div>
 </div>
 <nav class="nav"><div class="wrap nav-in">${(cfg.nav || []).map((m) => navItem(site, m, lang)).join('')}<span class="nav-r">${(cfg.navRight || []).map((m) => `<a href="${L(lang, m.path)}">${esc(tr(m, lang))}</a>`).join('')}</span></div></nav>
 </header>
-<div class="drawer" data-drawer><div class="dr-b"><div class="dr-h"><a class="logo" href="${home}"><img src="${esc(cfg.logo || '')}" alt="${esc(site.name)}" width="110" height="40"></a><button type="button" data-menu aria-label="close">${ic('close')}</button></div>
+<div class="drawer" data-drawer><div class="dr-b"><div class="dr-h"><a class="logo" href="${home}"><img src="${esc(cfg.logo || '')}" alt="${esc(site.name)}" width="110" height="40"></a><button type="button" data-menu aria-label="${t(lang, 'Закрити меню', 'Закрыть меню')}">${ic('close')}</button></div>
 ${acc(t(lang, 'Каталог', 'Каталог'), face.children.filter((c) => !c.hidden), `<a class="dr-more" href="${L(lang, (cfg.catalogHub || {}).path || '/kataloh/')}">${(cfg.catalog || []).filter((c) => !c.hub && !c.hidden).map((c) => esc(tr(c, lang))).join(' · ')}</a><details class="dr-in"><summary>${t(lang, 'Активи', 'Активы')} ›</summary>${(cfg.actives || []).map((c) => `<a href="${L(lang, c.path)}">${esc(tr(c, lang))}</a>`).join('')}</details>`)}
 ${acc(t(lang, 'Бренди', 'Бренды'), (cfg.brands || []).map((b) => ({ path: ((cfg.brandsHub || {}).path || '/brendy/') + b.slug + '/', uk: b.name, ru: b.name })), `<a class="dr-all" href="${L(lang, (cfg.brandsHub || {}).path || '/brendy/')}">${t(lang, 'Усі бренди А–Я', 'Все бренды А–Я')} →</a>`)}
 ${acc(t(lang, 'Потреби', 'Потребности'), cfg.needs || [])}
@@ -228,8 +228,11 @@ function routineStrip(site, lang, T, base) {
   const mine = (p) => { let n = T[base]; while (n) { if (n.path === p) return true; n = n.parent && T[n.parent]; } return false; };
   return `<nav class="rtn" aria-label="routine"><div class="wrap rtn-in"><span class="kick">${t(lang, 'твоя рутина', 'твоя рутина')}</span>${r.map((s, i) => `<a class="${mine(s.path) ? 'on' : ''}" href="${L(lang, s.path)}"><i>${i + 1}</i>${esc(tr(s, lang))}</a>`).join('<span class="ar">→</span>')}${(cfg.routineExtra || []).map((s) => `<a class="x${mine(s.path) ? ' on' : ''}" href="${L(lang, s.path)}">+ ${esc(tr(s, lang))}</a>`).join('')}</div></nav>`;
 }
+// «Потреба» в товарах коротка («Зморшки»), у фільтрі й чипах - як на плитках головної («Зморшки й пружність»)
+function needLabel(site, v, lang) { const n = (site.cfg.needs || []).find((x) => x.rule && x.rule.value === v); return n ? tr(n.long || n, lang) : v; }
+const fLabel = (site, k, v, lang) => (k === 'Потреба' ? needLabel(site, v, lang) : v);
 function chipList(site, lang, names) {
-  return (names || []).map((n) => { const a = tintFor(site, 'actives', n) || tintFor(site, 'needs', n); return a ? `<a class="chip" style="--tile:${a.tile};--accent:${a.accent}" href="${L(lang, a.path)}">${esc(lang === 'ru' ? a.ru || n : n)}</a>` : `<span class="chip">${esc(n)}</span>`; }).join('');
+  return (names || []).map((n) => { const ac = tintFor(site, 'actives', n); const a = ac || tintFor(site, 'needs', n); return a ? `<a class="chip" style="--tile:${a.tile};--accent:${a.accent}" href="${L(lang, a.path)}">${esc(ac ? (lang === 'ru' ? a.ru || n : n) : needLabel(site, n, lang))}</a>` : `<span class="chip">${esc(n)}</span>`; }).join('');
 }
 function listPage(site, page, products, o) {
   const lang = page.lang, d = J(page.data, {});
@@ -253,7 +256,7 @@ function listPage(site, page, products, o) {
     if (f.price) return `<div class="fg"><b class="fg-h">${t(lang, 'Ціна', 'Цена')}</b>${presets.map((p) => { const v = `${p[0] || ''}-${p[1] || ''}`; return `<a class="fv${o.price === v ? ' on' : ''}" href="${esc(qsWith(base, cur, { price: o.price === v ? '' : v }))}" rel="nofollow"><i></i>${pLabel(p)}</a>`; }).join('')}
 <form class="fprice" method="get" action="${esc(base)}">${cur.f ? `<input type="hidden" name="f" value="${esc(cur.f)}">` : ''}<input name="pmin" inputmode="numeric" placeholder="${t(lang, 'від', 'от')}" value="${esc((o.price || '').split('-')[0] || '')}" aria-label="min"><span>–</span><input name="pmax" inputmode="numeric" placeholder="${t(lang, 'до', 'до')}" value="${esc((o.price || '').split('-')[1] || '')}" aria-label="max"><button class="btn btn-s btn-o">OK</button></form></div>`;
     const vals = f.vals;
-    return `<div class="fg"><b class="fg-h">${esc(lang === 'ru' && site.cfg.filterRu && site.cfg.filterRu[f.key] || f.key)}</b>${vals.map((v, i) => `<a class="fv${v.on ? ' on' : ''}${i >= 5 && !v.on ? ' fx' : ''}" href="${esc(toggle(f.key, v.v))}" rel="nofollow"><i></i>${esc(v.v)}</a>`).join('')}${vals.length > 5 ? `<button type="button" class="fmore" data-fmore>${t(lang, 'ще', 'ещё')} ${vals.length - 5}</button>` : ''}</div>`;
+    return `<div class="fg"><b class="fg-h">${esc(lang === 'ru' && site.cfg.filterRu && site.cfg.filterRu[f.key] || f.key)}</b>${vals.map((v, i) => `<a class="fv${v.on ? ' on' : ''}${i >= 5 && !v.on ? ' fx' : ''}" href="${esc(toggle(f.key, v.v))}" rel="nofollow"><i></i>${esc(fLabel(site, f.key, v.v, lang))}</a>`).join('')}${vals.length > 5 ? `<button type="button" class="fmore" data-fmore>${t(lang, 'ще', 'ещё')} ${vals.length - 5}</button>` : ''}</div>`;
   };
   const filters = facs.length ? `<aside class="flt" data-flt><div class="flt-h"><b>${t(lang, 'Фільтри', 'Фильтры')}</b>${active.length || o.price ? `<a href="${esc(base)}">${t(lang, 'Скинути', 'Сбросить')}</a>` : ''}<button type="button" class="flt-x" data-flt-x aria-label="close">${ic('close')}</button></div>
 ${flags.length ? `<div class="fg fg-flags">${flags.map((f) => { const v = (f.vals.find((x) => x.v === 'так' || x.v === 'в наявності') || f.vals[0]); return v ? `<a class="fv${v.on ? ' on' : ''}" href="${esc(toggle(f.key, v.v))}" rel="nofollow"><i></i>${esc(FLAG_T[f.key] ? FLAG_T[f.key][lang === 'ru' ? 1 : 0] : f.key)}</a>` : ''; }).join('')}</div>` : ''}
@@ -266,7 +269,7 @@ ${facs.filter((f) => !f.flag).map(fgroup).join('')}<button type="button" class="
   else {
     const ck = node && node.needChips ? 'Потреба' : ['need', 'active', 'hub', 'collection', 'brand'].includes(kind) ? 'Тип засобу' : '';
     const f = ck && facs.find((x) => x.key === ck);
-    if (f && f.vals.length > 1) chips = `<a class="${(sel[ck] || []).length ? '' : 'on'}" href="${esc(qsWith(base, cur, { f: fString({ ...sel, [ck]: [] }) }))}" rel="nofollow">${t(lang, 'Усі', 'Все')}</a>` + f.vals.map((v) => { const nt = ck === 'Потреба' ? tintFor(site, 'needs', v.v) : null; return `<a class="${v.on ? 'on' : ''}"${nt ? ` style="--tile:${nt.tile}"` : ''} href="${esc(toggle(ck, v.v))}" rel="nofollow">${esc(v.v)}</a>`; }).join('');
+    if (f && f.vals.length > 1) chips = `<a class="${(sel[ck] || []).length ? '' : 'on'}" href="${esc(qsWith(base, cur, { f: fString({ ...sel, [ck]: [] }) }))}" rel="nofollow">${t(lang, 'Усі', 'Все')}</a>` + f.vals.map((v) => { const nt = ck === 'Потреба' ? tintFor(site, 'needs', v.v) : null; return `<a class="${v.on ? 'on' : ''}"${nt ? ` style="--tile:${nt.tile}"` : ''} href="${esc(toggle(ck, v.v))}" rel="nofollow">${esc(fLabel(site, ck, v.v, lang))}</a>`; }).join('');
   }
   // шапка сторінки за типом
   const intro = o.intro ? `<p class="intro">${o.intro}</p>` : '';
@@ -278,10 +281,18 @@ ${facs.filter((f) => !f.flag).map(fgroup).join('')}<button type="button" class="
     const kick = kind === 'need' ? t(lang, 'підбір за потребою', 'подбор по потребности') : kind === 'active' ? t(lang, 'підбірка за активом', 'подборка по активу') : d.kicker ? tr(d.kicker, lang) : '';
     top = `<section class="ph-t ph-${kind}"><div class="wrap">${crumbs(page)}<div class="ph-g${side ? ' two' : ''}"><div>${kick ? `<span class="kick">${esc(kick)}</span>` : ''}<h1>${accent(page.h1)}</h1>${intro}${(d.chips || []).length ? `<div class="chips">${chipList(site, lang, d.chips)}</div>` : ''}</div>${side}</div></div></section>`;
   } else if (kind === 'brand') {
+    // праворуч: лінійки (ведуть на пошук «бренд + лінійка»); якщо лінійок немає - «Бренд для задач»: 4 потреби, під які в бренду
+    // найбільше товарів (дошка с. 73); якщо й потреб немає - «що є в бренду» (типи засобів)
     const lines = d.lines || [];
-    const right = lines.length ? `<div class="b-lines">${lines.map((l) => `<a href="${esc(qsWith(base, {}, { q: '' }))}#${encodeURIComponent(l.name)}"><b>${esc(l.name)}</b><small>${esc(tr(l.sub, lang))}</small></a>`).join('')}</div>`
-      : (d.needs || []).length ? `<div class="b-needs"><span class="kick">${t(lang, 'Бренд для задач', 'Бренд для задач')}</span>${(d.needs || []).map((n) => { const a = tintFor(site, 'needs', n); return a ? `<a style="--tile:${a.tile};--accent:${a.accent}" href="${L(lang, a.path)}">${esc(lang === 'ru' ? a.ru : a.name)}</a>` : ''; }).join('')}</div>` : '';
-    top = `<section class="wrap br-t">${crumbs(page)}<div class="br-plate${right ? ' two' : ''}"><div><h1>${esc(d.brand || page.h1)}</h1>${d.cyr ? `<p class="cyr">${esc(d.cyr)}</p>` : ''}${intro}</div>${right}</div></section>`;
+    const cnt = {};
+    for (const p of o.all || []) for (const v of [].concat((p.attrs || {})['Потреба'] || [])) cnt[v] = (cnt[v] || 0) + 1;
+    const needs = (site.cfg.needs || []).filter((n) => n.rule && cnt[n.rule.value]).sort((a, b) => cnt[b.rule.value] - cnt[a.rule.value]).slice(0, 4);
+    const types = (d.types || []).map((x) => T[x]).filter(Boolean);
+    const sq = (l) => `${lang === 'ru' ? '/ru' : ''}/search/?q=${encodeURIComponent(`${d.brand} ${l}`)}`;
+    const right = lines.length ? `<div class="b-side"><span class="kick">${t(lang, 'лінійки', 'линейки')}</span><div class="b-lines">${lines.map((l) => `<a href="${esc(sq(l.name))}" rel="nofollow"><b>${esc(l.name)}</b>${l.sub ? `<small>${esc(l.sub)}</small>` : ''}</a>`).join('')}</div></div>`
+      : needs.length ? `<div class="b-side"><span class="kick">${t(lang, 'бренд для задач', 'бренд для задач')}</span><div class="b-needs">${needs.map((n) => { const tn = tintByName(site, n.tint) || {}; return `<a style="--tile:${tn.tile};--accent:${tn.accent}" href="${L(lang, n.path)}"><b>${esc(tr(n.long || n, lang))}</b><small>${cnt[n.rule.value]} ${t(lang, 'засоб.', 'средств.')}</small></a>`; }).join('')}</div></div>`
+        : types.length ? `<div class="b-side"><span class="kick">${t(lang, 'що є в бренду', 'что есть у бренда')}</span><div class="b-lines">${types.map((x) => `<a href="${L(lang, x.path)}"><b>${esc(tr(x.h1 || x, lang))}</b></a>`).join('')}</div></div>` : '';
+    top = `<section class="br-t"><div class="wrap">${crumbs(page)}<div class="br-plate${right ? ' two' : ''}"><div>${d.country ? `<span class="kick">${esc(tr(d.country, lang))}</span>` : ''}<h1>${esc(d.brand || page.h1)}</h1>${d.cyrHead || d.cyr ? `<p class="cyr">${esc(d.cyrHead || d.cyr)}</p>` : ''}${intro}</div>${right}</div></div></section>`;
   } else if (kind === 'search') {
     top = `<section class="wrap cat-h">${crumbs(page)}<h1>${products.length ? accent(page.h1) : `${t(lang, 'За запитом', 'По запросу')} «${esc(o.q || '')}» <em>${t(lang, 'нічого не знайшли', 'ничего не нашли')}</em>`}</h1></section>`;
   } else {
@@ -291,7 +302,16 @@ ${facs.filter((f) => !f.flag).map(fgroup).join('')}<button type="button" class="
   let body;
   if (products.length) {
     const tiles = kind === 'category' && o.num === 1 && products.length > 8 && (site.cfg.needs || []).length ? `<div class="g-break"><h2 class="sec-h">${accent(t(lang, 'Під *твою задачу*', 'Под *твою задачу*'))}</h2><div class="need-g">${needTiles(site, lang)}</div></div>` : '';
-    body = tiles ? grid(products.slice(0, 8), lang, o) + tiles + grid(products.slice(8), lang, o) : grid(products, lang, o);
+    const plain1 = kind === 'category' && o.num === 1 && !active.length && !o.price;
+    const pick = ['/potreby/zvolozhennia/', '/potreby/pochervoninnia/', '/potreby/pihmentni-pliamy/', '/potreby/pryshchi/'].map((x) => (site.cfg.needs || []).find((n) => n.path === x)).filter(Boolean);
+    const help = plain1 && pick.length ? `<div class="card c-help"><span class="kick">${t(lang, 'підбір', 'подбор')}</span><b>${t(lang, 'Не знаєш, що обрати?', 'Не знаешь, что выбрать?')}</b><p>${t(lang, 'Почни з того, що хочеш змінити. Підкажемо 2–3 засоби під задачу.', 'Начни с того, что хочешь изменить. Подскажем 2–3 средства под задачу.')}</p><span class="c-hc">${pick.map((n) => `<a href="${L(lang, n.path)}">${esc(tr(n, lang))}</a>`).join('')}</span></div>` : '';
+    const mb = site.cfg.maskBar || {};
+    const mbTile = plain1 && mb.on && ub === '/oblychchia/masky/' ? `<a class="card c-mbar" href="${L(lang, mb.path)}"><span class="kick">${t(lang, 'набір · 7 вечорів', 'набор · 7 вечеров')}</span><b>${t(lang, 'Маска-бар', 'Маска-бар')}</b><p>${t(lang, 'Сім масок на тиждень, на кожен вечір своя задача. Дешевше, ніж поштучно.', 'Семь масок на неделю, на каждый вечер своя задача. Дешевле, чем поштучно.')}</p><span class="btn btn-k btn-s">${t(lang, 'Обрати маска-бар', 'Выбрать маска-бар')}</span></a>` : '';
+    const cards = (list) => list.map((p) => card(p, lang, o));
+    const first = cards(products.slice(0, 8));
+    if (help) first.splice(Math.min(3, first.length), 0, help);
+    if (mbTile) first.splice(Math.min(6, first.length), 0, mbTile);
+    body = `<div class="grid">${first.join('')}</div>` + (tiles ? tiles : '') + (products.length > 8 ? grid(products.slice(8), lang, o) : '');
     body += nextHref ? `<div class="more-w"><a class="btn btn-o" href="${esc(nextHref)}" data-more>${t(lang, 'Показати ще', 'Показать ещё')}</a></div>` : '';
   } else if (kind === 'search') {
     body = `<div class="empty"><p>${t(lang, 'Спробуй коротше або назву бренду, можна українською: «скін», «медікуб», «біоденс». Або обери, що турбує шкіру.', 'Попробуй короче или название бренда, можно по-русски: «скин», «медикуб», «биоденс». Или выбери, что беспокоит кожу.')}</p><div class="empty-b"><a class="btn btn-k" href="${L(lang, (site.cfg.catalogHub || {}).path || '/kataloh/')}">${t(lang, 'До каталогу', 'В каталог')}</a><a class="btn btn-o" href="${L(lang, (site.cfg.needsHub || {}).path || '/potreby/')}">${t(lang, 'Підібрати за потребою', 'Подобрать по потребности')}</a></div></div>
@@ -303,11 +323,13 @@ ${(o.hits || []).length ? `<h2 class="sec-h">${accent(t(lang, 'Хіти, *які
   }
   const bar = page.type === 'search' ? (products.length ? `<div class="bar"><span class="cnt">${o.total || products.length} ${t(lang, 'засобів', 'средств')}</span></div>` : '') : `<div class="bar">${filters ? `<button type="button" class="btn btn-o btn-s m-flt" data-flt-o>${t(lang, 'Фільтри', 'Фильтры')}${active.length ? ` · ${active.length}` : ''}</button>` : ''}<span class="note">${t(lang, 'Спершу перевірені на собі', 'Сначала проверенные на себе')}</span>
 ${products.length > 1 ? `<label class="sort"><span>${t(lang, 'Сортування', 'Сортировка')}</span><select data-sort aria-label="sort">${opts.map(([v, n]) => `<option value="${v}"${v === (o.sort || '') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>
-${active.length || o.price ? `<div class="acts">${active.map(([k, v]) => `<a class="act" href="${esc(toggle(k, v))}" rel="nofollow">${esc(v)} ${ic('close')}</a>`).join('')}${o.price ? `<a class="act" href="${esc(qsWith(base, cur, { price: '' }))}" rel="nofollow">${esc(o.price)} ₴ ${ic('close')}</a>` : ''}</div>` : ''}`;
+${active.length || o.price ? `<div class="acts">${active.map(([k, v]) => `<a class="act" href="${esc(toggle(k, v))}" rel="nofollow">${esc(fLabel(site, k, v, lang))} ${ic('close')}</a>`).join('')}${o.price ? `<a class="act" href="${esc(qsWith(base, cur, { price: '' }))}" rel="nofollow">${esc(o.price)} ₴ ${ic('close')}</a>` : ''}</div>` : ''}`;
   const seoTitle = d.seoTitle ? tr(d.seoTitle, lang) : '';
+  const others = kind === 'need' || kind === 'active' ? (kind === 'need' ? site.cfg.needs : site.cfg.actives || []).filter((x) => x.path !== ub) : [];
+  const otherNav = others.length ? `<section class="wrap others"><span class="kick">${kind === 'need' ? t(lang, 'інші потреби', 'другие потребности') : t(lang, 'інші активи', 'другие активы')}</span><div class="chips">${others.map((x) => { const tn = tintByName(site, x.tint) || {}; return `<a class="chip" style="--tile:${tn.tile || ''};--accent:${tn.accent || ''}" href="${L(lang, x.path)}">${esc(tr(x.long || x, lang))}</a>`; }).join('')}</div></section>` : '';
   return head(site, page, '', tn) + header(site, page) + top + `
 <section class="wrap cat-b${filters ? ' has-f' : ''}">${filters}<div class="cat-l">${chips ? `<nav class="subc">${chips}</nav>` : ''}${bar}${body}${pager}</div></section>
-${o.num > 1 ? '' : seoFaq(page, lang, seoTitle)}` + footer(site, page);
+${o.num > 1 ? '' : seoFaq(page, lang, seoTitle)}${otherNav}` + footer(site, page);
 }
 function brandsPage(site, page, brands, X) {
   const lang = page.lang, d = J(page.data, {});
@@ -346,9 +368,35 @@ function productPage(site, page, prod, x) {
     offers: x.variants.length > 1 ? x.variants.map(offer) : offer(prod),
   };
   const needs = [].concat((prod.attrs || {})['Потреба'] || []).slice(0, 2);
-  const parts = String(page.body_html || '').split(/(?=<h2[^>]*>)/i).filter((s) => s.trim());
-  const tabs = parts.map((h, i) => { const m = h.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i); return { title: m ? m[1].replace(/<[^>]+>/g, '') : t(lang, 'Чому ми його обрали', 'Почему мы его выбрали'), html: m ? h.replace(m[0], '') : h, i }; });
+  // Повний шаблон з дошки Product: кожен блок показуємо лише коли для нього є текст (тексти товарів - реліз 2)
   const my = d.myReview && (d.myReview[lang] || d.myReview.uk);
+  const why = !my && d.why ? tr(d.why, lang) : '';
+  const acts = (d.actives || []).filter((a) => a && a.n);
+  const notes = (d.notes || []).filter(Boolean);
+  const use = d.use && (d.use.steps || []).length ? d.use : null;
+  const li = (arr) => `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const descParts = [
+    page.body_html ? `<h3>${t(lang, 'Що це і що робить', 'Что это и что делает')}</h3><div class="text">${page.body_html}</div>` : '',
+    d.texture ? `<h3>${t(lang, 'Текстура й запах', 'Текстура и запах')}</h3><p>${esc(tr(d.texture, lang))}</p>` : '',
+    d.pair ? `<h3>${t(lang, 'З чим поєднувати', 'С чем сочетать')}</h3><p>${esc(tr(d.pair, lang))}</p>` : '',
+    (d.forWhom || []).length ? `<div class="pp-fw"><div><h3>${t(lang, 'Кому підійде', 'Кому подойдёт')}</h3>${li(d.forWhom)}</div>${(d.notFor || []).length ? `<div><h3>${t(lang, 'Кому не підійде', 'Кому не подойдёт')}</h3>${li(d.notFor)}</div>` : ''}</div>` : '',
+  ].filter(Boolean).join('');
+  const tabsDef = [
+    descParts && ['d', t(lang, 'Опис', 'Описание'), descParts],
+    d.inci && ['i', t(lang, 'Склад (INCI)', 'Состав (INCI)'), `<p class="inci">${esc(d.inci)}</p>`],
+    attrs.length && ['a', t(lang, 'Характеристики', 'Характеристики'), `<dl>${attrs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${[].concat(v).map((x) => { const a = k === 'Потреба' ? tintFor(site, 'needs', x) : k === 'Актив' ? tintFor(site, 'actives', x) : null; return a ? `<a href="${L(lang, a.path)}">${esc(fLabel(site, k, x, lang))}</a>` : esc(fLabel(site, k, x, lang)); }).join(', ')}</dd></div>`).join('')}</dl>`],
+  ].filter(Boolean);
+  const recTabs = [['s', t(lang, 'Схожі засоби', 'Похожие средства'), x.similar || []], ['p', t(lang, 'З чим поєднувати', 'С чем сочетать'), x.related || []], ['b', `${t(lang, 'Ще від', 'Ещё от')} ${prod.brand || ''}`, x.sameBrand || []]].filter((r) => r[2].length);
+  const act0 = [].concat((prod.attrs || {})['Актив'] || []).map((a) => tintFor(site, 'actives', a)).find(Boolean);
+  const n0 = needs.find((n) => tintFor(site, 'needs', n));
+  const need0 = n0 && tintFor(site, 'needs', n0);
+  const banners = [
+    need0 && [need0, fLabel(site, 'Потреба', n0, lang), t(lang, 'Підібрати', 'Подобрать')],
+    act0 && [act0, `${t(lang, 'Засоби з активом', 'Средства с активом')}: ${lang === 'ru' ? act0.ru || act0.name : act0.name}`, t(lang, 'Дивитись', 'Смотреть')],
+    x.brandPath && [{ path: x.brandPath }, prod.brand, t(lang, 'До бренду', 'К бренду')],
+  ].filter(Boolean);
+  const gFaq = (site.cfg.productFaq || []).map((f) => ({ q: tr(f.q, lang), a: esc(tr(f.a, lang)) }));
+  const faqSec = [[t(lang, 'Про засіб', 'О средстве'), faq], [t(lang, 'Оплата й доставка', 'Оплата и доставка'), gFaq]].filter((f) => f[1].length);
   const free = G.freeFrom || 2000;
   const shipLines = [
     ['truck', t(lang, `Безкоштовна доставка від ${money(free)}`, `Бесплатная доставка от ${money(free)}`), t(lang, 'Новою Поштою, менші суми за її тарифом', 'Новой Почтой, меньшие суммы по её тарифу')],
@@ -357,7 +405,8 @@ function productPage(site, page, prod, x) {
   ];
   const nm = `${prod.brand ? prod.brand + ' ' : ''}${prod.name}${prod.line_name ? ' ' + prod.line_name : ''}`;
   const buyBtn = (cls = '') => `<button type="button" class="btn btn-k ${cls}" data-add="${esc(prod.sku)}" data-with-qty data-price="${prod.price}" data-name="${esc(nm)}">${ic('bag')}<span>${t(lang, 'Додати в кошик', 'В корзину')}</span></button>`;
-  return head(site, page, ld(productLd) + (faq.length ? ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: String(f.a).replace(/<[^>]+>/g, '') } })) }) : '')) + header(site, page) + `
+  const allFaq = [...faq, ...gFaq];
+  return head(site, page, ld(productLd) + (allFaq.length ? ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: allFaq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: String(f.a).replace(/<[^>]+>/g, '') } })) }) : '')) + header(site, page) + `
 <div class="wrap pp-top">${crumbs(page)}</div>
 <div class="wrap pp">
 <section class="pp-g"><div class="pp-main" data-swipe>${labelsHtml(prod, lang)}${imgs.length ? imgs.map((u, i) => `<img src="${esc(u)}" alt="${esc(nm)}${i ? ' ' + (i + 1) : ''}" width="700" height="700"${i ? ' loading="lazy"' : ' fetchpriority="high"'}>`).join('') : placeholder(prod)}</div>
@@ -372,28 +421,91 @@ ${x.variants.length > 1 ? `<div class="vars">${x.variants.map((v) => `<a class="
 <p class="st st-${prod.status}"><i></i>${esc(tr(x.statuses[prod.status], lang))}</p>
 ${canBuy ? `<div class="pp-buy"><div class="qty"><button type="button" data-q="-1" aria-label="-">−</button><input value="1" inputmode="numeric" data-qty aria-label="qty"><button type="button" data-q="1" aria-label="+">+</button></div>${buyBtn('btn-l')}</div>` : `<p class="muted">${t(lang, 'Засіб скоро знову буде. Напиши нам в Instagram, і ми повідомимо, щойно він зʼявиться.', 'Средство скоро снова будет. Напиши нам в Instagram, и мы сообщим, как только оно появится.')}</p>`}
 <p class="pp-note">${t(lang, `Доставка Новою Поштою за тарифом перевізника. Безкоштовно від ${money(free)}.`, `Доставка Новой Почтой по тарифу перевозчика. Бесплатно от ${money(free)}.`)}</p>
-${tabs.length ? `<div class="pp-why">${tabs.map((tb) => `<span class="kick">${esc(tb.title)}</span><div class="text">${tb.html}</div>`).join('')}</div>` : ''}
-${my ? `<div class="my"><span class="kick"><i class="pill-ok">${t(lang, 'Перевірено', 'Проверено')}</i> ${t(lang, 'Мій відгук', 'Мой отзыв')}</span><blockquote>${my}</blockquote></div>` : ''}
+${why ? `<div class="pp-why"><span class="kick">${t(lang, 'чому ми його обрали', 'почему мы его выбрали')}</span><div class="text">${why}</div></div>` : ''}
+${my ? `<div class="my"><span class="kick"><i class="pill-ok">${t(lang, 'Перевірено', 'Проверено')}</i> ${t(lang, 'мій відгук', 'мой отзыв')}</span><blockquote>${my}</blockquote>${d.mySkin || d.myWeeks ? `<p class="my-m">${d.mySkin ? `${t(lang, 'Моя шкіра', 'Моя кожа')}: ${esc(tr(d.mySkin, lang))}` : ''}${d.myWeeks ? ` · ${t(lang, 'Користуюсь', 'Пользуюсь')}: ${esc(tr(d.myWeeks, lang))}` : ''}</p>` : ''}</div>` : ''}
 <ul class="pp-ship">${shipLines.map(([i, b, s]) => `<li>${ic(i)}<span><b>${esc(b)}</b><small>${esc(s)}</small></span></li>`).join('')}</ul>
 </section></div>
-${attrs.length ? `<section class="wrap pp-a"><h2 class="kick">${t(lang, 'Характеристики', 'Характеристики')}</h2><dl>${attrs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc([].concat(v).join(', '))}</dd></div>`).join('')}</dl></section>` : ''}
-${faq.length ? `<section class="wrap pp-faq faq"><h2 class="kick">${t(lang, 'Питання', 'Вопросы')}</h2>${faq.map((f) => `<details><summary>${esc(f.q)}${ic('plus')}</summary><div>${f.a}</div></details>`).join('')}</section>` : ''}
-${x.related.length ? `<section class="wrap sec"><h2 class="sec-h">${accent(t(lang, 'З чим *поєднувати*', 'С чем *сочетать*'))}</h2>${grid(x.related.slice(0, 4), lang, x)}</section>` : ''}
+${acts.length || notes.length || use ? `<section class="wrap pp-info">
+${acts.length ? `<div class="pp-acts"><h2 class="kick">${t(lang, 'ключові активи', 'ключевые активы')}</h2>${acts.map((a) => { const at = tintFor(site, 'actives', a.n); const inner = `<b>${esc(at && lang === 'ru' ? at.ru || a.n : a.n)}</b><small>${esc(a.x || '')}</small>`; return at ? `<a style="--tile:${at.tile};--accent:${at.accent}" href="${L(lang, at.path)}">${inner}<i>→</i></a>` : `<div>${inner}</div>`; }).join('')}</div>` : ''}
+${notes.length ? `<div class="pp-notes"><h2 class="kick">${t(lang, 'важливо знати', 'важно знать')}</h2>${li(notes)}</div>` : ''}
+${use ? `<div class="pp-use"><h2 class="kick">${t(lang, 'як використовувати', 'как использовать')}</h2>${use.when ? `<b class="pp-when">${esc(use.when)}</b>` : ''}${use.step ? `<p>${esc(use.step)}</p>` : ''}<ol>${use.steps.map((x2, i) => `<li><i>${i + 1}</i>${esc(x2)}</li>`).join('')}</ol></div>` : ''}
+</section>` : ''}
+${tabsDef.length ? `<section class="wrap pp-tabs" data-tabs><div class="tabs-h" role="tablist">${tabsDef.map(([k, n], i) => `<button type="button" role="tab" class="${i ? '' : 'on'}" data-tab="${k}">${esc(n)}</button>`).join('')}</div>${tabsDef.map(([k, , h], i) => `<div class="tab pp-a" data-pane="${k}"${i ? ' hidden' : ''}>${h}</div>`).join('')}</section>` : ''}
+${recTabs.length ? `<section class="wrap sec pp-rec" data-tabs><div class="sec-hr"><h2 class="sec-h">${accent(t(lang, 'Тобі може *підійти*', 'Тебе может *подойти*'))}</h2></div><div class="tabs-h">${recTabs.map(([k, n], i) => `<button type="button" class="${i ? '' : 'on'}" data-tab="${k}">${esc(n)}</button>`).join('')}</div>${recTabs.map(([k, , list], i) => `<div class="tab" data-pane="${k}"${i ? ' hidden' : ''}>${grid(list.slice(0, 4), lang, x)}</div>`).join('')}
+${banners.length ? `<div class="pp-ban">${banners.map(([a, title, go]) => `<a href="${L(lang, a.path)}"${a.tile ? ` style="--tile:${a.tile};--accent:${a.accent}"` : ''}><b>${esc(title)}</b><span>${esc(go)} →</span></a>`).join('')}</div>` : ''}</section>` : ''}
+${faqSec.length ? `<section class="wrap pp-faq"><div class="pp-fq-h"><h2 class="sec-h">${t(lang, 'Маєш питання?', 'Есть вопросы?')}</h2><p class="muted">${t(lang, 'Про засіб, оплату й доставку. Не знайшла відповідь? Напиши нам, відповімо в робочий час.', 'О средстве, оплате и доставке. Не нашла ответ? Напиши нам, ответим в рабочее время.')}</p><a class="btn btn-o btn-s" href="${L(lang, '/kontakty/')}">${t(lang, 'Написати нам', 'Написать нам')}</a></div><div class="faq">${faqSec.map(([h, list]) => `<h3>${esc(h)}</h3>${list.map((f) => `<details><summary>${esc(f.q)}${ic('plus')}</summary><div>${f.a}</div></details>`).join('')}`).join('')}</div></section>` : ''}
 ${canBuy ? `<div class="sticky-buy" data-sticky><div class="wrap sb-in">${imgs[0] ? `<img src="${esc(imgs[0])}" alt="" width="44" height="44">` : ''}<span class="sb-n">${prod.brand ? `<small>${esc(prod.brand)}</small>` : ''}${esc(prod.name)}${prod.line_name ? ` <em>${esc(prod.line_name)}</em>` : ''}</span><span class="sb-p"><b>${money(prod.price)}</b>${prod.volume ? `<small>${esc(prod.volume)}</small>` : ''}</span>${buyBtn()}</div></div>` : ''}
 <script>window.SHOP_PRODUCT=${JSON.stringify({ sku: prod.sku, name: nm, price: prod.price, brand: prod.brand || '' }).replace(/</g, '\\u003c')}</script>` + footer(site, page);
 }
 
-// ---------- блог ----------
+// ---------- блог (дошки «Блог», «Стаття блогу») ----------
+const RUBRICS = [['Як користуватися', 'Как пользоваться', 'mint'], ['Актив простими словами', 'Актив простыми словами', 'periwinkle'], ['Перевірено на собі', 'Проверено на себе', 'sage'], ['Рутини', 'Рутины', 'lavender'], ['Питання шкіри', 'Вопросы кожи', 'blush']];
+const rubTint = (site, r) => { const x = RUBRICS.find((k) => k[0] === r || k[1] === r); return (x && tintByName(site, x[2])) || {}; };
+function postCard(site, a, lang) {
+  const d = J(a.data, {}), tn = rubTint(site, d.rubric);
+  return `<a class="post" href="${esc(a.path)}" data-rub="${esc(d.rubric || '')}" style="--tile:${tn.tile || ''}"><span class="post-c">${d.cover ? `<img src="${esc(d.cover)}" alt="" width="600" height="400" loading="lazy">` : `<span class="post-br">${(d.brands || []).map((b) => `<i>${esc(b)}</i>`).join('')}</span>`}</span><span class="post-d">${esc([d.rubric, d.min ? `${d.min} ${t(lang, 'хв', 'мин')}` : ''].filter(Boolean).join(' · '))}</span><b>${esc(plain(a.h1))}</b></a>`;
+}
 function blogPage(site, page, arts) {
-  const lang = page.lang;
-  return head(site, page) + header(site, page) + `<section class="wrap cat-h">${crumbs(page)}<h1>${accent(page.h1)}</h1></section>
-<section class="wrap posts">${arts.length ? arts.map((a) => { const d = J(a.data, {}); return `<a class="post" href="${esc(a.path)}">${d.cover ? `<img src="${esc(d.cover)}" alt="" width="600" height="400" loading="lazy">` : '<span class="post-ph"></span>'}<span class="post-d">${esc(d.date || '')}</span><b>${esc(a.h1)}</b>${a.description ? `<span>${esc(a.description)}</span>` : ''}</a>`; }).join('') : `<p class="muted">${t(lang, 'Перші статті вже пишемо.', 'Первые статьи уже пишем.')}</p>`}</section>` + footer(site, page);
+  const lang = page.lang, d = J(page.data, {});
+  const rubs = RUBRICS.map((r) => (lang === 'ru' ? r[1] : r[0]));
+  return head(site, page) + header(site, page) + `<section class="wrap cat-h blog-h">${crumbs(page)}${d.kicker ? `<span class="kick">${esc(d.kicker)}</span>` : ''}<h1>${accent(page.h1)}</h1>${d.intro ? `<p class="intro">${esc(d.intro)}</p>` : ''}
+${arts.length ? `<nav class="subc" data-rubs><a class="on" href="#" data-rub="">${t(lang, 'Усі', 'Все')}</a>${rubs.map((r) => `<a href="#" data-rub="${esc(r)}">${esc(r)}</a>`).join('')}</nav>` : ''}</section>
+<section class="wrap posts">${arts.length ? arts.map((a) => postCard(site, a, lang)).join('') : `<p class="muted">${t(lang, 'Перші статті вже пишемо.', 'Первые статьи уже пишем.')}</p>`}</section>` + footer(site, page);
 }
 function articlePage(site, page, products, X) {
-  const d = J(page.data, {});
-  return head(site, page, ld({ '@context': 'https://schema.org', '@type': 'Article', headline: plain(page.h1), datePublished: d.date, author: { '@type': 'Person', name: tr(site.cfg.founder, page.lang) || site.name }, image: d.cover ? `https://${site.domain}${d.cover}` : undefined })) + header(site, page) + `
-<article class="wrap static art">${crumbs(page)}<h1>${accent(page.h1)}</h1>${d.cover ? `<img class="cover" src="${esc(d.cover)}" alt="">` : ''}<div class="text">${page.body_html || ''}</div></article>
-${products.length ? `<section class="wrap sec"><h2 class="sec-h">${accent(t(page.lang, 'Засоби *зі статті*', 'Средства *из статьи*'))}</h2>${grid(products, page.lang, X)}</section>` : ''}` + footer(site, page);
+  const lang = page.lang, d = J(page.data, {}), tn = rubTint(site, d.rubric);
+  let n = 0; const toc = [];
+  let html = String(page.body_html || '').replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/gi, (m, a, x) => { n += 1; toc.push([`s${n}`, x.replace(/<[^>]+>/g, '')]); return `<h2 id="s${n}"${a}>${x}</h2>`; });
+  const steps = d.steps || [], faq = d.faq || [];
+  if (steps.length) toc.push(['how', d.stepsTitle || t(lang, 'Як користуватися', 'Как пользоваться')]);
+  if (d.notes) toc.push(['note', t(lang, 'Важливо знати', 'Важно знать')]);
+  if (faq.length) toc.push(['faq', t(lang, 'Часті питання', 'Частые вопросы')]);
+  const my = d.myReview && tr(d.myReview, lang);
+  return head(site, page, ld({ '@context': 'https://schema.org', '@type': 'Article', headline: plain(page.h1), datePublished: d.date, author: { '@type': 'Organization', name: site.name }, image: d.cover ? `https://${site.domain}${d.cover}` : undefined })
+    + (faq.length ? ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: String(f.a).replace(/<[^>]+>/g, '') } })) }) : '')) + header(site, page) + `
+<article class="wrap art" style="--tile:${tn.tile || ''}">${crumbs(page)}
+<header class="art-h"><span class="kick">${esc([d.rubric, d.min ? `${d.min} ${t(lang, 'хв', 'мин')}` : '', d.date || ''].filter(Boolean).join(' · '))}</span><h1>${accent(page.h1)}</h1>${d.lead ? `<p class="lead">${esc(tr(d.lead, lang))}</p>` : ''}<p class="muted">${t(lang, 'Текст', 'Текст')}: Girl hour${d.checked ? ` · ${esc(tr(d.checked, lang))}` : ''}</p></header>
+<div class="art-cover">${d.cover ? `<img src="${esc(d.cover)}" alt="" width="1200" height="600">` : `<span class="post-br">${(d.brands || []).map((b) => `<i>${esc(b)}</i>`).join('')}</span>`}</div>
+<div class="art-g"><div class="art-b">
+${(d.short || []).length ? `<div class="art-short"><span class="kick">${t(lang, 'коротко', 'коротко')}</span><ul>${d.short.map((x) => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul></div>` : ''}
+${toc.length ? `<details class="art-toc-m"><summary>${t(lang, 'У статті', 'В статье')} · ${toc.length}</summary>${toc.map(([id, x]) => `<a href="#${id}">${esc(x)}</a>`).join('')}</details>` : ''}
+<div class="text">${legalFill(site, html)}</div>
+${steps.length ? `<h2 id="how">${esc(d.stepsTitle || t(lang, 'Як користуватися', 'Как пользоваться'))}</h2><ol class="art-steps">${steps.map((x, i) => `<li><i>${i + 1}</i><span>${esc(x)}</span></li>`).join('')}</ol>` : ''}
+${d.notes ? `<div class="note-y" id="note"><b>${t(lang, 'Важливо знати', 'Важно знать')}</b><p>${esc(tr(d.notes, lang))}</p></div>` : ''}
+${my ? `<div class="my"><span class="kick">${t(lang, 'мій відгук', 'мой отзыв')}</span><blockquote>${esc(my)}</blockquote></div>` : ''}
+${faq.length ? `<div class="faq" id="faq"><h2>${t(lang, 'Часті питання', 'Частые вопросы')}</h2>${faq.map((f) => `<details><summary>${esc(f.q)}${ic('plus')}</summary><div>${esc(f.a)}</div></details>`).join('')}</div>` : ''}
+</div>${toc.length ? `<nav class="art-toc"><span class="kick">${t(lang, 'у статті', 'в статье')}</span>${toc.map(([id, x]) => `<a href="#${id}">${esc(x)}</a>`).join('')}</nav>` : ''}</div></article>
+${products.length ? `<section class="wrap sec"><h2 class="sec-h">${t(lang, 'Що взяти', 'Что взять')}</h2>${grid(products, lang, X)}</section>` : ''}
+${(X.more || []).length ? `<section class="wrap sec"><div class="sec-hr"><h2 class="sec-h">${t(lang, 'Читай також', 'Читай также')}</h2><a class="more" href="${L(lang, '/blog/')}">${t(lang, 'Усі статті', 'Все статьи')} →</a></div><div class="posts">${X.more.map((a) => postCard(site, a, lang)).join('')}</div></section>` : ''}` + footer(site, page);
+}
+
+// ---------- «Підбір за потребою» (дошка NeedsAll): плитки сімох потреб і «Вечір з подружкою» ----------
+function needsPage(site, page) {
+  const lang = page.lang, d = J(page.data, {}), cfg = site.cfg;
+  const tile = (n, extra) => { const tn = tintByName(site, n.tint) || {}; const a = n.all || {}; return `<a class="na-t${extra ? ' na-ev' : ''}" style="--tile:${tn.tile || ''};--accent:${tn.accent || ''}" href="${L(lang, n.path)}"><b>${accent(tr(n.long || n, lang))}</b>${a.text ? `<p>${esc(tr(a.text, lang))}</p>` : ''}${(a.chips || []).length ? `<span class="na-c">${a.chips.map((c) => { const ac = tintFor(site, 'actives', c); return `<i>${esc(ac && lang === 'ru' ? ac.ru || c : c)}</i>`; }).join('')}</span>` : ''}<span class="na-go">${t(lang, 'Дивитись', 'Смотреть')} →</span></a>`; };
+  return head(site, page) + header(site, page) + `<section class="wrap cat-h">${crumbs(page)}<h1>${accent(page.h1)}</h1>${d.intro ? `<p class="intro">${esc(tr(d.intro, lang))}</p>` : ''}</section>
+<section class="wrap na-g">${(cfg.needs || []).map((n) => tile(n)).join('')}${cfg.needsExtra ? tile({ ...cfg.needsExtra, long: cfg.needsExtra }, 1) : ''}</section>
+${seoFaq(page, lang, '')}` + footer(site, page);
+}
+
+// ---------- маска-бар (дошка MaskBar): вмикається в меню й на сторінці масок через cfg.maskBar.on, коли будуть ціни ----------
+function maskBarPage(site, page, masks, X) {
+  const lang = page.lang, d = J(page.data, {});
+  const faq = d.faq || [];
+  return head(site, page, faq.length ? ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }) : '', tintByName(site, 'blush')) + header(site, page) + `
+<section class="ph-t mb-h"><div class="wrap">${crumbs(page)}<div class="ph-g two"><div><span class="kick">${esc(d.kick || '')}</span><h1>${accent(page.h1)}</h1>${d.intro ? `<p class="intro">${esc(d.intro)}</p>` : ''}</div>
+<div class="mb-buy"><b class="mb-q">${t(lang, 'Який у тебе тип шкіри?', 'Какой у тебя тип кожи?')}</b><div class="subc">${(d.types || []).map((x, i) => `<a href="#" class="${i ? '' : 'on'}" data-mb-type="${i}">${esc(x)}</a>`).join('')}</div>
+<p class="mb-p"><b>[${t(lang, 'ціна', 'цена')}] ₴</b> <s>${t(lang, 'окремо', 'отдельно')} [X] ₴</s></p>${d.note ? `<p class="st st-in"><i></i>${esc(d.note)}</p>` : ''}
+<div class="mb-b"><span class="btn btn-k off" aria-disabled="true">${ic('bag')}<span>${t(lang, 'Додати в кошик', 'В корзину')}</span></span><a class="btn btn-o" href="#mb-in">${t(lang, 'Що всередині', 'Что внутри')} ↓</a></div></div></div></div></section>
+<section class="wrap sec" id="mb-in"><div class="sec-hr"><h2 class="sec-h">${t(lang, 'Твої сім вечорів', 'Твои семь вечеров')}</h2></div>${d.plan ? `<p class="sec-sub">${esc(d.plan)}</p>` : ''}
+<ol class="mb-n">${(d.nights || []).map(([task, name], i) => `<li><span class="kick">${t(lang, 'Вечір', 'Вечер')} ${i + 1}</span><b>${esc(task)}</b><small>${esc(name)}</small></li>`).join('')}</ol>
+${d.warn ? `<p class="note-y"><b>${t(lang, 'Важливо знати', 'Важно знать')}:</b> ${esc(d.warn)}</p>` : ''}</section>
+${(d.get || []).length ? `<section class="wrap sec"><h2 class="sec-h">${t(lang, 'Що ти отримаєш', 'Что ты получишь')}</h2><div class="sv-cards">${d.get.map(([b, x]) => `<div><b>${esc(b)}</b><p>${esc(x)}</p></div>`).join('')}</div></section>` : ''}
+${(d.how || []).length ? `<section class="wrap sec"><h2 class="sec-h">${t(lang, 'Як робити маску', 'Как делать маску')}</h2><div class="mb-how">${d.how.map(([h, list]) => `<div><span class="kick">${esc(h)}</span><ol class="art-steps">${list.map((x, i) => `<li><i>${i + 1}</i><span>${esc(x)}</span></li>`).join('')}</ol></div>`).join('')}</div>
+${(d.hold || []).length ? `<dl class="mb-hold">${d.hold.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</section>` : ''}
+${masks.length ? `<section class="wrap sec"><div class="sec-hr"><h2 class="sec-h">${t(lang, 'Маски з набору поштучно', 'Маски из набора поштучно')}</h2><a class="more" href="${L(lang, '/oblychchia/masky/')}">${t(lang, 'Усі маски', 'Все маски')} →</a></div>${grid(masks.slice(0, 4), lang, X)}</section>` : ''}
+${site.cfg.needsExtra ? `<section class="wrap sec"><a class="mb-ev" href="${L(lang, site.cfg.needsExtra.path)}"><span class="kick">${accent(tr(site.cfg.needsExtra, lang))}</span><b>${esc(tr((site.cfg.needsExtra.all || {}).text, lang))}</b><span>${t(lang, 'Обрати маски', 'Выбрать маски')} →</span></a></section>` : ''}
+${faq.length ? `<section class="wrap sec faq"><h2 class="sec-h">${t(lang, 'Часті питання', 'Частые вопросы')}</h2>${faq.map((f) => `<details><summary>${esc(f.q)}${ic('plus')}</summary><div>${esc(f.a)}</div></details>`).join('')}</section>` : ''}` + footer(site, page);
 }
 
 // ---------- кошик ----------
@@ -492,17 +604,19 @@ ${c.instagram ? `<a class="ty-ig" href="${esc(c.instagram)}" target="_blank" rel
 // ---------- службові: оферта й політика зі змістом ліворуч, реквізити з адмінки ----------
 function legalFill(site, html) {
   const g = site.cfg.legal || {};
-  return String(html || '').replace(/\{(fop|ipn|address|email|city|date)\}/g, (m, k) => esc(g[k] || `[${{ fop: 'ПІБ', ipn: 'ІПН', address: 'адреса', email: 'e-mail', city: 'місто', date: 'дата редакції' }[k]}]`));
+  return String(html || '').replace(/\{(fop|ipn|address|email|city|date|telegram)\}/g, (m, k) => esc(g[k] || `[${{ fop: 'ПІБ', ipn: 'ІПН', address: 'адреса', email: 'e-mail', city: 'місто', date: 'дата', telegram: 'посилання' }[k]}]`));
 }
 function staticPage(site, page) {
-  const d = J(page.data, {});
+  const d = J(page.data, {}), lang = page.lang, ub = langPath(page.path, 'uk');
   let html = legalFill(site, page.body_html);
+  const svc = site.cfg.servicePages || [];
+  const svNav = svc.includes(ub) ? `<nav class="subc sv-nav">${svc.map((x) => (site.cfg.infoPages || []).find((m) => m.path === x)).filter(Boolean).map((m) => `<a class="${m.path === ub ? 'on' : ''}" href="${L(lang, m.path)}">${esc(tr(m, lang))}</a>`).join('')}</nav>` : '';
   if (d.toc) {
     let n = 0; const toc = [];
     html = html.replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/gi, (m, a, x) => { n += 1; toc.push([n, x.replace(/<[^>]+>/g, '')]); return `<h2 id="s${n}"${a}>${x}</h2>`; });
-    return head(site, page) + header(site, page) + `<section class="wrap static legal">${crumbs(page)}<h1>${accent(page.h1)}</h1><div class="legal-g"><nav class="toc">${toc.map(([i, x]) => `<a href="#s${i}">${esc(x)}</a>`).join('')}</nav><div class="text">${html}</div></div></section>` + footer(site, page);
+    return head(site, page) + header(site, page) + `<section class="wrap static legal">${crumbs(page)}${svNav}<h1>${accent(page.h1)}</h1><div class="legal-g"><nav class="toc"><span class="kick">${t(lang, 'на цій сторінці', 'на этой странице')}</span>${toc.map(([i, x]) => `<a href="#s${i}">${esc(x)}</a>`).join('')}</nav><div class="text">${html}</div></div></section>` + footer(site, page);
   }
-  return head(site, page) + header(site, page) + `<section class="wrap static">${crumbs(page)}<h1>${accent(page.h1)}</h1><div class="text">${html}</div></section>` + footer(site, page);
+  return head(site, page) + header(site, page) + `<section class="wrap static sp-${esc(ub.replace(/\//g, '') || 'x')}">${crumbs(page)}${svNav}<h1>${accent(page.h1)}</h1><div class="text">${html}</div></section>` + footer(site, page);
 }
 function notFound(site, lang, hits = []) {
   const page = { lang, path: lang === 'ru' ? '/ru/' : '/', title: t(lang, 'Сторінку не знайдено', 'Страница не найдена'), robots: 'noindex, follow', canonical: '', type: '404' };
@@ -510,4 +624,4 @@ function notFound(site, lang, hits = []) {
 ${hits.length ? `<section class="wrap sec"><h2 class="sec-h">${accent(t(lang, 'Хіти, *які шукають*', 'Хиты, *которые ищут*'))}</h2>${grid(hits.slice(0, 4), lang, { statuses: {} })}</section>` : ''}` + footer(site, page);
 }
 
-module.exports = { homePage, listPage, brandsPage, productPage, blogPage, articlePage, cartPage, checkoutPage, thanksPage, staticPage, notFound, card, esc, money, langPath, legalFill };
+module.exports = { homePage, listPage, brandsPage, productPage, blogPage, articlePage, needsPage, maskBarPage, cartPage, checkoutPage, thanksPage, staticPage, notFound, card, esc, money, langPath, legalFill };

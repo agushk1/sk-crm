@@ -164,7 +164,8 @@ function facets(site, list, sel, keys) {
     const others = applyF(list, Object.fromEntries(Object.entries(sel).filter(([kk]) => kk !== k)));
     const cnt = {};
     for (const p of others) for (const v of valsOf(p, k)) cnt[v] = (cnt[v] || 0) + 1;
-    const vals = Object.entries(cnt).sort((a, b) => a[0].localeCompare(b[0], 'uk'));
+    let vals = Object.entries(cnt).sort((a, b) => a[0].localeCompare(b[0], 'uk'));
+    if (k === 'Потреба') { const ord = (site.cfg.needs || []).map((x) => x.rule && x.rule.value); const i = (v) => (ord.includes(v) ? ord.indexOf(v) : 99); vals = vals.sort((a, b) => i(a[0]) - i(b[0])); }
     if (vals.length || (sel[k] || []).length) res.push({ key: k, flag: k === 'Перевірено на собі' || k === 'Наявність', vals: vals.map(([v, n]) => ({ v, n, on: (sel[k] || []).includes(v) })) });
   }
   return res;
@@ -178,7 +179,7 @@ function search(site, lang, q) {
   if (!words.length) return [];
   return allProducts(site, lang).map((p) => {
     const brand = norm(p.brand).replace(/\s/g, '');
-    const hay = norm(`${p.brand} ${brand} ${p.name_uk} ${p.name_ru} ${p.volume} ${p.sku} ${Object.values(p.attrs).flat().join(' ')}`);
+    const hay = norm(`${p.brand} ${brand} ${p.name_uk} ${p.name_ru} ${p.line_name || ""} ${p.volume} ${p.sku} ${Object.values(p.attrs).flat().join(' ')}`);
     if (!words.every((w) => hay.includes(w) || hay.includes(w.replace(/\s/g, '')))) return null;
     return { p, score: words.filter((w) => brand.startsWith(w.replace(/\s/g, ''))).length * 2 + words.filter((w) => norm(p.name).includes(w)).length };
   }).filter(Boolean).sort((a, b) => b.score - a.score).map((x) => x.p);
@@ -464,10 +465,12 @@ module.exports = function goods(app, C) {
         const prod = (req.query.v && variants.find((v) => v.sku === req.query.v)) || base;
         const mains = all.filter((x) => x.main && x.sku !== base.sku);
         const related = (d.related || []).map((s) => mains.find((x) => x.sku === s)).filter(Boolean);
+        const similar = mains.filter((x) => x.category_path === base.category_path).slice(0, 8);
+        const sameBrand = mains.filter((x) => base.brand && (x.brand || '').toLowerCase() === base.brand.toLowerCase()).slice(0, 8);
         const brandPage = base.brand ? db.prepare("SELECT path FROM pages WHERE site=? AND lang=? AND type='brand' AND json_extract(data,'$.brand')=? COLLATE NOCASE").get(site.id, page.lang, base.brand) : null;
         const h1 = d.h1 || tpl(site, 'h1', base, page.lang);
         const T = { h1, title: d.title || tpl(site, 'title', { ...prod, h1 }, page.lang), description: page.description || tpl(site, 'description', prod, page.lang) };
-        return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, related, brandPath: brandPage && brandPage.path, canMono: monoOn(site, cfgOf(site)), ...X }));
+        return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, related, similar, sameBrand, brandPath: brandPage && brandPage.path, canMono: monoOn(site, cfgOf(site)), ...X }));
       }
       case 'category': case 'brand': {
         const sel = parseF(req.query.f);
@@ -492,7 +495,7 @@ module.exports = function goods(app, C) {
         const filtered = Object.keys(sel).length || pr || sort;
         let pv = num > 1 ? { ...page, canonical: `https://${site.domain}${page.path}filter/page=${num}/`, path: `${page.path}filter/page=${num}/`, body_html: '' } : page;
         if (filtered) pv = { ...pv, robots: 'noindex, follow', canonical: `https://${site.domain}${page.path}` };
-        return res.send(V.listPage(site, pv, list.slice((num - 1) * per, num * per), { facets: fac, sel, price: pr ? pr[0] : '', sort, num, pages, base: page.path, total: list.length, intro: num > 1 ? '' : d.intro, ...X }));
+        return res.send(V.listPage(site, pv, list.slice((num - 1) * per, num * per), { facets: fac, sel, price: pr ? pr[0] : '', sort, num, pages, base: page.path, total: list.length, intro: num > 1 ? '' : d.intro, all, ...X }));
       }
       case 'brands': {
         const all = allProducts(site, page.lang);
@@ -507,7 +510,16 @@ module.exports = function goods(app, C) {
       }
       case 'article': {
         const all = allProducts(site, page.lang);
-        return res.send(V.articlePage(site, page, (d.products || []).map((s) => all.find((x) => x.sku === s)).filter(Boolean), X));
+        const more = db.prepare(`SELECT path, h1, data FROM pages WHERE site=? AND type='article' AND lang=? AND published=1 AND path<>? ORDER BY json_extract(data,'$.date') DESC LIMIT 3`).all(site.id, page.lang, page.path);
+        return res.send(V.articlePage(site, page, (d.products || []).map((s) => all.find((x) => x.sku === s)).filter(Boolean), { ...X, more }));
+      }
+      case 'needs': return res.send(V.needsPage(site, page));
+      case 'maskbar': {
+        // маски набору поштучно: товари розділу «Маски», де лінійка є в розкладі вечорів
+        const all = allProducts(site, page.lang);
+        const nights = (d.nights || []).map((n) => String(n[1] || '').toLowerCase());
+        const masks = all.filter((x) => x.line_name && nights.some((n) => n.includes(x.line_name.toLowerCase())));
+        return res.send(V.maskBarPage(site, { ...page, robots: (site.cfg.maskBar || {}).on ? page.robots : 'noindex, follow' }, masks, X));
       }
       case 'home': {
         const all = allProducts(site, page.lang);

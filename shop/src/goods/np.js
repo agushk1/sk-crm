@@ -35,8 +35,12 @@ async function warehouses(siteId, cityRef, q, type) {
   const props = { CityRef: cityRef, Limit: '50', Page: '1', Language: 'UA' };
   if (q) props.FindByString = q;
   const data = await call(siteId, 'AddressGeneral', 'getWarehouses', props);
+  // Якщо ввели номер: спершу точний збіг (№ 1), потім номери, що з нього починаються (10, 11...), далі решта
+  const num = /^\s*№?\s*(\d+)\s*$/.exec(q || '');
+  const rank = (w) => (!num ? 0 : String(w.Number) === num[1] ? 0 : String(w.Number).startsWith(num[1]) ? 1 : 2);
   return data.filter((w) => (type === 'postomat' ? isPostomat(w) : type === 'branch' ? !isPostomat(w) : true))
-    .map((w) => ({ name: w.Description, ref: w.Ref, number: w.Number, postomat: isPostomat(w) }));
+    .map((w, i) => ({ w, i, r: rank(w) })).sort((a, b) => a.r - b.r || (a.r === 1 ? +a.w.Number - +b.w.Number : a.i - b.i))
+    .map(({ w }) => ({ name: w.Description, ref: w.Ref, number: w.Number, postomat: isPostomat(w) }));
 }
 
 // Статус посилки за ТТН (потрібен ключ). Повертає { code, text, ...} або null

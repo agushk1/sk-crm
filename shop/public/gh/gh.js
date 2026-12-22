@@ -306,5 +306,21 @@
     if ($('[data-repay]')) setTimeout(function () { location.reload(); }, 60000);
   }
   if (mobile()) $$('.f-c').forEach(function (d) { d.open = false; });
+  // вкладки: «Опис · Склад · Характеристики», «Схожі · З чим поєднувати · Ще від бренду»
+  $$('[data-tabs]').forEach(function (box) {
+    $$('[data-tab]', box).forEach(function (b) { b.addEventListener('click', function () {
+      $$('[data-tab]', box).forEach(function (x) { x.classList.toggle('on', x === b); });
+      $$('[data-pane]', box).forEach(function (x) { x.hidden = x.dataset.pane !== b.dataset.tab; });
+    }); });
+  });
+  // блог: чипи рубрик фільтрують список без окремих сторінок
+  var rubs = $('[data-rubs]');
+  if (rubs) $$('[data-rub]', rubs).forEach(function (a) { a.addEventListener('click', function (e) {
+    e.preventDefault(); var r = a.dataset.rub;
+    $$('[data-rub]', rubs).forEach(function (x) { x.classList.toggle('on', x === a); });
+    $$('.posts .post').forEach(function (p) { p.hidden = !!r && p.dataset.rub !== r; });
+  }); });
+  // маска-бар: перемикач типу шкіри (варіанти й ціни зʼявляться разом із цінами)
+  $$('[data-mb-type]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); $$('[data-mb-type]').forEach(function (x) { x.classList.toggle('on', x === a); }); }); });
   count();
 })();
