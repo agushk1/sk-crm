@@ -120,16 +120,21 @@ app.get('/content/export/:domain/:group-sitemap.xml', (req, res, next) => {
 });
 
 // ---------- фід Google Merchant ----------
-app.get('/feeds/google.xml', (req, res) => {
+function googleFeed(req, res, lang) {
   const s = req.site, d = s.domain;
-  const rows = db.prepare(`SELECT p.*, pg.path, pg.description AS pdesc, pg.data AS pdata FROM products p JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.lang='uk' AND pg.type='product' WHERE p.site=? AND pg.published=1`).all(s.id);
+  const rows = db.prepare(`SELECT p.*, pg.path, pg.description AS pdesc, pg.data AS pdata, pg.breadcrumbs AS crumbs FROM products p JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.lang=? AND pg.type='product' WHERE p.site=? AND pg.published=1`).all(lang, s.id);
   const abs = (u) => (u && u.startsWith('/') ? `https://${d}${u}` : u);
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${R.esc(s.name)}</title><link>https://${d}/</link>\n${rows.map((p) => {
     const extra = J(p.pdata, {}).feed || {};
     const img = J(p.images, []);
-    return `<item><g:id>${R.esc(extra.id || p.sku)}</g:id><g:title>${R.esc(extra.title || p.name_uk)}</g:title><g:description>${R.esc(extra.description || p.pdesc || '')}</g:description><g:link>https://${d}${R.esc(p.path)}</g:link>${img[0] ? `<g:image_link>${R.esc(abs(img[0]))}</g:image_link>` : ''}<g:availability>${p.in_stock ? 'in_stock' : 'out_of_stock'}</g:availability><g:price>${p.price}.00 UAH</g:price><g:condition>new</g:condition>${p.brand ? `<g:brand>${R.esc(p.brand)}</g:brand>` : ''}<g:identifier_exists>no</g:identifier_exists>${extra.product_type ? `<g:product_type>${R.esc(extra.product_type)}</g:product_type>` : ''}</item>`;
+    const name = (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk;
+    const type = extra.product_type || J(p.crumbs, []).slice(1, -1).map((b) => b.name).filter((n) => !/^(Каталог|Головна|Главная)$/.test(n)).join(' > ');
+    return `<item><g:id>${R.esc(extra.id || p.sku)}</g:id><g:title>${R.esc(extra.title || name)}</g:title><g:description>${R.esc(extra.description || p.pdesc || '')}</g:description><g:link>https://${d}${R.esc(p.path)}</g:link>${img[0] ? `<g:image_link>${R.esc(abs(img[0]))}</g:image_link>` : ''}<g:availability>${p.in_stock ? 'in_stock' : 'out_of_stock'}</g:availability><g:price>${p.price} UAH</g:price><g:condition>new</g:condition>${p.brand ? `<g:brand>${R.esc(p.brand)}</g:brand>` : ''}<g:identifier_exists>no</g:identifier_exists><g:google_product_category>${R.esc(extra.google_product_category || '321')}</g:google_product_category>${type ? `<g:product_type>${R.esc(type)}</g:product_type>` : ''}</item>`;
   }).join('\n')}\n</channel></rss>`);
-});
+}
+app.get(['/feeds/google.xml', '/ru/feeds/google.xml'], (req, res) => googleFeed(req, res, req.path.startsWith('/ru/') ? 'ru' : 'uk'));
+// Стара адреса фіду Хорошопу (на неї вже налаштований Merchant): langId=3 - українська, інші - російська
+app.get('/marketplace-integration/google-feed/:hash', (req, res) => googleFeed(req, res, String(req.query.langId) === '3' ? 'uk' : 'ru'));
 
 // ---------- API кошика і оформлення ----------
 app.use('/api', express.json({ limit: '100kb', verify: (req, res, buf) => { req.raw = buf; } }));
