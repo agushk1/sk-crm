@@ -62,6 +62,7 @@
   function render(r) {
     var st = r.issued ? (r.keys ? 'issued' : 'sent') : r.paid ? 'paid' : r.method === 'fop' ? 'fop' : 'wait';
     box.setAttribute('data-st', st);
+    box.classList.toggle('ty-man', !!r.manual && st === 'paid');
     if (r.paid) conversions();
     var w = box.querySelector('.ty-wait'); if (w) w.textContent = r.wait || '';
     if (r.texts) Object.keys(r.texts).forEach(function (k) { var e = box.querySelectorAll('[data-tx="' + k + '"]'); for (var i = 0; i < e.length; i++) e[i].textContent = r.texts[k]; });
@@ -90,7 +91,7 @@
     fetch('/api/order/' + D.n + '/' + D.t + '/status', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
       var st = render(r), age = Date.now() - started;
       if (st === 'issued' || st === 'sent') return; // видано - досить
-      if (age < 30 * 60e3) setTimeout(poll, age < 120e3 ? 3000 : age < 600e3 ? 6000 : 15000);
+      if (age < 3 * 3600e3) setTimeout(poll, age < 120e3 ? 3000 : age < 600e3 ? 6000 : age < 1800e3 ? 15000 : 60000);
     }).catch(function () { setTimeout(poll, 8000); });
   }
   poll();

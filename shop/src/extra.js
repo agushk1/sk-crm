@@ -99,7 +99,9 @@ module.exports = function (app, C) {
     const issued = o.status === 'issued' || !!(d && d.issued);
     const st = settings.get(site.id);
     const items = J(o.items, []).map((i) => { const p = prodBySku(site, i.article); return { title: i.title, qty: i.qty, manual: !p || p.delivery === 'manual' }; });
-    const manual = items.some((i) => i.manual);
+    // ручна видача: товар ручний, бот позначив «вручну» (немає вільного ключа) або оплачено >5 хв, а ключа ще нема - чесно кажемо, без вічної смуги
+    const late = paid && !issued && Date.now() - (o.paid_at || o.created_at) > 5 * 60e3;
+    const manual = items.some((i) => i.manual) || !!(d && /вручн|manual/i.test(d.status || '')) || late;
     const out = { number: o.number, status: o.status, paid, issued, keys: issued ? (d && d.keys) || null : null, manual, method: o.payment_method, channel: o.channel || 'email', email: o.email.replace(/^(.).*(@.*)$/, '$1***$2') };
     const K = require('./kinds'); const kind = K.orderKind(site, J(o.items, []));
     const tx = K.texts(kind, lang);

@@ -418,3 +418,5 @@ a:hover>.circ{border-color:#3a3691}
 .post-i.txt{aspect-ratio:3/2;display:flex;align-items:flex-end;padding:16px;background:linear-gradient(135deg,var(--dark),var(--brand));color:#fff}
 .post-i.txt b{font-size:17px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .post-i.txt+.post-d+.post-t{display:none}
+
+.ty-man .ty-prog{display:none}
