@@ -1504,5 +1504,6 @@
     "/publichna-oferta/",
     "/polityka-konfidentsiinosti/",
     "/kontakty/"
-  ]
+  ],
+  "templateTexts": true
 }

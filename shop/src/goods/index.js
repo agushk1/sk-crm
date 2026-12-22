@@ -33,6 +33,12 @@ addCol('orders', 'notified', "TEXT NOT NULL DEFAULT '{}'");
 addCol('orders', 'extra', 'TEXT');             // JSON: тип шкіри для пробників, «не дзвонити», згода на розсилку
 addCol('promo_codes', 'skus', 'TEXT');       // JSON артикулів: знижка лише на ці товари (ТЗ Girl hour); NULL = на весь кошик
 addCol('products', 'line_name', 'TEXT');
+// Власні таблиці модуля (спільну reviews не чіпаємо: тут потрібен тип шкіри й модерація оператором Girl hour)
+db.exec(`CREATE TABLE IF NOT EXISTS goods_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, site TEXT NOT NULL, sku TEXT NOT NULL, lang TEXT, author TEXT, skin TEXT, rating INTEGER, text TEXT, created_at INTEGER, approved INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS goods_reviews_sku ON goods_reviews(site, sku, approved);
+CREATE TABLE IF NOT EXISTS goods_survey (site TEXT NOT NULL, number INTEGER NOT NULL, rating INTEGER, comment TEXT, device TEXT, lang TEXT, created_at INTEGER, updated_at INTEGER, PRIMARY KEY (site, number));`);
+const SKINS = ['Жирна', 'Комбінована', 'Суха', 'Чутлива', 'Нормальна'];
+function reviewsOf(site, sku) { return db.prepare('SELECT id, author, skin, rating, text, created_at FROM goods_reviews WHERE site=? AND sku=? AND approved=1 ORDER BY created_at DESC').all(site.id, sku); }
 addCol('products', 'created_at', 'INTEGER');   // коли додано: «Новинка» живе cfg.newDays днів (NULL = від updated_at)       // назва лінійки латиницею: «Azelaic Acid 10 Serum» (другий рядок назви)
 
 const DEF = {
@@ -421,18 +427,64 @@ module.exports = function goods(app, C) {
   const shelf = (site, lang, G) => { const all = allProducts(site, lang).filter((p) => p.avail > 0 && p.price >= G.shelfMin && p.price <= G.shelfMax); return (G.shelf.length ? G.shelf.map((k) => all.find((p) => p.sku === k)).filter(Boolean) : all).slice(0, 12); };
   app.get(['/cart/', '/ru/cart/'], only((req, res) => {
     const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk', G = cfgOf(req.site);
-    res.send(V.cartPage(req.site, { lang, path: req.path, title: lang === 'ru' ? 'Корзина' : 'Кошик', canonical: '', type: 'cart' }, { ...ctx(req.site), ...G, canMono: monoOn(req.site, G), SHIP_T, extra: shelf(req.site, lang, G) }));
+    res.send(V.cartPage(req.site, { lang, path: req.path, title: lang === 'ru' ? 'Корзина' : 'Кошик', canonical: '', type: 'cart' }, { ...ctx(req.site), ...G, canMono: monoOn(req.site, G), SHIP_T, extra: shelf(req.site, lang, G), checked: allProducts(req.site, lang).filter((x) => x.labels.includes('перевірено на собі')).slice(0, 8) }));
   }));
   app.get(['/checkout/', '/ru/checkout/'], only((req, res) => {
     const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk', G = cfgOf(req.site);
     res.send(V.checkoutPage(req.site, { lang, path: req.path, title: lang === 'ru' ? 'Оформление' : 'Оформлення', canonical: '', type: 'checkout' }, { ...ctx(req.site), ...G, canMono: monoOn(req.site, G), SHIP_T }));
   }));
   app.get('/api/goods/shelf', only((req, res) => { const lang = req.query.lang === 'ru' ? 'ru' : 'uk'; res.json(shelf(req.site, lang, cfgOf(req.site)).map((p) => ({ sku: p.sku, brand: p.brand, name: p.name, price: p.price, image: J(p.images, [])[0] || '', path: p.href }))); }));
+  // Рекомендації у флай-кошику (дошка «Кошик · стани смуги»): A - далі ніж 500 ₴ до порога: наступний крок рутини до того, що в кошику;
+  // B - лишилось ≤500 ₴: дрібниці з ціною ≤ залишок + 300 ₴, від найближчої до залишку; C - поріг є: «Ще трохи для себе» (полиця добивки)
+  app.get('/api/goods/recs', only((req, res) => {
+    const lang = req.query.lang === 'ru' ? 'ru' : 'uk', G = cfgOf(req.site), left = +req.query.left || 0;
+    const inCart = String(req.query.skus || '').split(',').filter(Boolean);
+    const all = allProducts(req.site, lang).filter((p) => p.avail > 0 && !p.variants.length && !inCart.includes(p.sku) && !inCart.includes(p.grp));
+    let list;
+    if (left > 500) {
+      const cats = inCart.map((k) => (productRow(req.site, k, lang) || {}).category_path).filter(Boolean);
+      const steps = (req.site.cfg.routine || []).map((r) => r.path);
+      const nx = [...new Set(cats.map((c) => steps.findIndex((s) => c.startsWith(s))).filter((i) => i >= 0).map((i) => steps[i + 1]).filter(Boolean))];
+      list = all.filter((p) => nx.some((s) => (p.category_path || '').startsWith(s)));
+      if (list.length < 3) list = list.concat(all.filter((p) => !list.includes(p) && p.labels.includes('хіт')));
+    } else if (left > 0) list = all.filter((p) => p.price <= left + 300).sort((a, b) => Math.abs(a.price - left) - Math.abs(b.price - left));
+    else list = shelf(req.site, lang, G).filter((p) => all.includes(p));
+    if (list.length < 3) list = list.concat(all.filter((p) => !list.includes(p)).sort((a, b) => a.price - b.price));
+    res.json(list.slice(0, 3).map((p) => ({ sku: p.sku, brand: p.brand, name: p.name, price: p.price, image: J(p.images, [])[0] || '', path: p.href })));
+  }));
+  // Відгук покупця: на модерацію (approved=0), на сайті лише після «Показати» в кабінеті оператора
+  const hits10 = new Map();
+  const flood = (req, k) => { const now = Date.now(), key = k + (req.ip || ''), a = (hits10.get(key) || []).filter((x) => now - x < 600000); a.push(now); hits10.set(key, a); return a.length > 5; };
+  app.post('/api/goods/review', only((req, res) => {
+    const b = req.body || {}, sku = String(b.sku || ''), rating = Math.round(+b.rating);
+    if (flood(req, 'rv')) return res.status(429).json({ error: 'later' });
+    if (!productRow(req.site, sku, 'uk') || !(rating >= 1 && rating <= 5) || String(b.text || '').trim().length < 3 || b.website) return res.status(400).json({ error: 'bad' });
+    db.prepare('INSERT INTO goods_reviews(site,sku,lang,author,skin,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,?,0)').run(req.site.id, sku, b.lang === 'ru' ? 'ru' : 'uk', String(b.author || '').trim().slice(0, 40), SKINS.includes(b.skin) ? b.skin : '', rating, String(b.text).trim().slice(0, 1500), Date.now());
+    notify(req.site, `Новий відгук на ${sku}: ${'★'.repeat(rating)}\n${String(b.text).trim().slice(0, 300)}\nМодерація: /admin/goods/#reviews`).catch(() => {});
+    res.json({ ok: true });
+  }));
+  // Опитування на «Дякуємо» (правки Лени, ч. 2): одна відповідь на замовлення, оцінка зберігається одразу; без персональних даних
+  app.post('/api/goods/survey', only(async (req, res) => {
+    const b = req.body || {}, n = +b.n, rating = Math.round(+b.rating);
+    const o = db.prepare('SELECT number FROM orders WHERE site=? AND number=? AND token=?').get(req.site.id, n, String(b.token || ''));
+    if (!o || !(rating >= 1 && rating <= 5)) return res.status(400).json({ error: 'bad' });
+    const now = Date.now(), prev = db.prepare('SELECT rating, comment FROM goods_survey WHERE site=? AND number=?').get(req.site.id, n);
+    if (prev && prev.comment !== null) return res.json({ ok: true, done: true }); // відповідь уже надіслано
+    const comment = typeof b.comment === 'string' ? b.comment.trim().slice(0, 500) : null;
+    db.prepare(`INSERT INTO goods_survey(site,number,rating,comment,device,lang,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)
+      ON CONFLICT(site,number) DO UPDATE SET rating=excluded.rating, comment=excluded.comment, updated_at=excluded.updated_at`).run(req.site.id, n, rating, comment, b.device === 'phone' ? 'phone' : 'desktop', b.lang === 'ru' ? 'ru' : 'uk', now, now);
+    // 1-2 бали: лист Хелен на адресу з налаштувань (поки немає відправника, лист лягає чернеткою в журнал пошти)
+    const to = (J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:survey:' + req.site.id) || {}).v, {}).email || '').trim();
+    if (rating <= 2 && to && typeof b.comment === 'string') {
+      try { await require('../mail').send(req.site, 'survey', n, to, `Girl hour: оцінка ${rating} за замовлення №${n}`, `<p>Оцінка: <b>${rating}</b> з 5</p><p>${V.esc(comment) || '(без коментаря)'}</p><p>Замовлення №${n}</p>`); } catch (e) { console.error('survey mail', e.message); }
+    }
+    res.json({ ok: true });
+  }));
   app.get(['/order/:n/:token/', '/ru/order/:n/:token/'], only((req, res, next) => {
     const o = db.prepare('SELECT * FROM orders WHERE site=? AND number=? AND token=?').get(req.site.id, +req.params.n, req.params.token);
     if (!o) return next();
     const lang = o.lang === 'ru' ? 'ru' : 'uk';
-    res.send(V.thanksPage(req.site, { lang, path: lang === 'ru' ? '/ru/' : '/', title: `№${o.number}`, canonical: '', type: 'thanks' }, o, { SHIP_T, PAY_T }));
+    res.send(V.thanksPage(req.site, { lang, path: lang === 'ru' ? '/ru/' : '/', title: `№${o.number}`, canonical: '', type: 'thanks' }, o, { SHIP_T, PAY_T, survey: db.prepare('SELECT * FROM goods_survey WHERE site=? AND number=?').get(req.site.id, o.number) }));
   }));
   app.get(['/search/', '/ru/search/'], only((req, res) => {
     const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk';
@@ -464,13 +516,17 @@ module.exports = function goods(app, C) {
         const variants = base.variants.length ? base.variants : [base];
         const prod = (req.query.v && variants.find((v) => v.sku === req.query.v)) || base;
         const mains = all.filter((x) => x.main && x.sku !== base.sku);
-        const related = (d.related || []).map((s) => mains.find((x) => x.sku === s)).filter(Boolean);
+        let related = (d.related || []).map((s) => mains.find((x) => x.sku === s)).filter(Boolean);
+        // «З чим поєднувати» без ручного списку: наступний крок рутини (тонер -> сироватка -> крем -> SPF)
+        const steps = (site.cfg.routine || []).map((r) => r.path), si = steps.findIndex((s) => (base.category_path || '').startsWith(s));
+        if (!related.length && si >= 0 && steps[si + 1]) related = mains.filter((x) => (x.category_path || '').startsWith(steps[si + 1])).slice(0, 8);
+        const catNode = tree(site)[V.langPath(base.category_path || '', 'uk')];
         const similar = mains.filter((x) => x.category_path === base.category_path).slice(0, 8);
         const sameBrand = mains.filter((x) => base.brand && (x.brand || '').toLowerCase() === base.brand.toLowerCase()).slice(0, 8);
         const brandPage = base.brand ? db.prepare("SELECT path FROM pages WHERE site=? AND lang=? AND type='brand' AND json_extract(data,'$.brand')=? COLLATE NOCASE").get(site.id, page.lang, base.brand) : null;
         const h1 = d.h1 || tpl(site, 'h1', base, page.lang);
         const T = { h1, title: d.title || tpl(site, 'title', { ...prod, h1 }, page.lang), description: page.description || tpl(site, 'description', prod, page.lang) };
-        return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, related, similar, sameBrand, brandPath: brandPage && brandPage.path, canMono: monoOn(site, cfgOf(site)), ...X }));
+        return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, related, similar, sameBrand, brandPath: brandPage && brandPage.path, catNode, reviews: reviewsOf(site, base.sku), canMono: monoOn(site, cfgOf(site)), ...X }));
       }
       case 'category': case 'brand': {
         const sel = parseF(req.query.f);
@@ -526,9 +582,9 @@ module.exports = function goods(app, C) {
         const ok = all.filter((x) => x.labels.includes('перевірено на собі'));
         const win = all.filter((x) => has(x, 'Підбірка', 'Зимовий догляд'));
         const winOn = (site.cfg.collections || []).some((c) => c.path === '/momenty/zyma/' && (!c.until || c.until > new Date().toISOString().slice(0, 10)));
-        return res.send(V.homePage(site, page, { checked: ok.slice(0, 4), hits: all.filter((x) => x.labels.includes('хіт')).slice(0, 4), winter: winOn ? win.slice(0, 4) : [], ...X }));
+        return res.send(V.homePage(site, page, { checked: ok.slice(0, 8), hits: all.filter((x) => x.labels.includes('хіт')).slice(0, 8), winter: winOn ? win.slice(0, 8) : [], ...X }));
       }
-      default: return res.send(V.staticPage(site, page));
+      default: return res.send(V.staticPage(site, page, { ...X, canMono: monoOn(site, cfgOf(site)), checked: page.path.endsWith('/pro-nas/') ? allProducts(site, page.lang).filter((p) => p.labels.includes('перевірено на собі')) : [] }));
     }
   }));
 
@@ -573,14 +629,36 @@ module.exports = function goods(app, C) {
   r.get('/api/subscribers', (req, res) => res.json(db.prepare("SELECT number, created_at, name, phone, email FROM orders WHERE site=? AND json_extract(extra,'$.news')=1 ORDER BY number DESC").all(req.site.id)));
   r.get('/api/settings', (req, res) => {
     const tg = J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:tg:' + req.site.id) || {}).v, {});
-    res.json({ legal: { ...(req.site.cfg.legal || {}), ...J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:legal:' + req.site.id) || {}).v, {}) }, npKey: !!np.key(req.site.id), tg: { chat: tg.chat || '', token: !!tg.token }, mono: !!require('../settings').monoToken(req.site.id) });
+    res.json({ legal: { ...(req.site.cfg.legal || {}), ...J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:legal:' + req.site.id) || {}).v, {}) }, npKey: !!np.key(req.site.id), tg: { chat: tg.chat || '', token: !!tg.token }, mono: !!require('../settings').monoToken(req.site.id), surveyEmail: (J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:survey:' + req.site.id) || {}).v, {}).email || '') });
   });
   r.put('/api/settings', (req, res) => {
     const b = req.body || {}, kv = db.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v');
     if (typeof b.npKey === 'string') { if (b.npKey.trim()) kv.run('np:key:' + req.site.id, b.npKey.trim()); else db.prepare('DELETE FROM kv WHERE k=?').run('np:key:' + req.site.id); }
     if (b.legal && typeof b.legal === 'object') { const L = {}; for (const k of ['fop', 'ipn', 'address', 'email', 'city', 'date', 'telegram']) if (typeof b.legal[k] === 'string') L[k] = b.legal[k].slice(0, 200); kv.run('goods:legal:' + req.site.id, JSON.stringify(L)); }
+    if (typeof b.surveyEmail === 'string') kv.run('goods:survey:' + req.site.id, JSON.stringify({ email: b.surveyEmail.trim().slice(0, 120) }));
     if (b.tg) { const cur = J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:tg:' + req.site.id) || {}).v, {}); kv.run('goods:tg:' + req.site.id, JSON.stringify({ token: b.tg.token || cur.token || '', chat: b.tg.chat !== undefined ? String(b.tg.chat) : cur.chat || '' })); }
     res.json({ ok: true });
+  });
+  // відгуки покупців: модерація
+  r.get('/api/reviews', (req, res) => res.json(db.prepare('SELECT r.*, p.name_uk AS name, p.brand FROM goods_reviews r LEFT JOIN products p ON p.site=r.site AND p.sku=r.sku WHERE r.site=? ORDER BY r.approved, r.created_at DESC LIMIT 500').all(req.site.id)));
+  r.patch('/api/reviews/:id', (req, res) => { db.prepare('UPDATE goods_reviews SET approved=? WHERE site=? AND id=?').run(req.body && req.body.approved ? 1 : 0, req.site.id, +req.params.id); res.json({ ok: true }); });
+  r.delete('/api/reviews/:id', (req, res) => { db.prepare('DELETE FROM goods_reviews WHERE site=? AND id=?').run(req.site.id, +req.params.id); res.json({ ok: true }); });
+  // опитування «Як тобі наш сайт?»: фільтр за оцінкою й датами, середня за період, CSV
+  const surveyRows = (req) => {
+    const q = req.query, w = ['site=@site'], a = { site: req.site.id };
+    if (+q.rating) { w.push('rating=@rating'); a.rating = +q.rating; }
+    if (q.from) { w.push('created_at>=@from'); a.from = Date.parse(q.from) || 0; }
+    if (q.to) { w.push('created_at<@to'); a.to = (Date.parse(q.to) || 0) + 864e5; }
+    return db.prepare(`SELECT number, rating, comment, device, lang, created_at FROM goods_survey WHERE ${w.join(' AND ')} ORDER BY created_at DESC LIMIT 5000`).all(a);
+  };
+  r.get('/api/survey', (req, res) => {
+    const rows = surveyRows(req), avg = rows.length ? Math.round(rows.reduce((x, r2) => x + r2.rating, 0) / rows.length * 100) / 100 : null;
+    res.json({ rows, avg, email: (J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:survey:' + req.site.id) || {}).v, {}).email || '') });
+  });
+  r.get('/api/survey.csv', (req, res) => {
+    const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="survey.csv"');
+    res.send('\ufeff' + ['number,rating,comment,device,lang,date', ...surveyRows(req).map((r2) => [r2.number, r2.rating, q(r2.comment), r2.device, r2.lang, new Date(r2.created_at).toISOString()].join(','))].join('\n'));
   });
   r.get('/api/promo', (req, res) => res.json(db.prepare('SELECT code, percent, skus, expires, max_uses, uses FROM promo_codes WHERE site=? AND active=1 ORDER BY code').all(req.site.id)));
   r.post('/api/promo', (req, res) => {

@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters button{border:1.5px solid #20251b;background:none;border-radius:99px;padding:5px 12px;cursor:pointer}.filters .on{background:#20251b;color:#fff}
 #login{max-width:340px;margin:80px auto}#login input{width:100%;box-sizing:border-box;margin:8px 0}.ok{color:#4e7a2c}
 </style></head><body>
-<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
+<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Опитування</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
 <main id="app"></main>
 <script>
 var app = document.getElementById('app'), ST = {}, tab = 'orders', filter = '';
@@ -71,16 +71,40 @@ function subs() {
     app.innerHTML = '<p class="muted">Покупці, які поставили галочку «Хочу отримувати новинки» при замовленні.</p><table><tr><th>Замовлення</th><th>Імʼя</th><th>Телефон</th><th>E-mail</th></tr>' + list.map(function (x) { return '<tr><td>' + x.number + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.phone) + '</td><td>' + esc(x.email || '') + '</td></tr>'; }).join('') + '</table>';
   }).catch(function () {});
 }
+// відгуки покупців: нові спершу, «Показати» = на сайті
+function reviews() {
+  api('/reviews').then(function (list) {
+    app.innerHTML = '<p class="muted">Відгуки з картки товару. На сайті лише ті, що ти показала. Нові зверху.</p>' + (list.length ? '' : '<p class="muted">Відгуків поки немає.</p>') +
+      list.map(function (r) { return '<div class="card"><div class="o-h"><b>' + '★'.repeat(r.rating) + '</b><span class="tag ' + (r.approved ? 'st-delivered">На сайті' : 'st-new">Нове') + '</span><span class="muted">' + new Date(r.created_at).toLocaleString('uk-UA') + '</span></div><p><b>' + esc(r.author || 'Без імені') + '</b>' + (r.skin ? ' · шкіра: ' + esc(r.skin.toLowerCase()) : '') + ' · ' + esc((r.brand || '') + ' ' + (r.name || r.sku)) + '</p><p>' + esc(r.text) + '</p><div class="row">' + (r.approved ? '<button class="b" data-rva="' + r.id + '" data-v="0">Сховати</button>' : '<button class="b" data-rva="' + r.id + '" data-v="1">Показати</button>') + '<button class="b" data-rvd="' + r.id + '">Видалити</button></div></div>'; }).join('');
+  }).catch(function () {});
+}
+// опитування на «Дякуємо»: фільтр за оцінкою й датами, середня за період, CSV, посилання на замовлення
+var SV = { rating: '', from: '', to: '' };
+function survey() {
+  var q = Object.keys(SV).filter(function (k) { return SV[k]; }).map(function (k) { return k + '=' + encodeURIComponent(SV[k]); }).join('&');
+  api('/survey' + (q ? '?' + q : '')).then(function (j) {
+    app.innerHTML = '<div class="card"><div class="row"><select id="svR"><option value="">Усі оцінки</option>' + [5, 4, 3, 2, 1].map(function (n) { return '<option' + (String(n) === SV.rating ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select><input type="date" id="svF" value="' + SV.from + '"><input type="date" id="svT" value="' + SV.to + '"><button class="b" id="svGo">Показати</button><a class="b" href="/admin/goods/api/survey.csv' + (q ? '?' + q : '') + '">CSV</a></div>' +
+      '<p>Відповідей: <b>' + j.rows.length + '</b>' + (j.avg != null ? ' · середня оцінка: <b>' + String(j.avg).replace('.', ',') + '</b>' : '') + '</p></div>' +
+      '<table><tr><th>Дата</th><th>Замовлення</th><th>Оцінка</th><th>Коментар</th><th>Пристрій</th><th>Мова</th></tr>' + j.rows.map(function (r) { return '<tr><td>' + new Date(r.created_at).toLocaleString('uk-UA') + '</td><td><a href="#' + r.number + '" data-ord="' + r.number + '">№' + r.number + '</a></td><td><b>' + r.rating + '</b></td><td>' + esc(r.comment || '') + '</td><td>' + (r.device === 'phone' ? 'телефон' : 'компʼютер') + '</td><td>' + esc(r.lang) + '</td></tr>'; }).join('') + '</table>' +
+      '<div class="card"><b>Лист при оцінці 1–2</b><p class="muted">Куди надсилати оцінки 1–2 з коментарем. Лист піде, коли буде налаштовано відправника пошти; до того він лежить чернеткою в журналі.</p><div class="row"><input id="svE" type="email" placeholder="e-mail" value="' + esc(j.email) + '"><button class="b" id="svES">Зберегти</button></div></div>';
+    document.getElementById('svGo').onclick = function () { SV = { rating: document.getElementById('svR').value, from: document.getElementById('svF').value, to: document.getElementById('svT').value }; survey(); };
+    document.getElementById('svES').onclick = function () { api('/settings', { method: 'PUT', body: { surveyEmail: document.getElementById('svE').value } }).then(survey); };
+  }).catch(function () {});
+}
 function confirmDel(t) { if (t.dataset.sure) return true; t.dataset.sure = 1; t.textContent = 'Точно видалити?'; return false; }
-function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, settings: settings })[tab](); }
+function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, settings: settings })[tab](); }
 document.addEventListener('click', function (e) {
   var t = e.target;
   if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); show(); }
   if (t.dataset.f !== undefined && t.closest('.filters')) { filter = t.dataset.f; orders(); }
   if (t.dataset.save) { var n = t.dataset.save; api('/orders/' + n, { method: 'PATCH', body: { status: document.querySelector('[data-st="' + n + '"]').value, ttn: document.querySelector('[data-ttn="' + n + '"]').value } }).then(orders); }
+  if (t.dataset.rva) api('/reviews/' + t.dataset.rva, { method: 'PATCH', body: { approved: t.dataset.v === '1' } }).then(reviews);
+  if (t.dataset.rvd && confirmDel(t)) api('/reviews/' + t.dataset.rvd, { method: 'DELETE' }).then(reviews);
+  if (t.dataset.ord) { tab = 'orders'; filter = ''; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === 'orders'); }); orders(); }
   if (t.dataset.pcd && confirmDel(t)) api('/promo/' + encodeURIComponent(t.dataset.pcd), { method: 'DELETE' }).then(promo);
   if (t.dataset.track) { var tn = t.dataset.track; api('/orders/' + tn + '/track').then(function (r) { document.getElementById('t' + tn).textContent = r ? r.text + (r.date ? ' · ' + r.date : '') : 'потрібен ключ НП'; }); }
   if (t.dataset.sku) { var tr = t.closest('tr'), body = {}; tr.querySelectorAll('[data-k]').forEach(function (i) { body[i.dataset.k] = i.value; }); api('/stock/' + encodeURIComponent(t.dataset.sku), { method: 'PATCH', body: body }).then(function () { t.textContent = '✓'; setTimeout(function () { t.textContent = 'OK'; }, 1200); }); }
 });
+if (location.hash === '#reviews') { tab = 'reviews'; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === 'reviews'); }); }
 show();
 </script></body></html>

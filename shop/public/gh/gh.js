@@ -67,11 +67,29 @@
     fly.className = 'fly' + (m ? ' sheet' : '');
     price().then(function (r) {
       var lines = m && added ? r.lines.filter(function (l) { return l.article === added; }) : r.lines;
-      fly.innerHTML = '<div class="fly-b" role="dialog" aria-modal="true"><div class="fly-h"><b>' + (m ? T('Додано в кошик', 'Добавлено в корзину') : T('Кошик', 'Корзина') + ' <small>' + count() + '</small>') + '</b><button type="button" data-fly-x aria-label="close">' + X + '</button></div>' +
-        '<div class="free" data-free><p data-free-t></p><i><b></b></i></div><div class="fly-l">' + (r.lines.length ? lines.map(function (l) { return lineHtml(l); }).join('') : '<p class="muted">' + T('Кошик поки порожній', 'Корзина пока пуста') + '</p>') + '</div>' +
-        (r.lines.length ? '<div class="fly-f"><div class="tot"><b>' + T('Разом', 'Итого') + '</b><b>' + money(r.total) + '</b></div><a class="btn btn-k btn-w" href="' + pre + '/cart/">' + T('Оформити замовлення', 'Оформить заказ') + '</a>' + (m ? '<button type="button" class="btn btn-o btn-w" data-fly-x>' + T('Продовжити покупки', 'Продолжить покупки') + '</button>' : '') + '</div>' : '') + '</div>';
+      var empty = !r.lines.length, left = r.freeLeft;
+      var head = '<div class="fly-h">' + (m ? '<span class="fly-hd" aria-hidden="true"></span>' : '') + '<b>' + (m && added && !empty ? T('Додано в кошик', 'Добавлено в корзину') : T('Кошик', 'Корзина') + (empty ? '' : ' <small>' + count() + '</small>')) + '</b><button type="button" data-fly-x aria-label="close">' + X + '</button></div>';
+      // порожній кошик: той самий заголовок, текст і кнопка, що на сторінці кошика
+      if (empty) {
+        fly.innerHTML = '<div class="fly-b" role="dialog" aria-modal="true">' + head + '<div class="fly-0"><span class="em-ic"><svg class="i" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><h2>' + T('Тут поки <em>порожньо</em>', 'Тут пока <em>пусто</em>') + '</h2><p>' + T('Не знаєш, з чого почати? Обери, що турбує шкіру, і ми підкажемо засоби.', 'Не знаешь, с чего начать? Выбери, что беспокоит кожу, и мы подскажем средства.') + '</p><a class="btn btn-k" href="' + pre + '/kataloh/">' + T('До каталогу', 'В каталог') + '</a></div></div>';
+        fly.hidden = false; document.body.classList.add('fly-on'); return;
+      }
+      var recH = left > 500 ? T('Добери до безкоштовної доставки', 'Добери до бесплатной доставки') : left > 0 ? T('Додай до безкоштовної доставки', 'Добавь до бесплатной доставки') : T('Ще трохи для себе', 'Ещё немного для себя');
+      var from = r.freeFrom || S.freeFrom || 2000;
+      fly.innerHTML = '<div class="fly-b" role="dialog" aria-modal="true">' + head + '<div class="fly-s">' +
+        '<div class="fly-l">' + lines.map(function (l) { return lineHtml(l); }).join('') + '</div>' +
+        '<div class="free" data-free><p data-free-t></p><svg class="i fi-t" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/></svg><svg class="i fi-c" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><i><b></b></i></div>' +
+        '<div class="fly-rec" data-fly-rec hidden><b class="fr-h">' + recH + '</b><div class="fr-l"></div></div></div>' +
+        '<div class="fly-f">' + (m ? '' : '<div class="tot"><b>' + T('Разом', 'Итого') + '</b><b>' + money(r.total) + '</b></div><p class="fly-n">' + T('Доставка за тарифом Нової Пошти, безкоштовно від ', 'Доставка по тарифу Новой Почты, бесплатно от ') + money(from) + '</p>') +
+        '<a class="btn btn-k btn-w" href="' + pre + '/cart/">' + T('Перейти в кошик', 'Перейти в корзину') + '</a><button type="button" class="btn btn-o btn-w" data-fly-x>' + T('Продовжити покупки', 'Продолжить покупки') + '</button></div></div>';
       freeBar(fly.querySelector('[data-free]'), r);
       fly.hidden = false; document.body.classList.add('fly-on');
+      // 3 рекомендації: що вже в кошику, не показуємо; «+» додає без переходу
+      fetch('/api/goods/recs?lang=' + lang + '&left=' + Math.max(0, left) + '&skus=' + encodeURIComponent(r.lines.map(function (l) { return l.article; }).join(','))).then(function (x) { return x.json(); }).then(function (list) {
+        var box = fly.querySelector('[data-fly-rec]'); if (!box || !list.length) return;
+        box.querySelector('.fr-l').innerHTML = list.map(function (p) { return '<div class="fr"><a class="fr-i" href="' + esc(p.path) + '">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : '<span class="ph"></span>') + '</a><a class="fr-t" href="' + esc(p.path) + '"><small>' + esc(p.brand || '') + '</small>' + esc(p.name) + '</a><b>' + money(p.price) + '</b><button type="button" class="fr-a" data-rec="' + esc(p.sku) + '" data-price="' + p.price + '" aria-label="' + T('Додати в кошик', 'В корзину') + '">+</button></div>'; }).join('');
+        box.hidden = false;
+      }).catch(function () {});
     }).catch(function () { alertBox(); });
   }
   function flyClose() { if (fly) { fly.hidden = true; document.body.classList.remove('fly-on'); } }
@@ -79,6 +97,8 @@
     if (e.target === fly || e.target.closest('[data-fly-x]')) return flyClose();
     var d = e.target.closest('[data-del]'); if (d) { remove(d.getAttribute('data-del')); return flyOpen(); }
     var q = e.target.closest('[data-lq]'); if (q) { changeQty(q.getAttribute('data-lq'), +q.getAttribute('data-d')); return flyOpen(mobile() ? q.getAttribute('data-lq') : null); }
+    var rc = e.target.closest('[data-rec]');
+    if (rc) { var c = cart(), k = rc.getAttribute('data-rec'), f = c.find(function (i) { return i.sku === k; }); if (f) f.qty += 1; else c.push({ sku: k, qty: 1 }); save(c); var pr = +rc.getAttribute('data-price') || 0; ev('add_to_cart', { currency: 'UAH', value: pr, items: [{ item_id: k, quantity: 1, price: pr }] }); px('AddToCart', { content_ids: [k], content_type: 'product', value: pr, currency: 'UAH' }); return flyOpen(mobile() ? k : null); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { flyClose(); var o = $('.has-mm.open'); if (o) o.classList.remove('open'); } });
 
@@ -322,5 +342,58 @@
   }); });
   // маска-бар: перемикач типу шкіри (варіанти й ціни зʼявляться разом із цінами)
   $$('[data-mb-type]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); $$('[data-mb-type]').forEach(function (x) { x.classList.toggle('on', x === a); }); }); });
+  // ---------- правки Лени, ч. 2 ----------
+  // смужка прогресу під горизонтальними стрічками карток (HomeM: «Перевірено», «Хіти», «Зимовий догляд»)
+  $$('.sbar').forEach(function (bar) {
+    var g = bar.previousElementSibling, i = bar.firstChild; if (!g || !i) return;
+    var upd = function () { var w = g.scrollWidth || 1, v = g.clientWidth / w; bar.style.visibility = v >= 0.99 ? 'hidden' : ''; i.style.width = Math.max(12, v * 100) + '%'; i.style.marginLeft = (g.scrollLeft / w * 100) + '%'; };
+    g.addEventListener('scroll', upd, { passive: true }); window.addEventListener('resize', upd); upd();
+  });
+  // товар: на телефоні вкладки стають акордеоном (відкрито лише «Опис»); точки галереї
+  if (mobile()) $$('.pp-d').forEach(function (d, i) { d.open = i === 0; });
+  var dots = $$('.pp-dots i');
+  if (swp && dots.length) swp.addEventListener('scroll', function () { var i = Math.round(swp.scrollLeft / swp.clientWidth); dots.forEach(function (d, j) { d.classList.toggle('on', i === j); }); }, { passive: true });
+  // відгуки: фільтр за типом шкіри, «Усі відгуки», форма (на модерацію)
+  var rv = $('[data-rv]');
+  if (rv) {
+    rv.addEventListener('click', function (e) {
+      var c = e.target.closest('[data-rv-skin]');
+      if (c) { var v = c.getAttribute('data-rv-skin'); $$('[data-rv-skin]', rv).forEach(function (x) { x.classList.toggle('on', x === c); }); $$('.rv', rv).forEach(function (r) { r.hidden = !!v && r.getAttribute('data-skin') !== v; }); return; }
+      var all = e.target.closest('[data-rv-all]');
+      if (all) { $$('[data-rv-more]', rv).forEach(function (r) { r.hidden = false; }); all.hidden = true; return; }
+      if (e.target.closest('[data-rv-open]')) { var f0 = $('[data-rv-form]', rv); f0.hidden = !f0.hidden; if (!f0.hidden) f0.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    });
+    var rf = $('[data-rv-form]', rv);
+    if (rf) rf.addEventListener('submit', function (e) {
+      e.preventDefault(); var b = { lang: lang }; ['sku', 'author', 'skin', 'text', 'website'].forEach(function (k) { b[k] = rf[k].value; }); var r0 = rf.querySelector('[name=rating]:checked'); b.rating = r0 ? +r0.value : 0;
+      var btn = rf.querySelector('button'); btn.disabled = true;
+      post('/api/goods/review', b).then(function () { $$('label, fieldset, button', rf).forEach(function (x) { x.hidden = true; }); rf.querySelector('.rv-ok').hidden = false; ev('review_sent', { item_id: b.sku, rating: b.rating }); }).catch(function () { btn.disabled = false; alertBox(); });
+    });
+  }
+  // «Дякуємо»: опитування «Як тобі наш сайт?» - одна відповідь на замовлення, оцінка зберігається одразу
+  var sv = $('[data-survey]');
+  if (sv) {
+    var sk = 'gh_sv_' + sv.getAttribute('data-n'), done = null; try { done = localStorage.getItem(sk); } catch (e) {}
+    if (done === 'sent' || sv.hasAttribute('data-done')) sv.hidden = true;
+    var sbody = function (x) { var b = { n: +sv.getAttribute('data-n'), token: sv.getAttribute('data-t'), lang: lang, device: mobile() ? 'phone' : 'desktop' }; for (var k in x) b[k] = x[k]; return b; };
+    var rate = 0;
+    $$('[data-rate]', sv).forEach(function (bt) { bt.addEventListener('click', function () {
+      rate = +bt.getAttribute('data-rate');
+      $$('[data-rate]', sv).forEach(function (x) { x.classList.toggle('on', x === bt); });
+      var ta = $('textarea', sv); ta.placeholder = rate <= 3 ? T('Що завадило? Напиши, ми виправимо', 'Что помешало? Напиши, мы исправим') : T('Що сподобалось або що додати?', 'Что понравилось или что добавить?');
+      $('[data-sv-more]', sv).hidden = false;
+      post('/api/goods/survey', sbody({ rating: rate })).catch(function () {});
+      try { localStorage.setItem(sk, 'rated'); } catch (e) {}
+      ev('thankyou_rating', { rating: rate, order: sv.getAttribute('data-n') });
+    }); });
+    var sf = $('[data-sv-send]', sv);
+    if (sf) sf.addEventListener('click', function () {
+      if (!rate) return; sf.disabled = true;
+      post('/api/goods/survey', sbody({ rating: rate, comment: $('textarea', sv).value })).then(function () {
+        sv.innerHTML = '<p class="sv-ok">' + T('Дякуємо! Ми читаємо кожен відгук.', 'Спасибо! Мы читаем каждый отзыв.') + '</p>';
+        try { localStorage.setItem(sk, 'sent'); } catch (e) {}
+      }).catch(function () { sf.disabled = false; });
+    });
+  }
   count();
 })();
