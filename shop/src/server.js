@@ -148,7 +148,7 @@ function priceCart(site, items, promo, lang, email) {
     const p = productRow(site, String(it.sku), lang);
     if (!p || !p.in_stock) continue;
     const qty = Math.max(1, Math.min(99, parseInt(it.qty, 10) || 1));
-    lines.push({ article: p.sku, title: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, qty, price: p.price, path: p.path, image: J(p.images, [])[0] || '', manual: p.delivery === 'manual' });
+    lines.push({ article: p.sku, title: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, qty, price: p.price, path: p.path, image: J(p.images, [])[0] || '', manual: p.delivery === 'manual' || require('./stock').out(site, p.sku, qty) });
   }
   const sum = lines.reduce((a, l) => a + l.price * l.qty, 0);
   let discount = 0, code = null, promoErr = null;

@@ -243,7 +243,7 @@ function productPage(site, page, prod, reviews, related, siblings = [], bundles 
   const st = J(prod.stickers, []);
   const abs = (u) => (u && u.startsWith('/') ? `https://${site.domain}${u}` : u);
   const rating = reviews.length ? (reviews.reduce((a, r) => a + (r.rating || 5), 0) / reviews.length).toFixed(1) : null;
-  const manual = prod.delivery === 'manual';
+  const manual = prod.delivery === 'manual' || require('./stock').out(site, prod.sku);
   const guarantee = (site.cfg.guarantee || {})[lang] || (site.cfg.guarantee || {}).uk;
   const shown = 5;
   const until = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);

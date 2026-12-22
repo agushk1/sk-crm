@@ -98,7 +98,7 @@ module.exports = function (app, C) {
     const paid = isPaid(o) || !!(d && (d.paid || d.issued));
     const issued = o.status === 'issued' || !!(d && d.issued);
     const st = settings.get(site.id);
-    const items = J(o.items, []).map((i) => { const p = prodBySku(site, i.article); return { title: i.title, qty: i.qty, manual: !p || p.delivery === 'manual' }; });
+    const items = J(o.items, []).map((i) => { const p = prodBySku(site, i.article); return { title: i.title, qty: i.qty, manual: !p || p.delivery === 'manual' || require('./stock').out(site, i.article, i.qty || 1) }; });
     // ручна видача: товар ручний, бот позначив «вручну» (немає вільного ключа) або оплачено >5 хв, а ключа ще нема - чесно кажемо, без вічної смуги
     const late = paid && !issued && Date.now() - (o.paid_at || o.created_at) > 5 * 60e3;
     const manual = items.some((i) => i.manual) || !!(d && /вручн|manual/i.test(d.status || '')) || late;
