@@ -244,6 +244,8 @@ function productPage(site, page, prod, reviews, related, siblings = [], bundles 
   const abs = (u) => (u && u.startsWith('/') ? `https://${site.domain}${u}` : u);
   const rating = reviews.length ? (reviews.reduce((a, r) => a + (r.rating || 5), 0) / reviews.length).toFixed(1) : null;
   const manual = prod.delivery === 'manual' || require('./stock').out(site, prod.sku);
+  const allRev = x.allRev && x.allRev.n ? x.allRev : null, allAvg = allRev ? (Math.round(allRev.a * 10) / 10).toFixed(1).replace('.', ',') : '';
+  const latest = allRev && (x.latestRev || []).length ? `<div class="trust-rv"><div class="tr-h">${stars(allRev.a)}<span>${allAvg} ${ru ? 'из' : 'з'} 5 · ${allRev.n} ${ru ? plural(allRev.n, 'отзыв', 'отзыва', 'отзывов') + ' о' : plural(allRev.n, 'відгук', 'відгуки', 'відгуків') + ' про'} ${esc(site.name)}</span></div>${x.latestRev.map((r) => `<div class="tr-i"><b>${esc(r.author)}</b>${esc(String(r.text || '').slice(0, 160))}</div>`).join('')}<a href="${reviews.length >= 2 ? '#reviews' : (ru ? '/ru' : '') + '/store-reviews/'}">${ru ? 'Все отзывы' : 'Всі відгуки'}</a></div>` : '';
   const guarantee = (site.cfg.guarantee || {})[lang] || (site.cfg.guarantee || {}).uk;
   const shown = 5;
   const until = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
@@ -251,7 +253,7 @@ function productPage(site, page, prod, reviews, related, siblings = [], bundles 
 <div class="product" itemscope itemtype="https://schema.org/Product">
 <section class="grp product-header">${crumbs(page)}
 <div class="ph-row"><h1 itemprop="name">${esc(page.h1)}</h1><div class="sku"><span>${L.sku}</span>${esc(prod.sku)}</div></div>
-<div class="ph-meta">${prod.in_stock ? `<span class="ok">${L.inStock}</span>` : `<span class="no">${L.outOfStock}</span>`}${rating ? `<a class="ph-rate" href="#reviews">${stars(rating)}<span>${L.reviewsN(reviews.length)}</span></a>` : ''}</div>
+<div class="ph-meta">${prod.in_stock ? `<span class="ok">${L.inStock}</span>` : `<span class="no">${L.outOfStock}</span>`}${rating ? `<a class="ph-rate" href="#reviews">${stars(rating)}<span>${L.reviewsN(reviews.length)}</span></a>` : ''}${allRev && reviews.length < 3 ? `<a class="ph-rate ph-all" href="${ru ? '/ru' : ''}/store-reviews/">${stars(allRev.a)}<span>${allAvg} · ${allRev.n} ${ru ? plural(allRev.n, 'отзыв', 'отзыва', 'отзывов') + ' о' : plural(allRev.n, 'відгук', 'відгуки', 'відгуків') + ' про'} ${esc(site.name)}</span></a>` : ''}</div>
 <meta itemprop="sku" content="${esc(prod.sku)}"><meta itemprop="mpn" content="no-content">
 ${d.category ? `<meta itemprop="category" content="${esc(d.category)}">` : ''}
 ${prod.brand ? `<div itemprop="brand" itemscope itemtype="https://schema.org/Brand"><meta itemprop="name" content="${esc(prod.brand)}"></div>` : ''}
@@ -279,7 +281,7 @@ ${prod.in_stock && site.cfg.promoBanner ? `<div class="m-promo"><span>−10% ${r
 ${prod.in_stock && x.subPrice ? `<div class="sub-opt"><label><input type="radio" name="buymode" value="once" checked><span><b>${ru ? 'Разовая покупка' : 'Разова покупка'}</b><em>${money(prod.price)}</em></span></label><label><input type="radio" name="buymode" value="sub"><span><b>${ru ? 'Подписка с автопродлением' : 'Підписка з автопродовженням'} <i class="save">−${x.subDiscount}%</i></b><em>${money(x.subPrice)} / ${esc(x.subLabel)}</em><small>${ru ? 'Списывается автоматически, отменить можно в любой момент' : 'Списується автоматично, скасувати можна будь-коли'}</small></span></label></div>` : ''}
 ${prod.in_stock ? `<div class="buy-row"><div class="qty"><button type="button" data-q="-1" aria-label="-">−</button><input value="1" inputmode="numeric" data-qty aria-label="qty"><button type="button" data-q="1" aria-label="+">+</button></div><button class="btn btn-lg" data-add="${esc(prod.sku)}" data-with-qty>${L.addToCart}</button></div>
 <button type="button" class="btn-1c" data-quick="${esc(prod.sku)}">${ic('mobile')}<span>${ru ? 'Купить в 1 клик' : 'Купити в 1 клік'}<small>Apple Pay · Google Pay · ${ru ? 'карта' : 'картка'}</small></span></button>` : `<p class="no">${L.outOfStock}</p><form class="watch" data-watch="${esc(prod.sku)}"><b>${ru ? 'Сообщить, когда появится' : 'Повідомити, коли з’явиться'}</b><div><input type="email" name="email" required placeholder="E-mail" aria-label="E-mail"><button class="btn">${ru ? 'Сообщить' : 'Повідомити'}</button></div></form>`}
-${guarantee ? `<div class="guarantee">${guarantee.replace('{DELIVERY}', manual ? (ru ? 'Выдача вручную: 15-60 минут, ночью - утром' : 'Видача вручну: 15-60 хвилин, уночі - зранку') : (ru ? 'Ключ на e-mail до 5 минут' : 'Ключ на e-mail до 5 хвилин'))}</div>` : ''}
+${latest}${guarantee ? `<div class="guarantee">${guarantee.replace('{DELIVERY}', manual ? (ru ? 'Выдача вручную: 15-60 минут, ночью - утром' : 'Видача вручну: 15-60 хвилин, уночі - зранку') : (ru ? 'Ключ на e-mail до 5 минут' : 'Ключ на e-mail до 5 хвилин'))}</div>` : ''}
 ${bundlesBox(bundles, lang)}
 </section>
 ${(d.features || []).length ? `<section class="grp p-feat"><h2 class="grp-h">${L.features}</h2><table class="features">${d.features.map((r) => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></section>` : ''}

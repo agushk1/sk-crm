@@ -385,6 +385,11 @@ app.get(/.*/, (req, res, next) => {
       const st = require('./settings').get(site.id);
       const SUBL = { '1m': lang === 'ru' ? 'месяц' : 'місяць', '3m': lang === 'ru' ? '3 месяца' : '3 місяці', '6m': lang === 'ru' ? '6 месяцев' : '6 місяців', '1y': lang === 'ru' ? 'год' : 'рік' };
       const x = prod.sub_interval && st.subDiscount >= 0 ? { subPrice: require('./extra').discounted(prod.price, st.subDiscount), subDiscount: st.subDiscount, subLabel: SUBL[prod.sub_interval] || prod.sub_interval } : {};
+      // 22.12 (Вадим): загальна оцінка і свіжі відгуки біля кнопок - лише SK; у розмітку товару для Google не йде
+      if (site.id === 'sk') {
+        x.allRev = db.prepare('SELECT count(*) n, avg(COALESCE(rating,5)) a FROM reviews WHERE site=? AND approved=1').get(site.id);
+        x.latestRev = reviews.length >= 2 ? reviews.slice(0, 2) : db.prepare('SELECT * FROM reviews WHERE site=? AND sku IS NULL AND approved=1 ORDER BY created_at DESC LIMIT 2').all(site.id);
+      }
       return res.send(R.productPage(site, page, prod, reviews, related, siblings, bundlesFor(site, page), x));
     }
     case 'category': {

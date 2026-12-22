@@ -455,3 +455,10 @@ a:hover>.circ{border-color:#3a3691}
 .skc__ok a{display:inline-block;margin-top:10px;background:#229ED9;color:#fff;font-weight:700;padding:9px 14px;border-radius:7px}
 .skc__hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 @media (max-width:768px){.skc{padding:16px 14px}.skc__steps,.skc__grid{grid-template-columns:1fr}.skc h2{font-size:19px}}
+
+/* 22.12 відгуки біля кнопок купівлі (SK) */
+.ph-all span{color:var(--muted)}
+.trust-rv{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0;background:#fff}
+.trust-rv .tr-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-weight:700;font-size:15px;margin-bottom:6px}
+.trust-rv .tr-i{font-size:14px;line-height:1.4;padding:8px 0;border-top:1px solid var(--line)}.trust-rv .tr-i b{display:block;font-size:13px}
+.trust-rv a{font-weight:700;font-size:14px}
