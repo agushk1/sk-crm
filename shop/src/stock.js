@@ -8,7 +8,9 @@ async function refresh(site) {
   if (Date.now() - c.at < 5 * 60e3) return;
   c.at = Date.now();
   try {
-    const r = await fetch(ep + (ep.includes('?') ? '&' : '?') + 't=stock&site=' + site.id.toUpperCase(), { signal: AbortSignal.timeout(15000) });
+    // усі товари з автовидачею, щоб бот порахував і комплекти/пакети за частинами
+    const skus = require('./db').db.prepare("SELECT sku FROM products WHERE site=? AND in_stock=1 AND COALESCE(delivery,'auto')<>'manual'").all(site.id).map((x) => x.sku);
+    const r = await fetch(ep + (ep.includes('?') ? '&' : '?') + 't=stock&site=' + site.id.toUpperCase() + (skus.length ? '&a=' + encodeURIComponent(skus.join(',')) : ''), { signal: AbortSignal.timeout(20000) });
     const j = await r.json();
     c.map = j && j.ok && j.items && typeof j.items === 'object' ? j.items : null; // помилка - як звичайна автовидача
   } catch { /* бот ще не вміє - мовчки ігноруємо */ }
