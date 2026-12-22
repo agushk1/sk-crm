@@ -16,8 +16,10 @@ module.exports = function viberRoutes(app) {
   app.post('/hooks/viber', (req, res) => {
     if (req.query.key !== process.env.HOOK_KEY) return res.sendStatus(403);
     const m = parseIncoming(req.body);
+    const f = req.body && req.body.file;
+    const files = f && f.data ? [require('../media').save('viber', f.name || 'photo.jpg', Buffer.from(String(f.data), 'base64'))].filter(Boolean) : [];
     if (m.phone && m.text) hub.ingest('viber', m.phone, { id: m.phone, phone: m.phone, name: m.name },
-      { direction: m.out ? 'out' : 'in', text: m.text, externalId: m.id, author: m.out ? 'телефон/Viber' : m.name });
+      { direction: m.out ? 'out' : 'in', text: m.text, externalId: m.id, author: m.out ? 'телефон/Viber' : m.name, meta: files.length ? { files } : undefined });
     res.json({ ok: true });
   });
   if (!cfg.get('VIBER_SEND_URL')) {

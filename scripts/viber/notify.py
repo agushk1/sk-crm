@@ -17,6 +17,21 @@ def post(d):
         urllib.request.urlopen(r, timeout=10).read()
     except Exception as e: log('post error', e)
 
+MEDIA = __import__('re').compile(r'^(photo|video|file|image|фото|відео|файл)', __import__('re').I)
+DL = os.path.expanduser('~/Documents/ViberDownloads')
+
+def attach(d):
+    # Viber сам зберігає отримані фото в ~/Documents/ViberDownloads - беремо найсвіжіший файл за останні 30 с
+    try:
+        import base64, glob
+        fs = [f for f in glob.glob(DL + '/*') if os.path.isfile(f) and time.time() - os.path.getmtime(f) < 30 and os.path.getsize(f) < 15e6]
+        if fs:
+            f = max(fs, key=os.path.getmtime)
+            d['file'] = {'name': os.path.basename(f)[-40:], 'data': base64.b64encode(open(f, 'rb').read()).decode()}
+            log('attach', os.path.basename(f), os.path.getsize(f))
+    except Exception as e: log('attach error', e)
+    return d
+
 class Notifications(dbus.service.Object):
     def __init__(self, bus):
         self.n = 0
@@ -33,7 +48,11 @@ class Notifications(dbus.service.Object):
         log('notify', json.dumps({'app': str(app), 'summary': str(summary), 'len': len(body), 'hints': [str(k) for k in hints.keys()]}, ensure_ascii=False))
         name, text = str(summary).strip(), str(body).strip()
         if name and text:
-            post({'phone': name, 'name': name, 'text': text, 'id': 'n%d-%d' % (int(time.time() * 1000), self.n), 'via': 'desktop'})
+            d = {'phone': name, 'name': name, 'text': text, 'id': 'n%d-%d' % (int(time.time() * 1000), self.n), 'via': 'desktop'}
+            if MEDIA.search(text):
+                GLib.timeout_add(2500, lambda: (post(attach(d)), False)[1])
+            else:
+                post(d)
         return self.n
 
 dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)

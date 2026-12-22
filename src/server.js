@@ -6,6 +6,7 @@ const db = require('./db');
 const hub = require('./hub');
 
 const app = express();
+app.use('/hooks/viber', express.json({ limit: '25mb' })); // фото з Viber Desktop
 app.use(express.json({ limit: '2mb' }));
 
 // ---- вхід паролем (CRM_PASSWORD), кука на 30 днів
