@@ -18,6 +18,8 @@ async function ocr(x, y, w, h) {
     let out = ''; p.stdout.on('data', d => out += d); p.on('close', () => ok(out)); p.on('error', no); p.stdin.end(img);
   });
 }
+const LAT = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', i: 'і', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', u: 'и', x: 'х', y: 'у' };
+const fold = s => norm(s).replace(/[a-z]/g, ch => LAT[ch] || ch);
 const norm = s => String(s || '').toLowerCase().replace(/[^a-zа-яіїєґ0-9]/gi, '');
 
 // Після відправки - закрити пошук і відкрити закріплений чат ChatGPT, щоб чат клієнта не лишався відкритим
@@ -52,14 +54,15 @@ async function openChat(conv, lastIn) {
   const second = norm(await ocr(275, 290, 220, 30));
   if (second && second.includes(norm(name).slice(0, 4))) {
     // Кілька чатів з таким ім'ям: шукаємо в загальному списку (свіжі зверху) рядок з цим ім'ям І текстом останнього повідомлення клієнта
-    const key = norm(clean(lastIn)).slice(0, 12);
-    if (key.length < 5) throw new Error(`у Viber кілька чатів «${name}» - надішли вручну`);
+    // OCR плутає кирилицю з латиницею («Bu рекламуєте») - зводимо схожі літери і шукаємо хоч одне довге слово з повідомлення
+    const words = clean(lastIn).split(/\s+/).slice(0, 8).map(fold).filter(w => w.length >= 5);
+    if (!words.length) throw new Error(`у Viber кілька чатів «${name}» - надішли вручну`);
     await xdo('key', 'ctrl+a'); await xdo('key', 'BackSpace'); await sleep(300); await xdo('key', 'Escape'); await sleep(700);
     let hit = null;
     for (let i = 0; i < 8 && !hit; i++) {
       const y = 257 + 73 * i;
       const nm = norm(await ocr(275, y - 12, 160, 26)), pv = norm(await ocr(275, y + 8, 215, 42));
-      if (nm.includes(norm(name).slice(0, 4)) && pv.includes(key.slice(0, 8))) hit = y + 20;
+      if (fold(nm).includes(fold(name).slice(0, 4)) && words.some(w => fold(pv).includes(w))) hit = y + 20;
     }
     if (!hit) throw new Error(`у Viber кілька чатів «${name}», серед свіжих не знайшов з текстом «${clean(lastIn).slice(0, 30)}» - надішли вручну`);
     await xdo('mousemove', 360, hit, 'click', 1); await sleep(1800);
