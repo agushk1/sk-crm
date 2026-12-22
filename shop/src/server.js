@@ -178,8 +178,10 @@ app.get('/api/products', (req, res) => {
 const nextNumber = db.transaction((siteId, start) => {
   const k = 'order_seq_' + siteId;
   const cur = db.prepare('SELECT v FROM kv WHERE k=?').get(k);
-  const maxO = db.prepare('SELECT MAX(number) m FROM orders WHERE site=?').get(siteId).m || 0;
-  const n = Math.max(Number(cur?.v || 0), maxO, start || 0) + 1;
+  // лічильник у kv головний (SK продовжує ряд Хорошопу 3101+, хоча в базі вже є 5001); MAX(number) - лише якщо лічильника ще нема
+  let n = (cur ? Number(cur.v) : Math.max(db.prepare('SELECT MAX(number) m FROM orders WHERE site=?').get(siteId).m || 0, start || 0)) + 1;
+  const busy = db.prepare('SELECT 1 FROM orders WHERE site=? AND number=?');
+  while (busy.get(siteId, n)) n++;
   db.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, String(n));
   return n;
 });
