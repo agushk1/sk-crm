@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Замовлення й залишки</title>
+<style>
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f1ec;color:#20251b}
+header{background:#20251b;color:#f4f1ec;padding:12px 20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}header b{margin-right:auto}
+header button{background:none;border:0;color:#bcce93;font:inherit;cursor:pointer;padding:6px 2px}header button.on{color:#fff;border-bottom:2px solid #bcce93}
+main{max-width:1200px;margin:0 auto;padding:20px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.o-h{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}.o-h b{font-size:18px}.muted{color:#6b6f64}.tag{border-radius:99px;padding:2px 10px;font-size:13px;background:#bcce93}
+.st-new,.st-awaiting_payment{background:#f6cad5}.st-cancelled,.st-returned{background:#ddd}.st-shipped{background:#cfe3f5}
+select,input,button.b{font:inherit;border:1.5px solid #ddd8cd;border-radius:8px;padding:6px 10px;background:#fff}button.b{background:#4e7a2c;color:#fff;border-color:#4e7a2c;cursor:pointer}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}td,th{padding:8px 10px;border-bottom:1px solid #eee;text-align:left}td input{width:80px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters button{border:1.5px solid #20251b;background:none;border-radius:99px;padding:5px 12px;cursor:pointer}.filters .on{background:#20251b;color:#fff}
+#login{max-width:340px;margin:80px auto}#login input{width:100%;box-sizing:border-box;margin:8px 0}.ok{color:#4e7a2c}
+</style></head><body>
+<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
+<main id="app"></main>
+<script>
+var app = document.getElementById('app'), ST = {}, tab = 'orders', filter = '';
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+var M = { np_branch: 'НП відділення', np_postomat: 'НП поштомат', np_courier: 'НП курʼєр', ukrposhta: 'Укрпошта', pickup: 'Самовивіз' };
+function api(u, o) { o = o || {}; return fetch('/admin/goods/api' + u, { method: o.method || 'GET', headers: { 'Content-Type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined }).then(function (r) { if (r.status === 401) { login(); throw 0; } return r.json(); }); }
+function login() {
+  app.innerHTML = '<form id="login" class="card"><b>Вхід</b><input type="password" name="pw" placeholder="Пароль адмінки" autocomplete="current-password"><button class="b">Увійти</button><p class="muted" id="le"></p></form>';
+  document.getElementById('login').onsubmit = function (e) { e.preventDefault(); fetch('/admin/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: this.pw.value }) }).then(function (r) { if (r.ok) show(); else document.getElementById('le').textContent = 'Невірний пароль'; }); };
+}
+function orders() {
+  api('/orders' + (filter ? '?status=' + filter : '')).then(function (j) {
+    ST = j.statuses;
+    app.innerHTML = '<div class="filters"><button data-f="" class="' + (filter ? '' : 'on') + '">Усі</button>' + Object.keys(ST).map(function (k) { return '<button data-f="' + k + '" class="' + (filter === k ? 'on' : '') + '">' + ST[k] + '</button>'; }).join('') + '</div>' +
+      (j.orders.length ? '' : '<p class="muted">Замовлень поки немає.</p>') +
+      j.orders.map(function (o) {
+        var s = o.ship || {}, x = o.extra || {};
+        return '<div class="card" id="o' + o.number + '"><div class="o-h"><b>№' + o.number + '</b><span class="tag st-' + o.status + '">' + esc(ST[o.status] || o.status) + '</span><span class="muted">' + new Date(o.created_at).toLocaleString('uk-UA') + '</span><b style="margin-left:auto">' + o.amount + ' ₴</b><span>' + (o.pay === 'mono' ? 'карткою' : 'при отриманні') + '</span></div>' +
+          '<p>' + esc(o.name) + ' · <a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a>' + (o.email ? ' · ' + esc(o.email) : '') + (x.noCall ? ' · <b>не дзвонити</b>' : '') + '<br>' + esc(M[s.method] || s.method) + (s.city ? ': ' + esc(s.city) + ', ' + esc(s.wh || s.address || '') : '') + (s.cost === 0 ? ' · доставка безкоштовна' : '') + '</p>' +
+          '<ul>' + o.items.map(function (i) { return '<li>' + esc(i.title) + ' × ' + i.qty + (i.gift ? ' (подарунок)' : ' · ' + i.price + ' ₴') + ' <span class="muted">' + esc(i.article) + '</span></li>'; }).join('') + '</ul>' +
+          (o.discount ? '<p class="muted">Знижка ' + o.discount + ' ₴ ' + esc(o.promo || '') + '</p>' : '') + (x.skin ? '<p>Пробники: <b>' + esc(x.skin) + '</b></p>' : '') + (o.comment ? '<p>💬 ' + esc(o.comment) + '</p>' : '') +
+          '<div class="row"><select data-st="' + o.number + '">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (k === o.status ? ' selected' : '') + '>' + ST[k] + '</option>'; }).join('') + '</select>' +
+          '<input placeholder="ТТН" value="' + esc(o.ttn || '') + '" data-ttn="' + o.number + '"><button class="b" data-save="' + o.number + '">Зберегти</button>' + (o.ttn ? '<button class="b" data-track="' + o.number + '">Статус НП</button><span class="muted" id="t' + o.number + '">' + esc(o.ship_status || '') + '</span>' : '') + '</div></div>';
+      }).join('');
+    if (location.hash) { var el = document.getElementById('o' + location.hash.slice(1)); if (el) el.scrollIntoView(); }
+  }).catch(function () {});
+}
+function stock() {
+  api('/stock').then(function (list) {
+    app.innerHTML = '<p class="muted">Порожній залишок = не рахуємо (завжди в наявності). 0 = «Очікується» на сайті.</p><table><tr><th>Товар</th><th>Артикул</th><th>Залишок</th><th>Ціна</th><th>Стара ціна</th><th>Собівартість</th><th></th></tr>' +
+      list.map(function (p) { return '<tr><td>' + esc(p.name_uk) + (p.published ? '' : ' <span class="muted">(прихований)</span>') + '<br><span class="muted">' + esc(p.brand || '') + '</span></td><td>' + esc(p.sku) + '</td><td><input data-k="stock" value="' + (p.stock == null ? '' : p.stock) + '"></td><td><input data-k="price" value="' + p.price + '"></td><td><input data-k="old_price" value="' + (p.old_price || '') + '"></td><td><input data-k="cost" value="' + (p.cost || '') + '"></td><td><button class="b" data-sku="' + esc(p.sku) + '">OK</button></td></tr>'; }).join('') + '</table>';
+  }).catch(function () {});
+}
+function settings() {
+  api('/settings').then(function (s) {
+    app.innerHTML = '<div class="card"><b>Нова Пошта</b><p class="muted">Ключ API з кабінету НП (Налаштування → Безпека). Потрібен для статусів ТТН. ' + (s.npKey ? '<span class="ok">Ключ збережено.</span>' : 'Ключа ще немає.') + '</p><div class="row"><input id="np" placeholder="Новий ключ" style="flex:1"><button class="b" id="npS">Зберегти</button></div></div>' +
+      '<div class="card"><b>Сповіщення в Telegram</b><p class="muted">Токен бота від @BotFather і ID чату, куди слати нові замовлення. ' + (s.tg.token ? '<span class="ok">Бот підключено.</span>' : '') + '</p><div class="row"><input id="tgT" placeholder="Токен бота" style="flex:1"><input id="tgC" placeholder="ID чату" value="' + esc(s.tg.chat) + '"><button class="b" id="tgS">Зберегти</button></div></div>' +
+      '<div class="card"><b>Оплата карткою</b><p class="muted">' + (s.mono ? '<span class="ok">MonoPay підключено, на сайті є «Карткою онлайн».</span>' : 'Токен MonoPay додається в адмінці (вкладка «Оплата»). Поки його немає, на сайті лише оплата при отриманні.') + '</p></div>';
+    document.getElementById('npS').onclick = function () { api('/settings', { method: 'PUT', body: { npKey: document.getElementById('np').value } }).then(settings); };
+    document.getElementById('tgS').onclick = function () { api('/settings', { method: 'PUT', body: { tg: { token: document.getElementById('tgT').value, chat: document.getElementById('tgC').value } } }).then(settings); };
+  }).catch(function () {});
+}
+function show() { ({ orders: orders, stock: stock, settings: settings })[tab](); }
+document.addEventListener('click', function (e) {
+  var t = e.target;
+  if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); show(); }
+  if (t.dataset.f !== undefined && t.closest('.filters')) { filter = t.dataset.f; orders(); }
+  if (t.dataset.save) { var n = t.dataset.save; api('/orders/' + n, { method: 'PATCH', body: { status: document.querySelector('[data-st="' + n + '"]').value, ttn: document.querySelector('[data-ttn="' + n + '"]').value } }).then(orders); }
+  if (t.dataset.track) { var tn = t.dataset.track; api('/orders/' + tn + '/track').then(function (r) { document.getElementById('t' + tn).textContent = r ? r.text + (r.date ? ' · ' + r.date : '') : 'потрібен ключ НП'; }); }
+  if (t.dataset.sku) { var tr = t.closest('tr'), body = {}; tr.querySelectorAll('[data-k]').forEach(function (i) { body[i.dataset.k] = i.value; }); api('/stock/' + encodeURIComponent(t.dataset.sku), { method: 'PATCH', body: body }).then(function () { t.textContent = '✓'; setTimeout(function () { t.textContent = 'OK'; }, 1200); }); }
+});
+show();
+</script></body></html>

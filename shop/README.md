@@ -29,3 +29,13 @@
 - Ключ API для Claude/скриптів: заголовок `X-Admin-Key` (ключ у `crm-private/shop-admin-key.txt`, хеш у `admin-auth.json`). Ендпоінти: `/admin/api/products` (GET, PATCH /:sku, GET/PUT /:sku, POST - новий/копія), `/admin/api/pages`, `/admin/api/page`, `/admin/api/promo`, `/admin/api/reviews`, `/admin/api/upload`.
 - Новий товар створюється прихованим (published=0, немає в наявності), щоб не з'явився напівготовим.
 - Замовлення й аналітика - у CRM.
+
+## Фізичні товари (Girl hour, `sites/gh.json`)
+
+Модуль `src/goods/` вмикається лише для сайтів з `"physical": true`; SK і BK ідуть старим шляхом.
+- Залишки в штуках (`products.stock`, NULL = не рахуємо), списання в одній транзакції із замовленням, повернення при скасуванні; неоплачені онлайн-замовлення скасовуються через 25 год.
+- Кошик: Нова Пошта (відділення, поштомат, курʼєр) з пошуком міст і відділень (`/api/np/*`, ключ НП не обовʼязковий для довідників), самовивіз, оплата при отриманні або MonoPay, безкоштовна доставка від `goods.freeFrom`, подарунок від суми (`goods.gifts`), пробники під тип шкіри.
+- Розділи за деревом `catalog`/`collections` (товар у кількох розділах через `products.cats`), правила (`rule.maxPrice`, `rule.country`), бренди `/brand/<slug>/`, фільтри з `products.attrs` (`cfg.filters`), Meta Pixel (`tags.metaPixel`).
+- Оператор: `/admin/goods/` (той самий вхід, що й `/admin/`): замовлення, статуси, ТТН і статус НП, залишки й ціни, ключ НП, сповіщення в Telegram.
+- Замовлення не йдуть у бот автовидачі ключів і в CRM Smart Keys.
+- Створення: `node scripts/gh-seed.js <домен> [--demo]` (повторний запуск не перезаписує сторінки).

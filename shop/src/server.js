@@ -138,6 +138,8 @@ app.get('/marketplace-integration/google-feed/:hash', (req, res) => googleFeed(r
 
 // ---------- API кошика і оформлення ----------
 app.use('/api', express.json({ limit: '100kb', verify: (req, res, buf) => { req.raw = buf; } }));
+// Фізичні товари (Girl hour і ін. з cfg.physical): свій кошик, доставка, залишки, вигляд. Для SK/BK - next()
+require('./goods')(app, { sites: () => sites() });
 
 function productRow(site, sku, lang) {
   return db.prepare(`SELECT p.*, pg.path FROM products p LEFT JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.type='product' AND pg.lang=? AND pg.published=1 WHERE p.site=? AND p.sku=?`).get(lang, site.id, sku);
