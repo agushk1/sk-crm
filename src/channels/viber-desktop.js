@@ -65,7 +65,13 @@ async function openChat(conv, lastIn) {
     await xdo('mousemove', 360, hit, 'click', 1); await sleep(1800);
   } else { await xdo('mousemove', 360, 247, 'click', 1); await sleep(1800); }
   await prep();
-  const head = norm(await ocr(580, 112, 200, 32));
+  // шапка чату вантажиться не одразу (після перезапуску Viber - кілька секунд): чекаємо до ~6 с
+  let head = '';
+  for (let i = 0; i < 8; i++) {
+    head = norm(await ocr(580, 112, 200, 32));
+    if (head && (head.includes(norm(name)) || norm(name).includes(head))) break;
+    await sleep(800);
+  }
   if (!head || !(head.includes(norm(name)) || norm(name).includes(head))) {
     await park();
     throw new Error(`у Viber відкрився не той чат (бачу «${head}», треба «${name}») - не надсилаю`);
@@ -74,7 +80,11 @@ async function openChat(conv, lastIn) {
 }
 const lastInOf = conv => { try { return (require('../db').prepare(`SELECT text FROM messages WHERE conv_id=? AND direction='in' AND text NOT LIKE 'Photo message%' ORDER BY ts DESC LIMIT 1`).get(conv.id) || {}).text || ''; } catch { return ''; } };
 async function doSend(conv, text) {
-  await openChat(conv, lastInOf(conv));
+  // Повтор лише відкриття чату (до 3 спроб) - текст ще не вставлено, тож дубля бути не може
+  for (let i = 1; ; i++) {
+    try { await openChat(conv, lastInOf(conv)); break; }
+    catch (e) { if (i >= 3 || /кілька чатів/.test(e.message)) throw e; await sleep(3000); }
+  }
   await xdo('mousemove', 770, 813, 'click', 1); await sleep(300);
   await paste(text); await sleep(400);
   await xdo('key', 'Return'); await sleep(1200);
