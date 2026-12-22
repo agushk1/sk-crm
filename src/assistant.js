@@ -197,7 +197,7 @@ function start() {
     const ap = (db.prepare('SELECT autopilot FROM conversations WHERE id=?').get(convId) || {}).autopilot;
     timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? (ap ? 60 : 150) : ap ? 30 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
   });
-  hub.bus.on('outgoing', ({ convId }) => clearTimeout(timers.get(convId)));
+  hub.bus.on('outgoing', ({ convId, live }) => { if (live) clearTimeout(timers.get(convId)); });
   console.log('[claude] чернетки увімкнено, режим', mode);
 }
 

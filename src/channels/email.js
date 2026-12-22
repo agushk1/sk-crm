@@ -52,8 +52,24 @@ module.exports = async function startEmail() {
     } finally { lock.release(); }
   }
 
+  // Нова розмова з поштою - дотягнути наші листи цій адресі з «Надісланих» за 14 днів (лист міг піти раніше, ніж клієнт написав)
+  async function backfillSent(addr) {
+    if (!sentPath) return;
+    const lock = await client.getMailboxLock(sentPath);
+    try {
+      const uids = await client.search({ to: addr, since: new Date(Date.now() - 14 * 864e5) }, { uid: true });
+      if (!uids.length) return;
+      for await (const msg of client.fetch(uids.slice(-10).join(','), { uid: true, source: true }, { uid: true })) {
+        const p = await simpleParser(msg.source);
+        hub.ingest('email', addr, null, { direction: 'out', text: `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${stripQuote(p.text)}`,
+          ts: (p.date || new Date()).getTime(), externalId: p.messageId, author: 'пошта (Gmail)', history: true });
+      }
+    } finally { lock.release(); }
+  }
+
   const key = 'email_last_uid';
   async function poll() {
+    const fresh = new Set();
     const lock = await client.getMailboxLock('INBOX');
     try {
       let last = Number((db.prepare('SELECT value FROM settings WHERE key=?').get(key) || {}).value || 0);
@@ -74,6 +90,7 @@ module.exports = async function startEmail() {
         const text = `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${stripQuote(p.text)}`;
         const files = (p.attachments || []).filter(a => a.contentDisposition !== 'inline' || media.isImage(a.contentType, a.filename)).slice(0, 8)
           .map(a => media.save('email', a.filename || 'image.png', a.content)).filter(Boolean);
+        if (!db.prepare("SELECT 1 FROM conversations WHERE channel='email' AND external_id=?").get(addr)) fresh.add(addr);
         const cid = hub.ingest('email', addr, { email: addr, name: from.name || addr }, {
           direction: 'in', text, ts: (p.date || new Date()).getTime(), externalId: p.messageId,
           meta: { subject: p.subject, messageId: p.messageId, to: ours || null, files },
@@ -85,11 +102,15 @@ module.exports = async function startEmail() {
       }
       db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(key, String(last));
     } finally { lock.release(); }
+    for (const a of fresh) await backfillSent(a).catch(e => console.error('[email] backfill', e.message));
   }
   await poll().catch(e => console.error('[email]', e.message));
   client.on('exists', () => poll().catch(e => console.error('[email]', e.message)));
-  setInterval(() => poll().then(pollSent).catch(e => console.error('[email]', e.message)), 60e3);
+  setInterval(() => poll().catch(e => console.error('[email]', e.message)).then(pollSent).catch(e => console.error('[email] sent', e.message)), 60e3);
   pollSent().catch(e => console.error('[email] sent', e.message));
+  // На старті - дотягнути «Надіслані» для поштових розмов останніх 3 днів (дублі відсікає external_id)
+  (async () => { for (const c of db.prepare("SELECT external_id FROM conversations WHERE channel='email' AND last_in_at > ?").all(Date.now() - 3 * 864e5))
+    await backfillSent(c.external_id).catch(e => console.error('[email] backfill', e.message)); })();
   client.idle?.().catch(() => {});
 
   hub.channels.email = {
