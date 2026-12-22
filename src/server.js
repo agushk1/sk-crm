@@ -167,6 +167,12 @@ app.get('/api/agent/media', agentKey, (req, res) => {
   if (!p.startsWith(DIR + path.sep) || !require('fs').existsSync(p)) return res.sendStatus(404);
   res.sendFile(p);
 });
+app.post('/api/agent/transcribe/:msgId', agentKey, (req, res) => { // розшифрувати голосове в уже збереженому повідомленні
+  const m = db.prepare('SELECT * FROM messages WHERE id=?').get(req.params.msgId);
+  let files = []; try { files = JSON.parse(m.meta || '{}').files || []; } catch {}
+  if (!m || !files.length) return res.status(404).json({ error: 'немає файлів' });
+  require('./transcribe').enqueue(m.id, files); res.json({ ok: true, queued: files.filter(f => require('./transcribe').AUDIO.test(f)).length });
+});
 app.post('/api/agent/done/:id', agentKey, (req, res) => { // «Відповів в іншому місці» - прибрати з «Без відповіді»
   const r = db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0),?), unread=0, alerted_at=NULL WHERE id=?').run(Date.now(), req.params.id);
   db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(req.params.id);

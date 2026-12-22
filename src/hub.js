@@ -57,6 +57,7 @@ function ingest(channel, externalId, who, msg) {
     .run(conv.id, msg.direction, msg.text || '', ts, msg.externalId ? String(msg.externalId) : null,
          msg.author || null, msg.meta ? JSON.stringify(msg.meta) : null);
   if (!r.changes) return null;
+  if (msg.meta && msg.meta.files && msg.direction === 'in') require('./transcribe').enqueue(r.lastInsertRowid, msg.meta.files);
   if (msg.direction === 'in') {
     db.prepare(`UPDATE conversations SET last_in_at=MAX(IFNULL(last_in_at,0),?), last_text=?, unread=unread+1,
                 archived=0, alerted_at=NULL WHERE id=?`).run(ts, msg.text || '', conv.id);
