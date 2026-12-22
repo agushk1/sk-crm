@@ -74,10 +74,14 @@ module.exports = async function startEmail() {
         const text = `${p.subject ? 'Тема: ' + p.subject + '\n' : ''}${stripQuote(p.text)}`;
         const files = (p.attachments || []).filter(a => a.contentDisposition !== 'inline' || media.isImage(a.contentType, a.filename)).slice(0, 8)
           .map(a => media.save('email', a.filename || 'image.png', a.content)).filter(Boolean);
-        hub.ingest('email', addr, { email: addr, name: from.name || addr }, {
+        const cid = hub.ingest('email', addr, { email: addr, name: from.name || addr }, {
           direction: 'in', text, ts: (p.date || new Date()).getTime(), externalId: p.messageId,
           meta: { subject: p.subject, messageId: p.messageId, to: ours || null, files },
         });
+        // Розсилки й службові листи (є List-Unsubscribe / Precedence: bulk / Auto-Submitted) - у «Не клієнти», якщо ми цій адресі ще не писали
+        const h = n => String(p.headers.get(n) || '').toLowerCase();
+        if (cid && (h('list-unsubscribe') || h('list-id') || /bulk|list|junk/.test(h('precedence')) || (h('auto-submitted') && h('auto-submitted') !== 'no')))
+          db.prepare('UPDATE conversations SET ignored=1 WHERE id=? AND last_out_at IS NULL').run(cid);
       }
       db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(key, String(last));
     } finally { lock.release(); }

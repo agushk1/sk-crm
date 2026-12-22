@@ -90,7 +90,8 @@ async function onUpdate(u) {
         db.prepare('UPDATE conversations SET autopilot=1 WHERE id=?').run(d.conv_id); hub.bus.emit('update', { convId: d.conv_id });
         await done('Надіслано. Далі цю розмову веде Claude сам (вимкнути - кнопка в CRM)'); }
       catch (e) { await done('Не надіслано: ' + e.message); }
-    } else if (act === 'skip') { db.prepare(`UPDATE drafts SET status='skipped' WHERE id=?`).run(d.id); await done('Пропущено'); }
+    } else if (act === 'skip') { db.prepare(`UPDATE drafts SET status='skipped' WHERE id=?`).run(d.id);
+      db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0)), alerted_at=NULL, unread=0 WHERE id=?').run(d.conv_id); hub.bus.emit('update', { convId: d.conv_id }); await done('Пропущено, чат прибрано з «Без відповіді»'); }
     else if (act === 'edit') {
       await tg('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
       const m = await tg('sendMessage', { chat_id: q.message.chat.id, text: 'Напиши свій текст відповіддю на це повідомлення - я надішлю його клієнту.', reply_markup: { force_reply: true } });

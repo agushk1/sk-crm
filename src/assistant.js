@@ -114,7 +114,7 @@ async function autoSend(conv, text, finished) {
   if (body && body !== '-') {
     try { await bot.sendParts(conv.id, body, 'Claude (веде сам)'); }
     catch (e) { await bot.notify(`${bot.head(conv.id)}\n\nClaude не зміг надіслати: ${e.message}\nТекст:\n${body}`); return; }
-  } else db.prepare('UPDATE conversations SET alerted_at=?, unread=0 WHERE id=?').run(9e15, conv.id);
+  } else db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0)), alerted_at=NULL, unread=0 WHERE id=?').run(conv.id);
   if (finished) db.prepare('UPDATE conversations SET autopilot=0 WHERE id=?').run(conv.id);
   hub.bus.emit('update', { convId: conv.id });
   const msg = [body && body !== '-' ? `Claude відповів:\n${body}` : '', note ? `Потрібна твоя дія:\n${note}` : '', finished ? 'Питання вирішено - Claude більше не веде цю розмову.' : ''].filter(Boolean).join('\n\n');
@@ -177,7 +177,7 @@ async function draft(convId, opt = {}) {
   text = text.replace(/\n?\s*ГОТОВО\s*$/, '').trim();
   if (conv.autopilot && !opt.dry) return autoSend(conv, text, finished);
   // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
-  if (!text || text === '-') { db.prepare('UPDATE conversations SET alerted_at=?, unread=0 WHERE id=?').run(9e15, convId); hub.bus.emit('update', { convId }); return; }
+  if (!text || text === '-') { db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0)), alerted_at=NULL, unread=0 WHERE id=?').run(convId); hub.bus.emit('update', { convId }); return; }
   const lastIn = db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId);
   db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(convId);
   const r = db.prepare('INSERT INTO drafts (conv_id,text,created_at,for_msg_id) VALUES (?,?,?,?)').run(convId, text, Date.now(), lastIn?.id);

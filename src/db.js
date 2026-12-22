@@ -66,4 +66,16 @@ MIGRATIONS.forEach((sql, i) => {
   db.transaction(() => { db.exec(sql); db.prepare('INSERT INTO _migrations (n) VALUES (?)').run(i); })();
 });
 
+// Разово 22.12: чати, де клієнт лише подякував, - з «Без відповіді»; службові листи - у «Не клієнти»
+if (!db.prepare("SELECT 1 FROM settings WHERE key='cleanup_wait_1'").get()) {
+  const THANKS = /(дяку|спасиб|благодар|вийшло|получилось|працює|активирован|активувал|підійшов|взаємно|👍|🙏|🤝|^\s*\+)/i;
+  const rows = db.prepare('SELECT id, channel, last_text, title FROM conversations WHERE ignored=0 AND last_in_at > IFNULL(last_out_at,0)').all();
+  for (const c of rows) {
+    const t = String(c.last_text || '');
+    if (c.channel === 'email' && /^Тема: (Invitation from|Price update)/.test(t)) db.prepare('UPDATE conversations SET ignored=1 WHERE id=?').run(c.id);
+    else if (t.length < 160 && !t.includes('?') && THANKS.test(t.replace(/^Тема:.*\n/, '')))
+      db.prepare('UPDATE conversations SET last_out_at=last_in_at, alerted_at=NULL, unread=0 WHERE id=?').run(c.id);
+  }
+  db.prepare("INSERT INTO settings (key,value) VALUES ('cleanup_wait_1', ?)").run(String(Date.now()));
+}
 module.exports = db;
