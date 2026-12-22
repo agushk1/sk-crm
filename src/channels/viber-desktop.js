@@ -23,9 +23,11 @@ const norm = s => String(s || '').toLowerCase().replace(/[^a-zа-яіїєґ0-9]/
 // Після відправки - закрити пошук і відкрити закріплений чат ChatGPT, щоб чат клієнта не лишався відкритим
 // (відкритий чат не дає сповіщень про нові повідомлення в ньому)
 async function park() {
+  // Без «сліпих» кліків: 22.12 клік по 476,85 при порожньому пошуку натиснув «новий чат» і створив посилання на дзвінок
   await prep();
-  await xdo('mousemove', 476, 85, 'click', 1); await sleep(600);
-  await xdo('mousemove', 360, 277, 'click', 1); await sleep(300);
+  await xdo('mousemove', 370, 85, 'click', 1); await sleep(300);
+  await xdo('key', 'ctrl+a'); await xdo('key', 'BackSpace'); await sleep(300); await xdo('key', 'Escape'); await sleep(700);
+  if (/chatgpt/.test(norm(await ocr(275, 245, 160, 26)))) { await xdo('mousemove', 360, 277, 'click', 1); await sleep(300); }
 }
 let chain = Promise.resolve();
 function send(conv, text) {
@@ -52,7 +54,7 @@ async function openChat(conv, lastIn) {
     // Кілька чатів з таким ім'ям: шукаємо в загальному списку (свіжі зверху) рядок з цим ім'ям І текстом останнього повідомлення клієнта
     const key = norm(clean(lastIn)).slice(0, 12);
     if (key.length < 5) throw new Error(`у Viber кілька чатів «${name}» - надішли вручну`);
-    await xdo('mousemove', 476, 85, 'click', 1); await sleep(400); await xdo('key', 'Escape'); await sleep(600);
+    await xdo('key', 'ctrl+a'); await xdo('key', 'BackSpace'); await sleep(300); await xdo('key', 'Escape'); await sleep(700);
     let hit = null;
     for (let i = 0; i < 8 && !hit; i++) {
       const y = 257 + 73 * i;
