@@ -193,3 +193,9 @@ if (cfg.autoCatImg) {
   fill(cfg.catalog);
 }
 if (cfg.autoCatImg) db.prepare('UPDATE sites SET config=? WHERE id=?').run(JSON.stringify(cfg), id);
+
+// собівартості (грн за 1 шт.) для конверсій «прибуток» - seed/costs.json, Вадим 22.12
+try {
+  const C = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed", "costs.json"), "utf8"))[id];
+  if (C) { const u = db.prepare('UPDATE products SET cost=? WHERE site=? AND sku=?'); let n = 0; for (const [k, v] of Object.entries(C)) n += u.run(v, id, k).changes; console.log('costs', n); }
+} catch (e) { console.log('costs skip', e.message); }

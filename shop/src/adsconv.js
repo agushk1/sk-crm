@@ -40,6 +40,7 @@ module.exports = function (app) {
     for (const o of rows(site.id, Date.now() - 60 * 864e5, false)) {
       const id = ids(o); if (!id.gclid && !id.gbraid && !id.wbraid) continue;
       const p = profit(site.id, o);
+      if (!p.known) continue; // собівартість невідома - не віддаємо виручку як прибуток
       out.push([id.gclid, id.gclid ? '' : id.gbraid, id.gclid || id.gbraid ? '' : id.wbraid, name, kyiv(o.paid_at), p.value, 'UAH', `${site.id}-${o.number}`].map(csvq).join(','));
     }
     res.type('text/csv').set('Cache-Control', 'no-store').send(out.join('\n') + '\n');
@@ -48,7 +49,7 @@ module.exports = function (app) {
     if (req.params.k !== key()) return res.status(404).end();
     const site = req.site, name = site.cfg.adsConvName || 'Прибуток (сервер)';
     const out = ['Parameters:TimeZone=Europe/Kyiv', 'Order ID,Conversion Name,Adjustment Time,Adjustment Type'];
-    for (const o of rows(site.id, Date.now() - 60 * 864e5, true)) out.push([`${site.id}-${o.number}`, name, kyiv(o.refunded_at || Date.now()), 'RETRACT'].map(csvq).join(','));
+    for (const o of rows(site.id, Date.now() - 60 * 864e5, true)) if (profit(site.id, o).known) out.push([`${site.id}-${o.number}`, name, kyiv(o.refunded_at || Date.now()), 'RETRACT'].map(csvq).join(','));
     res.type('text/csv').set('Cache-Control', 'no-store').send(out.join('\n') + '\n');
   });
 };
