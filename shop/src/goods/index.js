@@ -537,14 +537,15 @@ module.exports = function goods(app, C) {
   app.use('/admin/goods', r);
 
   // ---------- фонові задачі: неоплачені онлайн-замовлення через 25 год скасовуємо, оплачені - сповіщення ----------
-  function tick() {
+  function tick() { try { tickOnce(); } catch (e) { console.error('goods tick', e); } }
+  function tickOnce() {
     for (const site of Object.values(sitesById())) {
       if (!site.cfg.physical) continue;
       for (const o of db.prepare("SELECT number FROM orders WHERE site=? AND status='awaiting_payment' AND payment_method='mono' AND created_at < ?").all(site.id, Date.now() - 25 * 3600e3)) {
         db.prepare("UPDATE orders SET status='cancelled' WHERE site=? AND number=?").run(site.id, o.number); restoreStock(site.id, o.number);
       }
       for (const o of db.prepare("SELECT * FROM orders WHERE site=? AND status='paid' AND payment_method='mono' AND created_at > ?").all(site.id, Date.now() - 3 * 864e5)) {
-        if (!J(o.notified, {}).paid) notify(site, orderText(site, o, '✅ Оплачено')).then((ok) => ok && markNotified(site, o, 'paid'));
+        if (!J(o.notified, {}).paid) notify(site, orderText(site, o, '✅ Оплачено')).then((ok) => ok && markNotified(site, o, 'paid')).catch(() => {});
       }
     }
   }

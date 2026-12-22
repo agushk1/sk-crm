@@ -121,7 +121,7 @@ app.get('/content/export/:domain/:group-sitemap.xml', (req, res, next) => {
 
 // ---------- фід Google Merchant ----------
 function googleFeed(req, res, lang) {
-  if (req.site.cfg.physical) return require('./goods').feed(req, res, lang); // косметика: бренд + назва + обʼєм, варіанти
+  if (req.site.cfg.physical) { try { return require('./goods').feed(req, res, lang); } catch (e) { console.error('goods feed', e); return res.status(503).end(); } } // косметика: бренд + назва + обʼєм, варіанти
   const s = req.site, d = s.domain;
   const rows = db.prepare(`SELECT p.*, pg.path, pg.description AS pdesc, pg.data AS pdata, pg.breadcrumbs AS crumbs FROM products p JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.lang=? AND pg.type='product' WHERE p.site=? AND pg.published=1`).all(lang, s.id);
   const abs = (u) => (u && u.startsWith('/') ? `https://${d}${u}` : u);
@@ -139,8 +139,17 @@ app.get('/marketplace-integration/google-feed/:hash', (req, res) => googleFeed(r
 
 // ---------- API кошика і оформлення ----------
 app.use('/api', express.json({ limit: '100kb', verify: (req, res, buf) => { req.raw = buf; } }));
-// Фізичні товари (Girl hour і ін. з cfg.physical): свій кошик, доставка, залишки, вигляд. Для SK/BK - next()
-require('./goods')(app, { sites: () => sites() });
+// Фізичні товари (Girl hour і ін. з cfg.physical): окремий router, у який заходять ЛИШЕ запити сайтів з physical=true.
+// SK/BK його не проходять зовсім; якщо модуль не завантажився, сайти з physical віддають 503, а решта працює як завжди.
+const goodsRouter = express.Router();
+let goodsOk = false;
+try { require('./goods')(goodsRouter, { sites: () => sites() }); goodsOk = true; } catch (e) { console.error('goods module failed to load, physical sites are off:', e); }
+goodsRouter.use((err, req, res, next) => { console.error('goods', req.method, req.originalUrl, err); if (res.headersSent) return next(err); res.status(500).type('text/plain').send('Помилка, спробуйте ще раз'); });
+app.use((req, res, next) => {
+  if (!(req.site && req.site.cfg && req.site.cfg.physical)) return next();
+  if (!goodsOk) return res.status(503).type('text/plain').send('Магазин оновлюється, зайдіть за хвилину');
+  goodsRouter(req, res, next);
+});
 
 function productRow(site, sku, lang) {
   return db.prepare(`SELECT p.*, pg.path FROM products p LEFT JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.type='product' AND pg.lang=? AND pg.published=1 WHERE p.site=? AND p.sku=?`).get(lang, site.id, sku);
