@@ -1,0 +1,15 @@
+{
+  "name": "sk-subbot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Telegram-бот магазину підписок Smart Keys: вибір, оплата mono через магазин SK, видача, нагадування, запрошення друга, статистика рекламних каналів",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "sim": "node scripts/sim.js",
+    "test": "node scripts/sim.js --check"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1"
+  }
+}
