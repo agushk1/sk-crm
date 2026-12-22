@@ -342,6 +342,8 @@ a:hover>.circ{border-color:#3a3691}
 
 /* ===== 21.12: оформлення, «Дякую», 1 клік, підписка, пошук, переглянуті ===== */
 .co-grid{display:grid;grid-template-columns:1fr 520px;gap:32px;align-items:start}
+/* Вадим 22.12: форма зліва, товари й «Разом» справа (на ПК) */
+@media (min-width:769px){.co-grid{grid-template-columns:520px 1fr}.co-grid>.checkout{grid-column:1;grid-row:1}.co-grid>.co-cart{grid-column:2;grid-row:1}}
 .co .checkout{margin-top:0;max-width:none;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;position:sticky;top:90px}
 .co-h{font-weight:800;font-size:17px;color:var(--dark);background:#f0eefc;border-radius:10px;padding:10px 14px}
 .checkout .sel{border:1px solid #cecbf6;border-radius:8px;padding:0 14px;display:flex}.checkout .sel select{width:100%;font:16px Nunito,sans-serif;padding:11px 26px 11px 0}
