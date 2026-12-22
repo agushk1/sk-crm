@@ -98,7 +98,7 @@
       if (form.promo.value && r.promoErr) box.insertAdjacentHTML('beforeend', '<div class="cart-total err">' + (r.promoErr === 'email' ? (ru ? 'Этот промокод привязан к почте - введите её ниже' : 'Цей промокод прив’язаний до пошти - введіть її нижче') : (ru ? 'Промокод не действует' : 'Промокод не діє')) + '</div>');
       var x = document.getElementById('cart-x');
       if (x) x.innerHTML = (r.extra || []).length ? '<h3>' + (ru ? 'С этим покупают' : 'З цим купують') + '</h3>' + '<div class="cx-g">' + r.extra.map(function (p) { return '<div class="cx-i"><a class="cx-im" href="' + p.path + '">' + (p.image ? '<img src="' + p.image + '" alt="" width="160" height="160" loading="lazy">' : '') + '</a><a class="cx-n" href="' + p.path + '">' + p.name + '</a><b>' + money(p.price) + '</b><button type="button" class="btn btn-sm" data-cx="' + p.sku + '">' + (ru ? 'В корзину' : 'Додати') + '</button></div>'; }).join('') + '</div>' : '';
-      if (!box.dataset.ev) { box.dataset.ev = 1; g('event', 'begin_checkout', { currency: 'UAH', value: r.total }); }
+      if (!box.dataset.ev) { box.dataset.ev = 1; g('event', 'begin_checkout', { currency: 'UAH', value: r.total, items: r.lines.map(function (l) { return { id: l.article, item_id: l.article, price: l.price, quantity: l.qty, google_business_vertical: 'retail' }; }), ecomm_prodid: r.lines.map(function (l) { return l.article; }), ecomm_pagetype: 'cart', ecomm_totalvalue: r.total }); }
     });
   }
   if (box && form) {
@@ -121,7 +121,6 @@
     form.promo.addEventListener('change', drawCart);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      try { var cs = cart(); g('event', 'begin_checkout', { currency: 'UAH', items: cs.map(function (i) { return { id: i.sku, item_id: i.sku, quantity: i.qty, google_business_vertical: 'retail' }; }), ecomm_prodid: cs.map(function (i) { return i.sku; }), ecomm_pagetype: 'cart' }); } catch (x) {}
       var btn = form.querySelector('button[type=submit]'), err = form.querySelector('.err');
       btn.disabled = true; err.hidden = true;
       var src = {}; try { src = JSON.parse(localStorage.getItem('src')) || {}; } catch (x) {}
