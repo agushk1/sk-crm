@@ -350,7 +350,7 @@ const pay = require('./pay');
 router.get('/api/settings', auth, (req, res) => {
   const tok = settings.monoToken(req.site.id);
   const st = settings.get(req.site.id);
-  res.json({ ...st, ga4Secret: st.ga4Secret ? '••••' + st.ga4Secret.slice(-3) : '', mono: { set: !!tok, tail: tok ? tok.slice(-4) : '', info: J(kvGet('mono:info:' + req.site.id), null) }, fopDefault: req.site.cfg.fopInfo || null, live: process.env.SHOP_LIVE === '1' });
+  res.json({ ...st, ga4Secret: st.ga4Secret ? '••••' + st.ga4Secret.slice(-3) : '', mono: { set: !!tok, tail: tok ? tok.slice(-4) : '', info: J(kvGet('mono:info:' + req.site.id), null) }, fopDefault: req.site.cfg.fopInfo || null, live: process.env.SHOP_LIVE === '1', ads: (() => { const A = require('./adsconv'), k = A.key(), a = A.auth(), b = `https://${req.site.domain}/ads/`; return { conv: b + 'conv/' + k + '.csv', adj: b + 'adj/' + k + '.csv', user: a.user, pass: a.pass }; })() });
 });
 router.put('/api/settings', auth, (req, res) => {
   const b = { ...(req.body || {}) };
