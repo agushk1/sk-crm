@@ -17,7 +17,7 @@ def post(d):
         urllib.request.urlopen(r, timeout=10).read()
     except Exception as e: log('post error', e)
 
-MEDIA = __import__('re').compile(r'^(photo|video|file|image|фото|відео|файл)', __import__('re').I)
+MEDIA = __import__('re').compile(r'^(photo|video|file|image|voice|audio|фото|відео|файл|голос)', __import__('re').I)
 DL = os.path.expanduser('~/Documents/ViberDownloads')
 
 def attach(d):
