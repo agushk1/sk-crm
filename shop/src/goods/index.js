@@ -31,32 +31,34 @@ addCol('orders', 'ship_status', 'TEXT');
 addCol('orders', 'stock_back', 'INTEGER');     // 1 = залишки повернуто після скасування
 addCol('orders', 'notified', "TEXT NOT NULL DEFAULT '{}'");
 addCol('orders', 'extra', 'TEXT');             // JSON: тип шкіри для пробників, «не дзвонити», згода на розсилку
-addCol('reviews', 'email', 'TEXT');
+addCol('promo_codes', 'skus', 'TEXT');       // JSON артикулів: знижка лише на ці товари (ТЗ Girl hour); NULL = на весь кошик
+addCol('products', 'line_name', 'TEXT');
+addCol('products', 'created_at', 'INTEGER');   // коли додано: «Новинка» живе cfg.newDays днів (NULL = від updated_at)       // назва лінійки латиницею: «Azelaic Acid 10 Serum» (другий рядок назви)
 
 const DEF = {
   freeFrom: 2000,
-  methods: ['np_branch', 'np_postomat', 'np_courier', 'pickup'],
+  methods: ['np_branch', 'np_postomat', 'np_courier'],
+  tariffs: { np_branch: 90, np_postomat: 100, np_courier: 150, village: 30 }, // «приблизно», точну суму рахує НП
+  codFee: '20 ₴ + 2%',
+  shelf: [], shelfMin: 50, shelfMax: 279, // «полиця добивки»: ручний список артикулів 50-279 ₴
   pay: ['cod'],       // онлайн-оплата лише коли явно додано 'mono' у cfg.goods.pay (Вадим 22.12: поки без неї)
-  pickup: { uk: 'Самовивіз', ru: 'Самовывоз' },
-  gifts: [],          // від суми: [{ from: 3000, sku, uk, ru }]
-  firstGift: null,    // до першого замовлення (за телефоном): { sku, uk, ru }
   samples: true,
 };
 const cfgOf = (site) => ({ ...DEF, ...(site.cfg.goods || {}) });
 const isGoods = (req) => !!(req.site && req.site.cfg && req.site.cfg.physical);
-const STATUS_DEF = { in: { uk: 'В наявності', ru: 'В наличии' }, preorder: { uk: 'Під замовлення · 2-3 дні', ru: 'Под заказ · 2-3 дня' }, out: { uk: 'Очікується', ru: 'Ожидается' } };
+const STATUS_DEF = { in: { uk: 'В наявності', ru: 'В наличии' }, preorder: { uk: 'Під замовлення: привеземо для тебе', ru: 'Под заказ: привезём для тебя' }, out: { uk: 'Очікується', ru: 'Ожидается' } };
 
 // ---------- шаблони назв: «{brand} {name}», «{brand} {name} {volume}» ----------
 const DEF_TPL = {
   h1: '{brand} {name}',
-  title: { uk: '{brand} {name}: купити в Україні | {site}', ru: '{brand} {name}: купить в Украине | {site}' },
+  title: { uk: '{h1}: купити | {site}', ru: '{h1}: купить | {site}' },
   description: { uk: '{brand} {name} {volume} у {site}: оригінал, пробники в кожному замовленні, доставка Новою Поштою.', ru: '{brand} {name} {volume} в {site}: оригинал, пробники в каждом заказе, доставка Новой Почтой.' },
-  feed: '{brand} {name} {volume}',
+  feed: '{brand} {name} {line} {volume}',
 };
 function tpl(site, kind, p, lang) {
   const T = { ...DEF_TPL, ...(site.cfg.templates || {}) }[kind];
   const s = typeof T === 'string' ? T : (T[lang] || T.uk);
-  return s.replace(/\{(\w+)\}/g, (m, k) => ({ brand: p.brand || '', name: p.name || '', volume: p.volume || '', site: site.name }[k] ?? '')).replace(/\s+/g, ' ').replace(/\s+([:,.])/g, '$1').trim();
+  return s.replace(/\{(\w+)\}/g, (m, k) => ({ brand: p.brand || '', name: p.name || '', line: p.line_name || '', volume: p.volume || '', h1: p.h1 || '', site: site.name }[k] ?? '')).replace(/\s+/g, ' ').replace(/\s+([:,.])/g, '$1').trim();
 }
 
 // ---------- товари ----------
@@ -72,10 +74,18 @@ function statusOf(p) {
   if (has) return 'in';
   return p.avail_status === 'preorder' ? 'preorder' : 'out';
 }
+// Мітки: максимум 2, пріоритет Перевірено → Набір → Хіт → Новинка → Міні; «Новинка» живе cfg.newDays днів від додавання
+const STK_ORDER = ['перевірено на собі', 'набір', 'хіт', 'новинка', 'міні'];
+function labels(p, newDays) {
+  let l = J(p.stickers, []).map((x) => String(x).toLowerCase()).map((x) => (x === 'перевірено' ? 'перевірено на собі' : x));
+  const born = p.created_at || p.updated_at || 0;
+  if (newDays && born && Date.now() - born > newDays * 864e5) l = l.filter((x) => x !== 'новинка');
+  return [...new Set(l)].filter((x) => STK_ORDER.includes(x)).sort((a, b) => STK_ORDER.indexOf(a) - STK_ORDER.indexOf(b)).slice(0, 2);
+}
 function named(p, lang) {
   const st = statusOf(p);
   const main = !p.grp || p.grp === p.sku;
-  return { ...p, name: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, tagline: (lang === 'ru' ? p.tagline_ru : p.tagline_uk) || p.tagline_uk || '', attrs: J(p.attrs, {}), cats: J(p.cats, []),
+  return { ...p, name: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, tagline: (lang === 'ru' ? p.tagline_ru : p.tagline_uk) || p.tagline_uk || '', labels: labels(p, 30), attrs: J(p.attrs, {}), cats: J(p.cats, []),
     status: st, avail: st === 'out' ? 0 : st === 'preorder' ? 99 : p.stock == null ? 99 : p.stock, main, href: main ? p.path : `${p.path}?v=${encodeURIComponent(p.sku)}` };
 }
 function allProducts(site, lang, withVariants) {
@@ -95,6 +105,7 @@ function tree(site) {
   const byPath = {};
   const walk = (list, parent) => (list || []).forEach((c) => { byPath[c.path] = { ...c, parent }; walk(c.children, c.path); });
   for (const k of ['catalog', 'needs', 'actives', 'collections']) walk(site.cfg[k], null);
+  for (const [k, kind] of [['needs', 'need'], ['actives', 'active'], ['collections', 'collection']]) for (const c of site.cfg[k] || []) byPath[c.path].kind = kind;
   return byPath;
 }
 function descendants(site, p) {
@@ -112,6 +123,7 @@ function productsFor(site, page, lang) {
   const node = tree(site)[base] || {};
   const rule = d.rule || node.rule;
   if (rule) {
+    if (rule.all) return list;
     if (rule.maxPrice) list = list.filter((p) => p.price <= rule.maxPrice);
     if (rule.sticker) list = list.filter((p) => J(p.stickers, []).map((s) => String(s).toLowerCase()).includes(rule.sticker.toLowerCase()));
     if (rule.attr) list = list.filter((p) => has(p, rule.attr, rule.value));
@@ -128,16 +140,32 @@ function parseF(q) {
   String(q || '').split(';').filter(Boolean).forEach((part) => { const i = part.indexOf(':'); if (i > 0) out[part.slice(0, i)] = part.slice(i + 1).split('|').filter(Boolean); });
   return out;
 }
-const valsOf = (p, k) => (k === 'Бренд' ? [p.brand].filter(Boolean) : [].concat(p.attrs[k] || []).map(String));
+// Спеціальні фільтри: «Перевірено на собі» (мітка), «Наявність» (статус), «Ціна» (діапазони); решта - характеристики товару
+const valsOf = (p, k) => {
+  if (k === 'Бренд') return [p.brand].filter(Boolean);
+  if (k === 'Перевірено на собі') return p.labels.includes('перевірено на собі') ? ['так'] : [];
+  if (k === 'Наявність') return p.status === 'in' ? ['в наявності'] : p.status === 'preorder' ? ['під замовлення'] : [];
+  return [].concat(p.attrs[k] || []).map(String);
+};
 function applyF(list, sel) { return list.filter((p) => Object.entries(sel).every(([k, vs]) => !vs.length || valsOf(p, k).some((v) => vs.includes(v)))); }
-function facets(site, list, sel) {
+// Які фільтри на якій сторінці (ТЗ): категорії - усі, крім «Тип засобу»; Губи/Руки - свій список (node.filters);
+// потреба без «Потреба», актив без «Актив», бренд без «Бренд»; хаби й підбірки - з «Тип засобу». Порожні значення ховаємо.
+function filterKeys(site, node, page) {
+  const cfg = site.cfg;
+  let keys = node && node.filters ? node.filters : node && (node.kind === 'need' || node.kind === 'active' || node.kind === 'collection' || node.hub) || page.type === 'brand' || J(page.data, {}).hub ? cfg.filtersHub || cfg.filters || [] : cfg.filters || [];
+  if (!keys.includes('Бренд') && !(node && node.filters)) keys = [...keys.slice(0, 3), 'Бренд', ...keys.slice(3)];
+  const drop = node && node.kind === 'need' ? 'Потреба' : node && node.kind === 'active' ? 'Актив' : page.type === 'brand' ? 'Бренд' : '';
+  return keys.filter((k) => k !== drop);
+}
+function facets(site, list, sel, keys) {
   const res = [];
-  for (const k of ['Бренд', ...(site.cfg.filters || [])]) {
+  for (const k of keys) {
+    if (k === 'Ціна') { res.push({ key: k, price: true }); continue; }
     const others = applyF(list, Object.fromEntries(Object.entries(sel).filter(([kk]) => kk !== k)));
     const cnt = {};
     for (const p of others) for (const v of valsOf(p, k)) cnt[v] = (cnt[v] || 0) + 1;
     const vals = Object.entries(cnt).sort((a, b) => a[0].localeCompare(b[0], 'uk'));
-    if (vals.length > 1 || (sel[k] || []).length) res.push({ key: k, vals: vals.map(([v, n]) => ({ v, n, on: (sel[k] || []).includes(v) })) });
+    if (vals.length || (sel[k] || []).length) res.push({ key: k, flag: k === 'Перевірено на собі' || k === 'Наявність', vals: vals.map(([v, n]) => ({ v, n, on: (sel[k] || []).includes(v) })) });
   }
   return res;
 }
@@ -157,17 +185,26 @@ function search(site, lang, q) {
 }
 
 // ---------- кошик ----------
-function promoFor(site, code, email, sum) {
+// Промокод: відсоток на конкретні товари (skus) або на весь кошик. Помилки (ТЗ): немає коду, строк минув, не той товар, уже використано.
+function promoFor(site, code, email, lines) {
   if (!code) return { discount: 0 };
-  const pc = db.prepare("SELECT * FROM promo_codes WHERE site=? AND code=? COLLATE NOCASE AND active=1 AND (expires IS NULL OR expires >= date('now','localtime'))").get(site.id, String(code).trim());
+  const pc = db.prepare('SELECT * FROM promo_codes WHERE site=? AND code=? COLLATE NOCASE AND active=1').get(site.id, String(code).trim());
   if (!pc) return { discount: 0, err: 'unknown' };
-  if (pc.max_uses && pc.uses >= pc.max_uses) return { discount: 0, err: 'limit' };
+  if (pc.expires && pc.expires < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' })) return { discount: 0, err: 'expired' };
+  if (pc.max_uses && pc.uses >= pc.max_uses) return { discount: 0, err: 'used' };
   if (pc.email && (!email || pc.email.toLowerCase() !== String(email).trim().toLowerCase())) return { discount: 0, err: 'email' };
-  return { code: pc.code, discount: Math.floor((sum * pc.percent) / 100) };
+  const skus = J(pc.skus, null);
+  const hit = skus && skus.length ? lines.filter((l) => skus.includes(l.article) || skus.includes(l.grp)) : lines;
+  if (!hit.length) return { discount: 0, err: 'product' };
+  return { code: pc.code, percent: pc.percent, on: skus && skus.length ? hit.map((l) => l.title + (l.line ? ' ' + l.line : '')) : null, discount: Math.floor((hit.reduce((a, l) => a + l.price * l.qty, 0) * pc.percent) / 100) };
 }
 const phoneUA = (s) => { const d = String(s || '').replace(/\D/g, ''); const n = d.length === 9 ? '380' + d : d.length === 10 && d[0] === '0' ? '38' + d : d; return /^380\d{9}$/.test(n) ? '+' + n : null; };
-const firstOrder = (site, phone) => !db.prepare("SELECT 1 FROM orders WHERE site=? AND phone=? AND status NOT IN ('cancelled')").get(site.id, phone);
-function giftLine(site, g, lang) { const p = productRow(site, g.sku, lang); return p ? { sku: g.sku, title: g[lang] || g.uk || p.name, image: J(p.images, [])[0] || '' } : null; }
+function soldCount(site) {
+  const out = {};
+  for (const o of db.prepare("SELECT items FROM orders WHERE site=? AND status NOT IN ('cancelled','returned') AND created_at > ?").all(site.id, Date.now() - 90 * 864e5))
+    for (const i of J(o.items, [])) if (!i.gift) out[i.article] = (out[i.article] || 0) + i.qty;
+  return out;
+}
 function priceGoods(site, b) {
   const lang = b.lang === 'ru' ? 'ru' : 'uk';
   const G = cfgOf(site);
@@ -178,30 +215,15 @@ function priceGoods(site, b) {
     const p = productRow(site, sku, lang);
     if (!p || p.avail <= 0) { gone.push(sku); continue; }
     const qty = Math.max(1, Math.min(99, w, p.avail));
-    lines.push({ article: p.sku, title: p.name, brand: p.brand || '', volume: p.volume || '', qty, price: p.price, old: p.old_price || null, path: p.href, image: J(p.images, [])[0] || '', limited: w > p.avail ? p.avail : 0, preorder: p.status === 'preorder' });
+    lines.push({ article: p.sku, grp: p.grp || null, title: p.name, line: p.line_name || '', brand: p.brand || '', volume: p.volume || '', qty, price: p.price, old: p.old_price || null, path: p.href, image: J(p.images, [])[0] || '', limited: w > p.avail ? p.avail : 0, preorder: p.status === 'preorder' });
   }
   const sum = lines.reduce((a, l) => a + l.price * l.qty, 0);
-  const pr = promoFor(site, b.promo, b.email, sum);
+  const pr = promoFor(site, b.promo, b.email, lines);
   const total = sum - pr.discount;
-  const gifts = [];
-  // до першого замовлення (за номером телефону)
-  const phone = phoneUA(b.phone);
-  let firstHint = null;
-  if (G.firstGift && lines.length) {
-    const g = giftLine(site, G.firstGift, lang);
-    if (g) { if (phone && firstOrder(site, phone)) gifts.push({ ...g, kind: 'first' }); else if (!phone) firstHint = g.title; }
-  }
-  // від суми: найбільший досягнутий поріг
-  const tiers = (G.gifts || []).filter((g) => productRow(site, g.sku, lang)).sort((a, c) => a.from - c.from);
-  const got = tiers.filter((g) => total >= g.from).pop();
-  if (got) gifts.push({ ...giftLine(site, got, lang), kind: 'sum' });
-  const nextGift = tiers.find((g) => total < g.from);
-  const method = G.methods.includes(b.method) ? b.method : null;
-  const free = total >= G.freeFrom;
+  const free = total >= G.freeFrom; // поріг рахуємо від суми після знижки
   return {
-    lines, gone, sum, discount: pr.discount, promo: pr.code || null, promoErr: b.promo && pr.err ? pr.err : null, total,
-    freeFrom: G.freeFrom, freeLeft: Math.max(0, G.freeFrom - total), ship: method === 'pickup' || free ? 0 : null,
-    gifts, firstHint, nextGift: nextGift ? { left: nextGift.from - total, title: nextGift[lang] || nextGift.uk } : null,
+    lines, gone, sum, discount: pr.discount, promo: pr.code || null, promoPercent: pr.percent || null, promoOn: pr.on || null, promoErr: b.promo && pr.err ? pr.err : null, total,
+    freeFrom: G.freeFrom, freeLeft: Math.max(0, G.freeFrom - total), ship: free ? 0 : null, tariffs: G.tariffs,
   };
 }
 
@@ -252,7 +274,6 @@ const SHIP_T = {
   np_postomat: { uk: 'Нова Пошта, поштомат', ru: 'Новая Почта, почтомат' },
   np_courier: { uk: 'Нова Пошта, курʼєр', ru: 'Новая Почта, курьер' },
   ukrposhta: { uk: 'Укрпошта', ru: 'Укрпочта' },
-  pickup: { uk: 'Самовивіз', ru: 'Самовывоз' },
 };
 const PAY_T = { cod: { uk: 'Оплата при отриманні', ru: 'Оплата при получении' }, mono: { uk: 'Карткою онлайн', ru: 'Картой онлайн' } };
 const STATUS_T = { new: 'Нове', awaiting_payment: 'Очікує оплату', paid: 'Оплачено', confirmed: 'Підтверджено', shipped: 'Відправлено', delivered: 'Отримано', returned: 'Повернення', cancelled: 'Скасовано', refunded: 'Кошти повернуто' };
@@ -312,6 +333,13 @@ module.exports = function goods(app, C) {
   app.post(['/api/upsell', '/api/subscribe', '/api/subscription/cancel', '/api/mono/sub-webhook'], only((req, res) => res.status(404).json({ error: 'not available' })));
   app.post('/api/order/:n/:token/pay', only((req, res, next) => (monoOn(req.site, cfgOf(req.site)) ? next() : res.status(400).json({ error: 'Онлайн-оплата поки недоступна, оплата при отриманні' }))));
 
+  // Реквізити ФОП, e-mail, дата редакції: поля в операторській («Налаштування»), поверх заглушок із конфігу
+  app.use(only((req, res, next) => {
+    const L = J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:legal:' + req.site.id) || {}).v, null);
+    if (L) req.site = { ...req.site, cfg: { ...req.site.cfg, legal: { ...(req.site.cfg.legal || {}), ...L } } };
+    next();
+  }));
+
   // ---------- API ----------
   app.post('/api/cart', only((req, res) => res.json(priceGoods(req.site, req.body || {}))));
   app.get('/api/products', only((req, res) => {
@@ -332,16 +360,6 @@ module.exports = function goods(app, C) {
     if (!/^[0-9a-f-]{36}$/i.test(ref)) return res.json([]);
     try { res.json(await np.warehouses(req.site.id, ref, String(req.query.q || '').slice(0, 40), req.query.type === 'postomat' ? 'postomat' : 'branch')); } catch (e) { console.error(e.message); res.status(503).json({ error: 'np' }); }
   }));
-  // відгук покупця - на модерацію (затверджує оператор)
-  app.post('/api/goods/review', only((req, res) => {
-    const b = req.body || {}, lang = b.lang === 'ru' ? 'ru' : 'uk';
-    const p = productRow(req.site, String(b.sku || ''), lang);
-    const text = String(b.text || '').trim().slice(0, 3000), author = String(b.author || '').trim().slice(0, 60);
-    if (!p || !author || text.length < 3) return res.status(400).json({ error: lang === 'ru' ? 'Напишите имя и отзыв' : 'Напишіть імʼя і відгук' });
-    db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved,email) VALUES(?,?,?,?,?,?,?,0,?)').run(req.site.id, p.grp || p.sku, lang, author, Math.max(1, Math.min(5, parseInt(b.rating, 10) || 5)), text, new Date().toISOString(), String(b.email || '').slice(0, 120) || null);
-    if (!req.staging) notify(req.site, `⭐ Новий відгук на «${p.brand || ''} ${p.name}» від ${author}: ${text.slice(0, 300)}\nhttps://${req.site.domain}/admin/goods/`);
-    res.json({ ok: true });
-  }));
 
   app.post('/api/checkout', only(async (req, res) => {
     const site = req.site, b = req.body || {}, G = cfgOf(site);
@@ -352,11 +370,11 @@ module.exports = function goods(app, C) {
     const phone = phoneUA(b.phone);
     if (!phone) return err('Перевірте номер телефону', 'Проверьте номер телефона');
     const email = String(b.email || '').trim().slice(0, 120);
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Перевірте e-mail', 'Проверьте e-mail');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Перевірте e-mail: туди надішлемо статус замовлення', 'Проверьте e-mail: туда пришлём статус заказа');
     const s = b.ship || {};
     if (!G.methods.includes(s.method)) return err('Оберіть спосіб доставки', 'Выберите способ доставки');
     const ship = { method: s.method };
-    if (s.method !== 'pickup') {
+    {
       ship.city = String(s.city || '').trim().slice(0, 120); ship.cityRef = /^[0-9a-f-]{36}$/i.test(s.cityRef || '') ? s.cityRef : '';
       if (!ship.city) return err('Вкажіть місто', 'Укажите город');
       if (s.method === 'np_courier' || s.method === 'ukrposhta') { ship.address = String(s.address || '').trim().slice(0, 200); if (!ship.address) return err('Вкажіть адресу доставки', 'Укажите адрес доставки'); }
@@ -365,16 +383,17 @@ module.exports = function goods(app, C) {
     const canMono = monoOn(site, G);
     const method = b.pay === 'mono' && canMono ? 'mono' : 'cod';
     if (method === 'cod' && !G.pay.includes('cod')) return err('Оберіть оплату', 'Выберите оплату');
+    if (b.other && b.recipient && (!String(b.recipient.last || '').trim() || !String(b.recipient.first || '').trim() || !phoneUA(b.recipient.phone))) return err('Заповніть дані того, хто забере посилку', 'Заполните данные получателя посылки');
     const c = priceGoods(site, { ...b, method: s.method, email, phone });
     if (!c.lines.length) return err('Кошик порожній або товару вже немає', 'Корзина пуста или товара уже нет');
     const lines = c.lines.map(({ article, title, brand, volume, qty, price, preorder }) => ({ article, title, brand, volume, qty, price, preorder: preorder || undefined }));
-    for (const g of c.gifts) lines.push({ article: g.sku, title: g.title, qty: 1, price: 0, gift: 1 });
     const o = {
       site: site.id, created_at: Date.now(), status: method === 'mono' ? 'awaiting_payment' : 'new', amount: c.total, discount: c.discount, promo_code: c.promo,
       payment_method: method, name: `${last} ${first}`, email, phone, comment: String(b.comment || '').slice(0, 1000), lang, items: '[]',
       utm: JSON.stringify(b.utm || {}), gclid: b.gclid || null, referrer: String(b.referrer || '').slice(0, 500), landing_page: String(b.landing || '').slice(0, 500),
       token: crypto.randomBytes(12).toString('hex'), channel: 'delivery', ship: JSON.stringify({ ...ship, cost: c.ship }),
-      extra: JSON.stringify({ skin: String(b.skin || '').slice(0, 60) || undefined, noCall: !!b.noCall || undefined, news: !!b.news || undefined }),
+      extra: JSON.stringify({ skin: String(b.skin || '').slice(0, 60) || undefined, noCall: !!b.noCall || undefined, news: !!b.news || undefined, newsAt: b.news ? new Date().toISOString() : undefined,
+        recipient: b.other && b.recipient ? { last: String(b.recipient.last || '').slice(0, 60), first: String(b.recipient.first || '').slice(0, 60), phone: phoneUA(b.recipient.phone) || String(b.recipient.phone || '').slice(0, 20) } : undefined }),
     };
     try { createOrder(site, o, lines); }
     catch (e) { if (e instanceof OutOfStock) return err(`«${e.message}» щойно закінчився, оновіть кошик`, `«${e.message}» только что закончился, обновите корзину`); throw e; }
@@ -394,14 +413,20 @@ module.exports = function goods(app, C) {
   // ---------- сторінки ----------
   const pageAt = (site, p) => db.prepare('SELECT * FROM pages WHERE site=? AND path=? AND published=1').get(site.id, p);
   const home = (site, lang) => pageAt(site, lang === 'ru' ? '/ru/' : '/');
-  const hits = (site, lang, n = 8) => { const h = home(site, lang); const sk = J(h && h.data, {}).hits || []; const all = allProducts(site, lang); return (sk.length ? sk.map((s) => all.find((p) => p.sku === s)).filter(Boolean) : all.filter((p) => p.avail > 0)).slice(0, n); };
+  const hits = (site, lang, n = 8) => { const all = allProducts(site, lang); const h = all.filter((p) => p.labels.includes('хіт')); return (h.length ? h : all.filter((p) => p.avail > 0)).slice(0, n); };
   const ctx = (site) => ({ tree: tree(site), statuses: { ...STATUS_DEF, ...(site.cfg.statuses || {}) }, G: cfgOf(site) });
 
+  // Добивка до безкоштовної доставки: ручна «полиця» (cfg.goods.shelf), інакше товари в наявності 50-279 ₴
+  const shelf = (site, lang, G) => { const all = allProducts(site, lang).filter((p) => p.avail > 0 && p.price >= G.shelfMin && p.price <= G.shelfMax); return (G.shelf.length ? G.shelf.map((k) => all.find((p) => p.sku === k)).filter(Boolean) : all).slice(0, 12); };
   app.get(['/cart/', '/ru/cart/'], only((req, res) => {
     const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk', G = cfgOf(req.site);
-    const canMono = monoOn(req.site, G);
-    res.send(V.cartPage(req.site, { lang, path: req.path, title: lang === 'ru' ? 'Оформление заказа' : 'Оформлення замовлення', canonical: '', type: 'cart' }, { ...ctx(req.site), ...G, canMono, SHIP_T, extra: hits(req.site, lang, 12).filter((p) => p.price <= 600).slice(0, 6) }));
+    res.send(V.cartPage(req.site, { lang, path: req.path, title: lang === 'ru' ? 'Корзина' : 'Кошик', canonical: '', type: 'cart' }, { ...ctx(req.site), ...G, canMono: monoOn(req.site, G), SHIP_T, extra: shelf(req.site, lang, G) }));
   }));
+  app.get(['/checkout/', '/ru/checkout/'], only((req, res) => {
+    const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk', G = cfgOf(req.site);
+    res.send(V.checkoutPage(req.site, { lang, path: req.path, title: lang === 'ru' ? 'Оформление' : 'Оформлення', canonical: '', type: 'checkout' }, { ...ctx(req.site), ...G, canMono: monoOn(req.site, G), SHIP_T }));
+  }));
+  app.get('/api/goods/shelf', only((req, res) => { const lang = req.query.lang === 'ru' ? 'ru' : 'uk'; res.json(shelf(req.site, lang, cfgOf(req.site)).map((p) => ({ sku: p.sku, brand: p.brand, name: p.name, price: p.price, image: J(p.images, [])[0] || '', path: p.href }))); }));
   app.get(['/order/:n/:token/', '/ru/order/:n/:token/'], only((req, res, next) => {
     const o = db.prepare('SELECT * FROM orders WHERE site=? AND number=? AND token=?').get(req.site.id, +req.params.n, req.params.token);
     if (!o) return next();
@@ -411,19 +436,9 @@ module.exports = function goods(app, C) {
   app.get(['/search/', '/ru/search/'], only((req, res) => {
     const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk';
     const q = String(req.query.q || '').trim().slice(0, 80);
-    res.send(V.listPage(req.site, { lang, path: req.path, type: 'search', title: q, h1: (lang === 'ru' ? 'Поиск: ' : 'Пошук: ') + q, robots: 'noindex, follow', canonical: '' }, search(req.site, lang, q), { facets: [], q, ...ctx(req.site) }));
+    const list = search(req.site, lang, q);
+    res.send(V.listPage(req.site, { lang, path: req.path, type: 'search', title: q, h1: (lang === 'ru' ? 'Поиск: ' : 'Пошук: ') + q, robots: 'noindex, follow', canonical: '' }, list.slice(0, 48), { facets: [], q, total: list.length, hits: list.length ? [] : hits(req.site, lang, 4), num: 1, pages: 1, ...ctx(req.site) }));
   }));
-  app.get(['/brand/', '/ru/brand/'], only((req, res, next) => {
-    const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk';
-    const page = pageAt(req.site, req.path);
-    if (!page) return next();
-    const all = allProducts(req.site, lang);
-    const brands = db.prepare("SELECT path, h1, data FROM pages WHERE site=? AND lang=? AND type='brand' AND published=1").all(req.site.id, lang)
-      .map((b) => ({ ...b, d: J(b.data, {}), n: all.filter((p) => (p.brand || '').toLowerCase() === (J(b.data, {}).brand || '').toLowerCase()).length }))
-      .sort((a, b) => String(a.d.brand).localeCompare(String(b.d.brand)));
-    res.send(V.brandsPage(req.site, page, brands));
-  }));
-
   app.get(/.*/, only((req, res, next) => {
     const site = req.site;
     let p = req.path;
@@ -447,22 +462,25 @@ module.exports = function goods(app, C) {
         if (!base) return res.status(404).send(V.notFound(site, lang, hits(site, lang, 8)));
         const variants = base.variants.length ? base.variants : [base];
         const prod = (req.query.v && variants.find((v) => v.sku === req.query.v)) || base;
-        const reviews = db.prepare('SELECT * FROM reviews WHERE site=? AND sku=? AND approved=1 ORDER BY created_at DESC').all(site.id, base.grp || base.sku);
         const mains = all.filter((x) => x.main && x.sku !== base.sku);
         const related = (d.related || []).map((s) => mains.find((x) => x.sku === s)).filter(Boolean);
-        const more = related.length ? related : mains.filter((x) => x.avail > 0 && (x.category_path === base.category_path || x.brand === base.brand)).slice(0, 8);
         const brandPage = base.brand ? db.prepare("SELECT path FROM pages WHERE site=? AND lang=? AND type='brand' AND json_extract(data,'$.brand')=? COLLATE NOCASE").get(site.id, page.lang, base.brand) : null;
-        const T = { h1: d.h1 || tpl(site, 'h1', base, page.lang), title: d.title || tpl(site, 'title', prod, page.lang), description: page.description || tpl(site, 'description', prod, page.lang) };
-        return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, reviews, related: more, brandPath: brandPage && brandPage.path, ...X }));
+        const h1 = d.h1 || tpl(site, 'h1', base, page.lang);
+        const T = { h1, title: d.title || tpl(site, 'title', { ...prod, h1 }, page.lang), description: page.description || tpl(site, 'description', prod, page.lang) };
+        return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, related, brandPath: brandPage && brandPage.path, canMono: monoOn(site, cfgOf(site)), ...X }));
       }
       case 'category': case 'brand': {
         const sel = parseF(req.query.f);
         const pr = String(req.query.price || '').match(/^(\d*)-(\d*)$/);
         const all = productsFor(site, page, page.lang);
-        const fac = facets(site, all, sel);
+        const node = tree(site)[V.langPath(page.path, 'uk')];
+        const fac = facets(site, all, sel, filterKeys(site, node, page));
         let list = applyF(all, sel);
         if (pr) list = list.filter((x) => (!pr[1] || x.price >= +pr[1]) && (!pr[2] || x.price <= +pr[2]));
-        const sort = ['price_asc', 'price_desc', 'new'].includes(req.query.sort) ? req.query.sort : '';
+        const sort = ['popular', 'price_asc', 'price_desc', 'new'].includes(req.query.sort) ? req.query.sort : '';
+        // «Рекомендуємо»: ручний порядок сторінки (data.order), далі «Перевірено» → герої (Хіт) → решта
+        if (!sort) { const ord = d.order || []; const w = (x) => (ord.includes(x.sku) ? ord.indexOf(x.sku) - 1e4 : x.labels.includes('перевірено на собі') ? 0 : x.labels.includes('хіт') ? 1 : 2); list.sort((a, b) => w(a) - w(b)); }
+        if (sort === 'popular') { const sold = soldCount(site); list.sort((a, b) => (sold[b.grp || b.sku] || 0) - (sold[a.grp || a.sku] || 0)); }
         if (sort === 'price_asc') list.sort((a, b) => a.price - b.price);
         if (sort === 'price_desc') list.sort((a, b) => b.price - a.price);
         if (sort === 'new') list.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
@@ -476,6 +494,13 @@ module.exports = function goods(app, C) {
         if (filtered) pv = { ...pv, robots: 'noindex, follow', canonical: `https://${site.domain}${page.path}` };
         return res.send(V.listPage(site, pv, list.slice((num - 1) * per, num * per), { facets: fac, sel, price: pr ? pr[0] : '', sort, num, pages, base: page.path, total: list.length, intro: num > 1 ? '' : d.intro, ...X }));
       }
+      case 'brands': {
+        const all = allProducts(site, page.lang);
+        const brands = db.prepare("SELECT path, h1, data FROM pages WHERE site=? AND lang=? AND type='brand' AND published=1").all(site.id, page.lang)
+          .map((b) => ({ ...b, d: J(b.data, {}), n: all.filter((p) => (p.brand || '').toLowerCase() === (J(b.data, {}).brand || '').toLowerCase()).length }))
+          .sort((a, b) => String(a.d.brand).localeCompare(String(b.d.brand)));
+        return res.send(V.brandsPage(site, page, brands, X));
+      }
       case 'blog': {
         const arts = db.prepare(`SELECT * FROM pages WHERE site=? AND type='article' AND lang=? AND published=1 ORDER BY json_extract(data,'$.date') DESC`).all(site.id, page.lang);
         return res.send(V.blogPage(site, page, arts));
@@ -484,7 +509,13 @@ module.exports = function goods(app, C) {
         const all = allProducts(site, page.lang);
         return res.send(V.articlePage(site, page, (d.products || []).map((s) => all.find((x) => x.sku === s)).filter(Boolean), X));
       }
-      case 'home': return res.send(V.homePage(site, page, { hits: hits(site, page.lang, 8), ...X }));
+      case 'home': {
+        const all = allProducts(site, page.lang);
+        const ok = all.filter((x) => x.labels.includes('перевірено на собі'));
+        const win = all.filter((x) => has(x, 'Підбірка', 'Зимовий догляд'));
+        const winOn = (site.cfg.collections || []).some((c) => c.path === '/momenty/zyma/' && (!c.until || c.until > new Date().toISOString().slice(0, 10)));
+        return res.send(V.homePage(site, page, { checked: ok.slice(0, 4), hits: all.filter((x) => x.labels.includes('хіт')).slice(0, 4), winter: winOn ? win.slice(0, 4) : [], ...X }));
+      }
       default: return res.send(V.staticPage(site, page));
     }
   }));
@@ -527,20 +558,31 @@ module.exports = function goods(app, C) {
     if (!set.length) return res.status(400).json({ error: 'nothing' });
     res.json({ changed: db.prepare(`UPDATE products SET ${set.join(',')}, updated_at=? WHERE site=? AND sku=?`).run(...vals, Date.now(), req.site.id, req.params.sku).changes });
   });
-  r.get('/api/reviews', (req, res) => res.json(db.prepare('SELECT r.*, p.name_uk, p.brand FROM reviews r LEFT JOIN products p ON p.site=r.site AND p.sku=r.sku WHERE r.site=? ORDER BY r.approved, r.id DESC LIMIT 200').all(req.site.id)));
-  r.patch('/api/reviews/:id', (req, res) => res.json({ changed: db.prepare('UPDATE reviews SET approved=? WHERE site=? AND id=?').run(req.body && req.body.approved ? 1 : 0, req.site.id, +req.params.id).changes }));
-  r.delete('/api/reviews/:id', (req, res) => res.json({ changed: db.prepare('DELETE FROM reviews WHERE site=? AND id=?').run(req.site.id, +req.params.id).changes }));
   r.get('/api/subscribers', (req, res) => res.json(db.prepare("SELECT number, created_at, name, phone, email FROM orders WHERE site=? AND json_extract(extra,'$.news')=1 ORDER BY number DESC").all(req.site.id)));
   r.get('/api/settings', (req, res) => {
     const tg = J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:tg:' + req.site.id) || {}).v, {});
-    res.json({ npKey: !!np.key(req.site.id), tg: { chat: tg.chat || '', token: !!tg.token }, mono: !!require('../settings').monoToken(req.site.id) });
+    res.json({ legal: { ...(req.site.cfg.legal || {}), ...J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:legal:' + req.site.id) || {}).v, {}) }, npKey: !!np.key(req.site.id), tg: { chat: tg.chat || '', token: !!tg.token }, mono: !!require('../settings').monoToken(req.site.id) });
   });
   r.put('/api/settings', (req, res) => {
     const b = req.body || {}, kv = db.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v');
     if (typeof b.npKey === 'string') { if (b.npKey.trim()) kv.run('np:key:' + req.site.id, b.npKey.trim()); else db.prepare('DELETE FROM kv WHERE k=?').run('np:key:' + req.site.id); }
+    if (b.legal && typeof b.legal === 'object') { const L = {}; for (const k of ['fop', 'ipn', 'address', 'email', 'city', 'date', 'telegram']) if (typeof b.legal[k] === 'string') L[k] = b.legal[k].slice(0, 200); kv.run('goods:legal:' + req.site.id, JSON.stringify(L)); }
     if (b.tg) { const cur = J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:tg:' + req.site.id) || {}).v, {}); kv.run('goods:tg:' + req.site.id, JSON.stringify({ token: b.tg.token || cur.token || '', chat: b.tg.chat !== undefined ? String(b.tg.chat) : cur.chat || '' })); }
     res.json({ ok: true });
   });
+  r.get('/api/promo', (req, res) => res.json(db.prepare('SELECT code, percent, skus, expires, max_uses, uses FROM promo_codes WHERE site=? AND active=1 ORDER BY code').all(req.site.id)));
+  r.post('/api/promo', (req, res) => {
+    const b = req.body || {}, code = String(b.code || '').trim().toUpperCase().slice(0, 40), percent = parseInt(b.percent, 10);
+    if (!/^[A-Z0-9_-]{3,40}$/.test(code) || !(percent > 0 && percent <= 90)) return res.status(400).json({ error: 'Код латиницею й цифрами, знижка 1-90%' });
+    const skus = String(b.skus || '').split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
+    const cols = db.prepare('PRAGMA table_info(promo_codes)').all().map((c) => c.name);
+    const row = { site: req.site.id, code, percent, skus: skus.length ? JSON.stringify(skus) : null, expires: /^\d{4}-\d{2}-\d{2}$/.test(b.expires || '') ? b.expires : null, max_uses: parseInt(b.max_uses, 10) || null, active: 1, uses: 0 };
+    if (cols.includes('created_at')) row.created_at = Date.now();
+    const keys = Object.keys(row).filter((k) => cols.includes(k));
+    db.prepare(`INSERT OR REPLACE INTO promo_codes(${keys.join(',')}) VALUES(${keys.map((k) => '@' + k).join(',')})`).run(Object.fromEntries(keys.map((k) => [k, row[k]])));
+    res.json({ ok: true });
+  });
+  r.delete('/api/promo/:code', (req, res) => res.json({ changed: db.prepare('UPDATE promo_codes SET active=0 WHERE site=? AND code=?').run(req.site.id, req.params.code).changes }));
   app.use('/admin/goods', r);
 
   // ---------- фонові задачі: неоплачені онлайн-замовлення через 25 год скасовуємо, оплачені - сповіщення ----------
