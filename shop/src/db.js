@@ -149,6 +149,9 @@ CREATE TABLE IF NOT EXISTS stock_watch (
 CREATE TABLE IF NOT EXISTS unsub (email TEXT PRIMARY KEY, at INTEGER);
 CREATE TABLE IF NOT EXISTS rum (site TEXT, path TEXT, metric TEXT, value REAL, device TEXT, at INTEGER);
 CREATE INDEX IF NOT EXISTS rum_at ON rum(site, at);
+-- воронка: кроки покупця без особистих даних (s - випадковий id вкладки)
+CREATE TABLE IF NOT EXISTS fn (site TEXT, step TEXT, device TEXT, ad INTEGER, x TEXT, s TEXT, at INTEGER);
+CREATE INDEX IF NOT EXISTS fn_at ON fn(site, at);
 `);
 
 module.exports = { db, J, DIR };

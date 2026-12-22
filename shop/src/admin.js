@@ -409,6 +409,15 @@ router.get('/api/speed', auth, (req, res) => {
   for (const r of rows) (g[r.metric + '|' + r.device] ||= []).push(r.value);
   res.json(Object.entries(g).map(([k, v]) => { const [metric, device] = k.split('|'); return { metric, device, n: v.length, p75: v[Math.floor(v.length * 0.75)] }; }));
 });
+// воронка по годинах: унікальні вкладки на крок, пристрій, реклама; ?since=мс
+router.get('/api/funnel', auth, (req, res) => {
+  const since = +req.query.since || Date.now() - 864e5;
+  res.json({
+    steps: db.prepare("SELECT strftime('%Y-%m-%d %H', at/1000, 'unixepoch', '+2 hours') h, step, device, ad, COUNT(DISTINCT s) n FROM fn WHERE site=? AND at>? GROUP BY h, step, device, ad ORDER BY h").all(req.site.id, since),
+    invalid: db.prepare("SELECT x, device, COUNT(*) n FROM fn WHERE site=? AND at>? AND step IN ('inv','err') GROUP BY x, device ORDER BY n DESC LIMIT 30").all(req.site.id, since),
+    orders: db.prepare("SELECT strftime('%Y-%m-%d %H', created_at/1000, 'unixepoch', '+2 hours') h, COUNT(*) n, SUM(paid_at IS NOT NULL) paid FROM orders WHERE site=? AND created_at>? GROUP BY h ORDER BY h").all(req.site.id, since),
+  });
+});
 router.get('/api/orders-local', auth, (req, res) => res.json(db.prepare('SELECT number, created_at, status, amount, payment_method, email, channel, upsell_of, sub_id, next_promo FROM orders WHERE site=? ORDER BY number DESC LIMIT 100').all(req.site.id)));
 // Лише на тестовому магазині: позначити тестове замовлення оплаченим/виданим, щоб перевірити «Дякую»
 router.post('/api/test-order/:n', auth, (req, res) => {

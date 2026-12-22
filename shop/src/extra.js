@@ -319,6 +319,14 @@ module.exports = function (app, C) {
     res.status(204).end();
   });
 
+  // ---------- власна воронка (не залежить від GA4/Clarity) ----------
+  const FN = ['pv', 'add', 'co', 'fs', 'sub', 'inv', 'err', 'pay', 'q', 'qpay'];
+  app.post('/api/fn', (req, res) => {
+    const b = req.body || {};
+    if (FN.includes(b.step)) db.prepare('INSERT INTO fn(site,step,device,ad,x,s,at) VALUES (?,?,?,?,?,?,?)').run(req.site.id, b.step, b.d === 'm' ? 'm' : 'd', b.ad ? 1 : 0, String(b.x || '').replace(/[^\w\-а-яіїєґ .:]/gi, '').slice(0, 60), String(b.s || '').replace(/\W/g, '').slice(0, 16), Date.now());
+    res.status(204).end();
+  });
+
   // ---------- PWA: іконка на головний екран телефона ----------
   app.get('/manifest.webmanifest', (req, res) => {
     const c = req.site.cfg;
