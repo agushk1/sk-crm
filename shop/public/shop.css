@@ -266,7 +266,7 @@ a:hover>.circ{border-color:#3a3691}
  .search{display:none;position:absolute;left:16px;right:16px;top:72px;margin:0;padding:0 0 12px;background:#fff}
  .search-open .search{display:flex}.search-open .header{box-shadow:none}
  /* каталог - висувна панель */
- .catalog-menu{position:fixed;inset:0;top:0;min-width:0;border-radius:0;flex-direction:column;overflow:auto;z-index:100;box-shadow:none;padding-bottom:30px}
+ .catalog-menu{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;top:0;min-width:0;border-radius:0;flex-direction:column;overflow:auto;z-index:100;box-shadow:none;padding-bottom:30px}
  .cm-head{display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--line);font-size:20px;position:sticky;top:0;background:#fff;z-index:2}
  .cm-x{border:0;background:none;font-size:22px;color:var(--dark);width:40px;height:40px;cursor:pointer}
  .cm-tabs{width:auto;box-shadow:none;padding:8px 0}.cm-t{padding:13px 16px;font-size:17px;border-bottom:1px solid #f3f3f8}.cm-t.on{background:none;color:var(--text)}.cm-panes{display:none}
@@ -361,7 +361,7 @@ a:hover>.circ{border-color:#3a3691}
 .save{font-style:normal;background:#17b260;color:#fff;border-radius:6px;padding:1px 6px;font-size:12px;margin-left:4px}
 .watch{display:grid;gap:8px;margin-top:8px}.watch div{display:flex;gap:8px}.watch input{flex:1;border:1px solid #cecbf6;border-radius:100px;padding:0 16px;height:40px;font:15px Nunito,sans-serif}
 .ok-msg{color:#0d7a3f;font-weight:700}
-.modal{position:fixed;inset:0;background:rgba(20,18,60,.55);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:rgba(20,18,60,.55);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal-b{background:#fff;border-radius:18px;padding:26px;width:100%;max-width:440px;position:relative;margin:0}.modal-b h3{margin:0;font-size:22px}.modal-b .x{position:absolute;right:12px;top:8px;border:0;background:none;font-size:28px;color:var(--muted);cursor:pointer}
 .modal-b input{width:100%}
 /* «Дякую» */
@@ -422,3 +422,12 @@ a:hover>.circ{border-color:#3a3691}
 .ty-man .ty-prog{display:none}
 .co-h-man{background:#fff6e5}
 .ty-dl{display:none;margin:14px 0;gap:8px;flex-wrap:wrap;align-items:center}.ty[data-st=issued] .ty-dl,.ty[data-st=sent] .ty-dl{display:flex}.ty-dl b{width:100%}
+
+/* 22.12 телефон: ціна і кнопка на першому екрані товару; чат не перекриває кнопку */
+@media (max-width:768px){
+ .t-product .product-header .breadcrumbs,.t-product .ph-row .sku,.t-product .buy .chip,.t-product .buy hr{display:none}
+ .t-product .product-header{padding-top:12px;padding-bottom:12px}
+ .t-product .ph-row h1{font-size:21px;line-height:1.25;margin:0}
+ .t-product .gallery{padding:8px}.t-product .gallery img{max-height:150px;width:auto;margin:0 auto;display:block}
+ .t-product .chat{bottom:calc(16px + env(safe-area-inset-bottom));transition:bottom .2s}.t-product.mb-on .chat{bottom:calc(74px + env(safe-area-inset-bottom))}
+}

@@ -86,7 +86,7 @@
   initCars(); window.addEventListener('resize', initCars); window.addEventListener('load', initCars);
   // мобільна панель «Купити» - коли основна кнопка поза екраном
   var mb = document.querySelector('.m-buy'), mainBuy = document.querySelector('.buy-row .btn');
-  if (mb && mainBuy && window.IntersectionObserver) new IntersectionObserver(function (es) { mb.classList.toggle('on', !es[0].isIntersecting && es[0].boundingClientRect.top < 0); }).observe(mainBuy);
+  if (mb && mainBuy && window.IntersectionObserver) new IntersectionObserver(function (es) { mb.classList.toggle('on', !es[0].isIntersecting); document.body.classList.toggle('mb-on', !es[0].isIntersecting); }).observe(mainBuy);
   // кнопка «вгору»
   var up = document.querySelector('[data-top]');
   if (up) window.addEventListener('scroll', function () { up.classList.toggle('on', scrollY > 600); }, { passive: true });
