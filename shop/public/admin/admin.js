@@ -91,7 +91,10 @@
     api('GET', '/settings').then(function (S) {
       var fop = S.fopText || S.fopDefault || { uk: '', ru: '' };
       var mono = S.mono || {};
+      var AD = S.ads || {}, cp = function (label, v) { return '<div class="tokrow"><span style="min-width:150px">' + label + '</span><input readonly value="' + esc(v || '') + '"><button type="button" class="btnA sec" data-cp="' + esc(v || '') + '">Скопіювати</button></div>'; };
       el.innerHTML =
+        '<div class="card" id="ads"><h3>Google Ads: файли прибутку (розклад завантажень HTTPS)</h3><p class="muted">Google Ads забирає ці файли за розкладом. Адреси й пароль нікому не пересилайте.</p>' +
+        cp('Конверсії (URL)', AD.conv) + cp('Повернення (URL)', AD.adj) + cp('Ім’я користувача', AD.user) + cp('Пароль', AD.pass) + '</div>' +
         '<div class="card" id="mono"><h3>MonoPay (оплата карткою, Apple Pay, Google Pay)</h3>' +
         (mono.set ? '<p class="okline">✓ Токен збережено (…' + esc(mono.tail) + ')' + (mono.info && mono.info.merchantName ? ' - мерчант <b>' + esc(mono.info.merchantName) + '</b>' : '') + '</p>' : '<p class="warnline">Токен ще не введено - оплата карткою не працює.</p>') +
         '<ol class="muted steps"><li>Відкрийте <a href="https://web.monobank.ua/" target="_blank" rel="noopener">web.monobank.ua</a> → ФОП → Еквайринг (Інтернет-еквайринг) → Налаштування.</li><li>Скопіюйте «Токен для API» (X-Token) і вставте нижче. Токен зберігається лише на сервері, назад ніде не показується.</li></ol>' +
@@ -113,6 +116,7 @@
         b.disabled = true;
         api('PUT', '/mono-token', { token: v }).then(function (r) { toast('Токен прийнято: ' + ((r.info && r.info.merchantName) || 'ок')); viewSettings(el); }).catch(fail).then(function () { b.disabled = false; });
       };
+      [].forEach.call(el.querySelectorAll('[data-cp]'), function (b) { b.onclick = function () { navigator.clipboard.writeText(b.getAttribute('data-cp')).then(function () { toast('Скопійовано'); }); }; });
       var ch = $('[data-check]', el); if (ch) ch.onclick = function () { api('POST', '/mono-check', {}).then(function (r) { toast('Зв’язок є: ' + (r.info.merchantName || r.info.merchantId)); }).catch(fail); };
       var dl = $('[data-deltok]', el); if (dl) dl.onclick = function () { if (confirm('Видалити токен? Оплата карткою перестане працювати.')) api('PUT', '/mono-token', { token: '' }).then(function () { viewSettings(el); }).catch(fail); };
       el.addEventListener('input', function (e) { if (!e.target.closest('[data-tok]')) dirty = true; });

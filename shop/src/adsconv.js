@@ -11,6 +11,19 @@ function key() {
   if (!r) { db.prepare("INSERT OR IGNORE INTO kv(k,v) VALUES('ads:key', ?)").run(crypto.randomBytes(16).toString('hex')); r = db.prepare("SELECT v FROM kv WHERE k='ads:key'").get(); }
   return r.v;
 }
+// Basic Auth для розкладу HTTPS у Google Ads (логін/пароль лише в адмінці, розділ «Налаштування»)
+function auth() {
+  let r = db.prepare("SELECT v FROM kv WHERE k='ads:auth'").get();
+  if (!r) { db.prepare("INSERT OR IGNORE INTO kv(k,v) VALUES('ads:auth', ?)").run(JSON.stringify({ user: 'ads-' + crypto.randomBytes(3).toString('hex'), pass: crypto.randomBytes(15).toString('base64url') })); r = db.prepare("SELECT v FROM kv WHERE k='ads:auth'").get(); }
+  return JSON.parse(r.v);
+}
+function authOk(req) {
+  const a = auth(), h = String(req.get('Authorization') || '');
+  if (!h.startsWith('Basic ')) return false;
+  const exp = Buffer.from(a.user + ':' + a.pass), got = Buffer.from(h.slice(6), 'base64');
+  return got.length === exp.length && crypto.timingSafeEqual(got, exp);
+}
+function deny(res) { res.set('WWW-Authenticate', 'Basic realm="ads"').status(401).end(); }
 const ACQ = 0.013;
 // Київ: формат часу для файлу Google Ads - "yyyy-MM-dd HH:mm:ss" + часовий пояс у Parameters
 function kyiv(ts) {
@@ -35,6 +48,7 @@ function ids(o) { const u = J(o.utm, {}); return { gclid: o.gclid || '', gbraid:
 module.exports = function (app) {
   app.get('/ads/conv/:k.csv', (req, res) => {
     if (req.params.k !== key()) return res.status(404).end();
+    if (!authOk(req)) return deny(res);
     const site = req.site, name = site.cfg.adsConvName || 'Прибуток (сервер)';
     const out = ['Parameters:TimeZone=Europe/Kyiv', 'Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID'];
     for (const o of rows(site.id, Date.now() - 60 * 864e5, false)) {
@@ -47,6 +61,7 @@ module.exports = function (app) {
   });
   app.get('/ads/adj/:k.csv', (req, res) => {
     if (req.params.k !== key()) return res.status(404).end();
+    if (!authOk(req)) return deny(res);
     const site = req.site, name = site.cfg.adsConvName || 'Прибуток (сервер)';
     const out = ['Parameters:TimeZone=Europe/Kyiv', 'Order ID,Conversion Name,Adjustment Time,Adjustment Type'];
     for (const o of rows(site.id, Date.now() - 60 * 864e5, true)) if (profit(site.id, o).known) out.push([`${site.id}-${o.number}`, name, kyiv(o.refunded_at || Date.now()), 'RETRACT'].map(csvq).join(','));
@@ -54,4 +69,5 @@ module.exports = function (app) {
   });
 };
 module.exports.key = key;
+module.exports.auth = auth;
 module.exports.profit = profit;
