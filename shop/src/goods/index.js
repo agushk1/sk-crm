@@ -36,7 +36,7 @@ addCol('reviews', 'email', 'TEXT');
 const DEF = {
   freeFrom: 2000,
   methods: ['np_branch', 'np_postomat', 'np_courier', 'pickup'],
-  pay: ['cod', 'mono'],
+  pay: ['cod'],       // онлайн-оплата лише коли явно додано 'mono' у cfg.goods.pay (Вадим 22.12: поки без неї)
   pickup: { uk: 'Самовивіз', ru: 'Самовывоз' },
   gifts: [],          // від суми: [{ from: 3000, sku, uk, ru }]
   firstGift: null,    // до першого замовлення (за телефоном): { sku, uk, ru }
@@ -301,9 +301,16 @@ function feed(req, res, lang) {
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${x(site.name)}</title><link>https://${d}/</link>\n${items.join('\n')}\n</channel></rss>`);
 }
 
+// Онлайн-оплата: лише якщо 'mono' є в cfg.goods.pay І для цього сайту збережено свій токен (kv mono:<site> або env MONO_TOKEN_<SITE>)
+function monoOn(site, G) { return G.pay.includes('mono') && !!require('../settings').monoToken(site.id); }
+
 module.exports = function goods(app, C) {
   const sitesById = () => C.sites().byId;
   const only = (fn) => (req, res, next) => (isGoods(req) ? fn(req, res, next) : next());
+
+  // Оплатні маршрути двигуна ключів (дооплата, upsell, підписки) для фізичних сайтів закриті; повторна оплата - лише коли mono увімкнено
+  app.post(['/api/upsell', '/api/subscribe', '/api/subscription/cancel', '/api/mono/sub-webhook'], only((req, res) => res.status(404).json({ error: 'not available' })));
+  app.post('/api/order/:n/:token/pay', only((req, res, next) => (monoOn(req.site, cfgOf(req.site)) ? next() : res.status(400).json({ error: 'Онлайн-оплата поки недоступна, оплата при отриманні' }))));
 
   // ---------- API ----------
   app.post('/api/cart', only((req, res) => res.json(priceGoods(req.site, req.body || {}))));
@@ -355,7 +362,7 @@ module.exports = function goods(app, C) {
       if (s.method === 'np_courier' || s.method === 'ukrposhta') { ship.address = String(s.address || '').trim().slice(0, 200); if (!ship.address) return err('Вкажіть адресу доставки', 'Укажите адрес доставки'); }
       else { ship.wh = String(s.wh || '').trim().slice(0, 200); ship.whRef = /^[0-9a-f-]{36}$/i.test(s.whRef || '') ? s.whRef : ''; if (!ship.wh) return err(s.method === 'np_postomat' ? 'Оберіть поштомат' : 'Оберіть відділення', s.method === 'np_postomat' ? 'Выберите почтомат' : 'Выберите отделение'); }
     }
-    const canMono = G.pay.includes('mono') && !!require('../settings').monoToken(site.id);
+    const canMono = monoOn(site, G);
     const method = b.pay === 'mono' && canMono ? 'mono' : 'cod';
     if (method === 'cod' && !G.pay.includes('cod')) return err('Оберіть оплату', 'Выберите оплату');
     const c = priceGoods(site, { ...b, method: s.method, email, phone });
@@ -392,7 +399,7 @@ module.exports = function goods(app, C) {
 
   app.get(['/cart/', '/ru/cart/'], only((req, res) => {
     const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk', G = cfgOf(req.site);
-    const canMono = G.pay.includes('mono') && !!require('../settings').monoToken(req.site.id);
+    const canMono = monoOn(req.site, G);
     res.send(V.cartPage(req.site, { lang, path: req.path, title: lang === 'ru' ? 'Оформление заказа' : 'Оформлення замовлення', canonical: '', type: 'cart' }, { ...ctx(req.site), ...G, canMono, SHIP_T, extra: hits(req.site, lang, 12).filter((p) => p.price <= 600).slice(0, 6) }));
   }));
   app.get(['/order/:n/:token/', '/ru/order/:n/:token/'], only((req, res, next) => {
