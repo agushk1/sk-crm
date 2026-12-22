@@ -263,3 +263,74 @@
   }
   count();
 })();
+
+// ---------- 22.12: форма «Ключ не працює» на «Обмін та повернення» і підказка про помилку в e-mail (як було на Хорошопі) ----------
+(function () {
+  var RU = /^\/ru\//.test(location.pathname);
+  // підказка: name@gmial.com -> «Можливо, ви мали на увазі name@gmail.com? Виправити»
+  var FIX = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.cm': 'gmail.com', 'gmail.om': 'gmail.com', 'gmail.com.ua': 'gmail.com', 'gmail.ua': 'gmail.com', 'gmail.ru': 'gmail.com', 'ukr.ner': 'ukr.net', 'ukr.nt': 'ukr.net', 'urk.net': 'ukr.net', 'ukr.met': 'ukr.net', 'ukrnet': 'ukr.net', 'ukr.net.ua': 'ukr.net', 'outlok.com': 'outlook.com', 'outloook.com': 'outlook.com', 'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'yahoo.con': 'yahoo.com', 'icoud.com': 'icloud.com', 'iclod.com': 'icloud.com', 'icloud.co': 'icloud.com' };
+  function mailCheck(inp) {
+    var box = inp.parentNode.querySelector('.mailfix'); if (box) box.parentNode.removeChild(box);
+    var v = (inp.value || '').trim().toLowerCase(), m = v.match(/^([^\s@]+)@([^\s@]+)$/); if (!m) return;
+    var dom = m[2], good = FIX[dom] || (/\.con$/.test(dom) ? dom.replace(/\.con$/, '.com') : '');
+    if (!good || good === dom) return;
+    var s = m[1] + '@' + good;
+    box = document.createElement('div'); box.className = 'mailfix';
+    box.appendChild(document.createTextNode((RU ? 'Возможно, вы имели в виду ' : 'Можливо, ви мали на увазі ') + s + '? '));
+    var a = document.createElement('a'); a.href = '#'; a.textContent = RU ? 'Исправить' : 'Виправити';
+    a.addEventListener('click', function (e) { e.preventDefault(); inp.value = s; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); if (box.parentNode) box.parentNode.removeChild(box); });
+    box.appendChild(a);
+    if (inp.nextSibling) inp.parentNode.insertBefore(box, inp.nextSibling); else inp.parentNode.appendChild(box);
+  }
+  document.addEventListener('blur', function (e) { var t = e.target; if (t && t.tagName === 'INPUT' && (t.type === 'email' || t.name === 'email' || t.name === 'e')) mailCheck(t); }, true);
+
+  if (!/^\/(ru\/)?obmin-ta-povernennya\/?$/.test(location.pathname) || document.getElementById('zvernennia')) return;
+  var T = RU ? {
+    h: 'Ключ не работает? Заменим', sub: 'Оставьте заявку - Роман проверит заказ и пришлёт новый ключ. Если заменить нельзя, вернём деньги.',
+    s: ['Заполните форму ниже - 1 минута', 'Роман проверит заказ и ключ', 'Пришлём замену или вернём деньги'],
+    o: 'Номер заказа', e: 'E-mail из заказа', p: 'Что случилось', pp: ['Ключ не активируется', 'Активация слетела / ключ заблокировали позже', 'Подписка или аккаунт перестали работать', 'Не пришёл ключ или письмо', 'Другое'],
+    er: 'Текст или код ошибки', ero: 'необязательно', erp: 'например, 0xC004C008 или «ключ уже используется»',
+    c: 'Куда ответить быстрее', co: ['На e-mail', 'Telegram', 'Viber', 'WhatsApp'], cc: 'Ваш ник или номер',
+    b: 'Отправить заявку', n: 'Отвечаем в течение 12 часов, обычно быстрее. Скриншот ошибки можно прислать Роману в Telegram.',
+    bad: 'Проверьте номер заказа и e-mail.', fail: 'Не удалось отправить. Напишите Роману в Telegram, пожалуйста.', okH: 'Заявку получили', okT: 'Роман ответит в течение 12 часов, обычно быстрее. Номер заказа: ', okTg: 'Отправить скриншот в Telegram'
+  } : {
+    h: 'Ключ не працює? Замінимо', sub: 'Залиште заявку - Роман перевірить замовлення і надішле новий ключ. Якщо замінити неможливо, повернемо кошти.',
+    s: ['Заповніть форму нижче - 1 хвилина', 'Роман перевірить замовлення і ключ', 'Надішлемо заміну або повернемо кошти'],
+    o: 'Номер замовлення', e: 'E-mail із замовлення', p: 'Що сталося', pp: ['Ключ не активується', 'Активація злетіла / ключ заблокували пізніше', 'Підписка або акаунт перестали працювати', 'Не прийшов ключ або лист', 'Інше'],
+    er: 'Текст або код помилки', ero: 'необов’язково', erp: 'наприклад, 0xC004C008 або «ключ уже використовується»',
+    c: 'Куди відповісти швидше', co: ['На e-mail', 'Telegram', 'Viber', 'WhatsApp'], cc: 'Ваш нік або номер',
+    b: 'Надіслати заявку', n: 'Відповідаємо протягом 12 годин, зазвичай швидше. Скріншот помилки можна надіслати Роману в Telegram.',
+    bad: 'Перевірте номер замовлення і e-mail.', fail: 'Не вдалося надіслати. Напишіть, будь ласка, Роману в Telegram.', okH: 'Заявку отримали', okT: 'Роман відповість протягом 12 годин, зазвичай швидше. Номер замовлення: ', okTg: 'Надіслати скріншот у Telegram'
+  };
+  function opt(a) { return a.map(function (x) { return '<option>' + x + '</option>'; }).join(''); }
+  var h1 = document.querySelector('h1'); if (!h1) return;
+  var box = document.createElement('section'); box.className = 'skc'; box.id = 'zvernennia';
+  box.innerHTML = '<div class="skc__form"><h2>' + T.h + '</h2><p class="skc__sub">' + T.sub + '</p><ol class="skc__steps">' + T.s.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+    '<form novalidate><div class="skc__grid">' +
+    '<div><label>' + T.o + '<input name="o" inputmode="numeric" autocomplete="off" placeholder="3101" required></label></div>' +
+    '<div><label>' + T.e + '<input name="e" type="email" autocomplete="email" placeholder="name@gmail.com" required></label></div>' +
+    '<div class="skc__full"><label>' + T.p + '<select name="p">' + opt(T.pp) + '</select></label></div>' +
+    '<div class="skc__full"><label>' + T.er + ' <small>(' + T.ero + ')</small><textarea name="er" placeholder="' + T.erp + '"></textarea></label></div>' +
+    '<div><label>' + T.c + '<select name="c">' + opt(T.co) + '</select></label></div>' +
+    '<div><label>' + T.cc + ' <small>(' + T.ero + ')</small><input name="cc" autocomplete="off" placeholder="@nick / +380..."></label></div>' +
+    '</div><input class="skc__hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+    '<button class="btn skc__btn" type="submit">' + T.b + '</button><p class="skc__err"></p><p class="skc__note">' + T.n + '</p></form></div>' +
+    '<div class="skc__ok"><b>' + T.okH + '</b><span></span><br><a href="https://t.me/roman_support_ua" target="_blank" rel="noopener">' + T.okTg + '</a></div>';
+  h1.parentNode.insertBefore(box, h1.nextSibling);
+  var f = box.querySelector('form'), err = box.querySelector('.skc__err');
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var o = f.o.value.replace(/\D/g, ''), e = f.e.value.trim();
+    if (o.length < 3 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { err.textContent = T.bad; err.style.display = 'block'; return; }
+    err.style.display = 'none';
+    if (f.web.value) return;
+    var b = f.querySelector('button'); b.disabled = true;
+    fetch('/api/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order_id: o, email: e, problem: f.p.value, error: f.er.value.slice(0, 1500), channel: f.c.value, contact: f.cc.value.slice(0, 100), lang: RU ? 'ru' : 'uk', web: f.web.value }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) throw 0;
+        box.querySelector('.skc__form').style.display = 'none';
+        var ok = box.querySelector('.skc__ok'); ok.querySelector('span').textContent = T.okT + o; ok.style.display = 'block';
+      }).catch(function () { b.disabled = false; err.textContent = T.fail; err.style.display = 'block'; });
+  });
+  if (location.hash === '#zvernennia') setTimeout(function () { box.scrollIntoView(); }, 50);
+})();

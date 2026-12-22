@@ -327,6 +327,23 @@ module.exports = function (app, C) {
     res.status(204).end();
   });
 
+  // ---------- Форма «Ключ не працює» (сторінка «Обмін та повернення») -> бот автовидачі, як на Хорошопі (t: sk_claim) ----------
+  const claimHits = new Map();
+  app.post('/api/claim', async (req, res) => {
+    const b = req.body || {};
+    const o = String(b.order_id || '').replace(/\D/g, '').slice(0, 8), e = String(b.email || '').trim().slice(0, 120);
+    if (b.web || o.length < 3 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return res.status(400).json({ ok: false });
+    const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim(), now = Date.now();
+    const h = (claimHits.get(ip) || []).filter((t) => now - t < 3600e3); if (h.length >= 5) return res.status(429).json({ ok: false }); h.push(now); claimHits.set(ip, h);
+    const ep = req.site.cfg.botEndpoint || process.env.BOT_ENDPOINT;
+    const body = { t: 'sk_claim', site: req.site.domain, order_id: o, email: e, problem: String(b.problem || '').slice(0, 120), error: String(b.error || '').slice(0, 1500), channel: String(b.channel || '').slice(0, 20), contact: String(b.contact || '').slice(0, 100), lang: b.lang === 'ru' ? 'ru' : 'uk' };
+    try {
+      const r = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), redirect: 'manual' });
+      console.log('claim', req.site.id, o, r.status);
+      res.json({ ok: r.status < 400 });
+    } catch (x) { console.error('claim', x.message); res.status(502).json({ ok: false }); }
+  });
+
   // ---------- PWA: іконка на головний екран телефона ----------
   app.get('/manifest.webmanifest', (req, res) => {
     const c = req.site.cfg;
