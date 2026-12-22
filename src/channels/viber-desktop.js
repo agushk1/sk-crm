@@ -23,6 +23,7 @@ const norm = s => String(s || '').toLowerCase().replace(/[^a-zа-яіїєґ0-9]/
 // Після відправки - закрити пошук і відкрити закріплений чат ChatGPT, щоб чат клієнта не лишався відкритим
 // (відкритий чат не дає сповіщень про нові повідомлення в ньому)
 async function park() {
+  await prep();
   await xdo('mousemove', 476, 85, 'click', 1); await sleep(600);
   await xdo('mousemove', 360, 277, 'click', 1); await sleep(300);
 }
@@ -32,23 +33,56 @@ function send(conv, text) {
   chain = job.catch(() => {});
   return job;
 }
-async function doSend(conv, text) {
-  const name = conv.title || conv.external_id;
+// Невидимі символи напрямку тексту (U+2066-2069, U+200E/F) - Viber додає їх у сповіщення, а в пошуку вони ламають збіг
+const clean = s => String(s || '').replace(/[\u2066-\u2069\u200e\u200f\u202a-\u202e]/g, '').trim();
+// Спливаючі вікна Viber («Give images a new look» тощо) блокують кліки - закрити перед роботою
+async function prep() {
+  await xdo('key', 'Escape'); await sleep(250); await xdo('key', 'Escape'); await sleep(250);
+  const t = norm(await ocr(560, 560, 380, 80));
+  if (/gotit|ok|зрозуміло|закрити/.test(t)) { await xdo('mousemove', 750, 604, 'click', 1); await sleep(400); }
+}
+// Знайти й відкрити чат; повертає ім'я з шапки. Кидає помилку, якщо не впевнений.
+async function openChat(conv, lastIn) {
+  const name = clean(conv.title || conv.external_id);
+  await prep();
   await xdo('mousemove', 370, 85, 'click', 1); await sleep(300);
   await xdo('key', 'ctrl+a'); await paste(name); await sleep(1800);
-  // другий рядок результатів - чи немає кількох чатів з таким ім'ям
   const second = norm(await ocr(275, 290, 220, 30));
-  if (second && second.includes(norm(name).slice(0, 4))) throw new Error(`у Viber кілька чатів «${name}» - надішли вручну`);
-  await xdo('mousemove', 360, 247, 'click', 1); await sleep(1800);
+  if (second && second.includes(norm(name).slice(0, 4))) {
+    // Кілька чатів з таким ім'ям: шукаємо в загальному списку (свіжі зверху) рядок з цим ім'ям І текстом останнього повідомлення клієнта
+    const key = norm(clean(lastIn)).slice(0, 12);
+    if (key.length < 5) throw new Error(`у Viber кілька чатів «${name}» - надішли вручну`);
+    await xdo('mousemove', 476, 85, 'click', 1); await sleep(400); await xdo('key', 'Escape'); await sleep(600);
+    let hit = null;
+    for (let i = 0; i < 8 && !hit; i++) {
+      const y = 257 + 73 * i;
+      const nm = norm(await ocr(275, y - 12, 160, 26)), pv = norm(await ocr(275, y + 8, 215, 42));
+      if (nm.includes(norm(name).slice(0, 4)) && pv.includes(key.slice(0, 8))) hit = y + 20;
+    }
+    if (!hit) throw new Error(`у Viber кілька чатів «${name}», серед свіжих не знайшов з текстом «${clean(lastIn).slice(0, 30)}» - надішли вручну`);
+    await xdo('mousemove', 360, hit, 'click', 1); await sleep(1800);
+  } else { await xdo('mousemove', 360, 247, 'click', 1); await sleep(1800); }
+  await prep();
   const head = norm(await ocr(580, 112, 200, 32));
   if (!head || !(head.includes(norm(name)) || norm(name).includes(head))) {
     await park();
     throw new Error(`у Viber відкрився не той чат (бачу «${head}», треба «${name}») - не надсилаю`);
   }
+  return head;
+}
+const lastInOf = conv => { try { return (require('../db').prepare(`SELECT text FROM messages WHERE conv_id=? AND direction='in' AND text NOT LIKE 'Photo message%' ORDER BY ts DESC LIMIT 1`).get(conv.id) || {}).text || ''; } catch { return ''; } };
+async function doSend(conv, text) {
+  await openChat(conv, lastInOf(conv));
   await xdo('mousemove', 770, 813, 'click', 1); await sleep(300);
   await paste(text); await sleep(400);
   await xdo('key', 'Return'); await sleep(1200);
   await park();
   return 'vd-' + Date.now();
 }
-module.exports = { send, ocr, park };
+// Перевірка без відправки: відкрити чат, перевірити шапку, «запаркувати»
+function probe(conv) {
+  const job = chain.then(async () => { const head = await openChat(conv, lastInOf(conv)); await park(); return head; });
+  chain = job.catch(() => {});
+  return job;
+}
+module.exports = { send, ocr, park, probe, clean };

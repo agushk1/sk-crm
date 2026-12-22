@@ -151,6 +151,10 @@ app.get('/hooks/crm-verify/:n', (req, res) => res.json({ ok: require('./nonce').
 const viberShot = (req, res) => require('child_process').execFile('import', ['-window', 'root', 'png:-'], { env: { ...process.env, DISPLAY: ':99' }, encoding: 'buffer', maxBuffer: 20e6 },
   (e, out) => e ? res.status(500).send(String(e.message)) : res.type('png').send(out));
 app.get('/api/agent/viber/screen', agentKey, viberShot);
+app.post('/api/agent/viber/probe/:id', agentKey, async (req, res) => { // відкрити чат і перевірити шапку, без відправки
+  const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(req.params.id);
+  try { res.json({ ok: true, head: await require('./channels/viber-desktop').probe(conv) }); } catch (e) { res.json({ ok: false, error: e.message }); }
+});
 app.post('/api/agent/viber/paste', agentKey, (req, res) => {
   const p = require('child_process').spawn('xclip', ['-selection', 'clipboard'], { env: { ...process.env, DISPLAY: ':99' }, stdio: ['pipe', 'ignore', 'ignore'] });
   p.on('close', () => require('child_process').execFile('xdotool', ['key', '--clearmodifiers', 'ctrl+v'], { env: { ...process.env, DISPLAY: ':99' } }, e => res.json({ ok: !e })));
