@@ -514,5 +514,6 @@
   "capcutpro": "1m",
   "adobecc": "1m"
  },
- "roasEndpoint": "https://script.google.com/macros/s/AKfycbyOZDPoTcnUozcPbZqIi5r0wFaHhDYGCjzElEUuOIK2Ki9DKBjXbA1Dy_OTjgYTOF7fNw/exec"
+ "roasEndpoint": "https://script.google.com/macros/s/AKfycbyOZDPoTcnUozcPbZqIi5r0wFaHhDYGCjzElEUuOIK2Ki9DKBjXbA1Dy_OTjgYTOF7fNw/exec",
+ "mediaSource": ""
 }
