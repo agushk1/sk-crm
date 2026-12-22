@@ -1,0 +1,56 @@
+// Конверсії «прибуток» для Google Ads із сервера (Вадим 22.12: «так» на передачу оплат у рекламу).
+// Google Ads сам забирає CSV за розкладом (Конверсії -> Завантаження -> Розклад -> HTTPS), без токенів і API:
+//   /ads/conv/<ключ>.csv  - оплачені замовлення з gclid/gbraid/wbraid, цінність = продаж - собівартість - еквайринг 1,3%
+//   /ads/adj/<ключ>.csv   - повернення (RETRACT) для вже переданих
+// Ключ - у kv ads:key (адмінка показує посилання). Назва конверсії - ADS_CONV_NAME у налаштуваннях сайту (cfg.adsConvName).
+const crypto = require('crypto');
+const { db, J } = require('./db');
+
+function key() {
+  let r = db.prepare("SELECT v FROM kv WHERE k='ads:key'").get();
+  if (!r) { db.prepare("INSERT OR IGNORE INTO kv(k,v) VALUES('ads:key', ?)").run(crypto.randomBytes(16).toString('hex')); r = db.prepare("SELECT v FROM kv WHERE k='ads:key'").get(); }
+  return r.v;
+}
+const ACQ = 0.013;
+// Київ: формат часу для файлу Google Ads - "yyyy-MM-dd HH:mm:ss" + часовий пояс у Parameters
+function kyiv(ts) {
+  const f = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  return f.format(new Date(ts)).replace(',', '');
+}
+const csvq = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+
+function profit(site, o) {
+  const items = J(o.items, []);
+  const cost = db.prepare('SELECT cost FROM products WHERE site=? AND sku=?');
+  let c = 0, known = true;
+  for (const i of items) { const r = cost.get(site, i.article); if (r && r.cost != null) c += r.cost * (i.qty || 1); else known = false; }
+  return { value: Math.max(0, Math.round((o.amount - c - o.amount * ACQ) * 100) / 100), known };
+}
+
+function rows(site, since, withRefunds) {
+  return db.prepare(`SELECT * FROM orders WHERE site=? AND paid_at IS NOT NULL AND paid_at>? AND (gclid IS NOT NULL OR utm LIKE '%braid%') ${withRefunds ? "AND status='refunded'" : ''} ORDER BY number`).all(site, since);
+}
+function ids(o) { const u = J(o.utm, {}); return { gclid: o.gclid || '', gbraid: u.gbraid || '', wbraid: u.wbraid || '' }; }
+
+module.exports = function (app) {
+  app.get('/ads/conv/:k.csv', (req, res) => {
+    if (req.params.k !== key()) return res.status(404).end();
+    const site = req.site, name = site.cfg.adsConvName || 'Прибуток (сервер)';
+    const out = ['Parameters:TimeZone=Europe/Kyiv', 'Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID'];
+    for (const o of rows(site.id, Date.now() - 60 * 864e5, false)) {
+      const id = ids(o); if (!id.gclid && !id.gbraid && !id.wbraid) continue;
+      const p = profit(site.id, o);
+      out.push([id.gclid, id.gclid ? '' : id.gbraid, id.gclid || id.gbraid ? '' : id.wbraid, name, kyiv(o.paid_at), p.value, 'UAH', `${site.id}-${o.number}`].map(csvq).join(','));
+    }
+    res.type('text/csv').set('Cache-Control', 'no-store').send(out.join('\n') + '\n');
+  });
+  app.get('/ads/adj/:k.csv', (req, res) => {
+    if (req.params.k !== key()) return res.status(404).end();
+    const site = req.site, name = site.cfg.adsConvName || 'Прибуток (сервер)';
+    const out = ['Parameters:TimeZone=Europe/Kyiv', 'Order ID,Conversion Name,Adjustment Time,Adjustment Type'];
+    for (const o of rows(site.id, Date.now() - 60 * 864e5, true)) out.push([`${site.id}-${o.number}`, name, kyiv(o.refunded_at || Date.now()), 'RETRACT'].map(csvq).join(','));
+    res.type('text/csv').set('Cache-Control', 'no-store').send(out.join('\n') + '\n');
+  });
+};
+module.exports.key = key;
+module.exports.profit = profit;

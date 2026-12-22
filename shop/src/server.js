@@ -243,6 +243,7 @@ app.post('/api/checkout', async (req, res) => {
 
 const X = require('./extra')(app, { priceCart, productRow, placeOrder, nextNumber, sites, cardsFor: (...a) => cardsFor(...a), pageAt: (...a) => pageAt(...a) });
 require('./hscompat')(app, { X, productRow });
+require('./adsconv')(app);
 
 // Вебхук MonoPay: статус рахунку. Підпис X-Sign перевіряємо публічним ключем мерчанта.
 app.post('/api/mono/webhook', async (req, res) => {
@@ -256,7 +257,7 @@ app.post('/api/mono/webhook', async (req, res) => {
     const n = db.prepare('SELECT * FROM orders WHERE site=? AND number=?').get(o.site, o.number);
     if (!site.cfg.staging && process.env.SHOP_LIVE === '1') { pay.syncStatus(site, n); pay.serverConversion(site, n); }
   } else if (b.status === 'reversed') {
-    db.prepare("UPDATE orders SET status='refunded' WHERE site=? AND number=?").run(o.site, o.number);
+    db.prepare("UPDATE orders SET status='refunded', refunded_at=? WHERE site=? AND number=?").run(Date.now(), o.site, o.number);
     pay.syncStatus(site, { ...o, status: 'refunded' });
   }
   res.status(200).end();

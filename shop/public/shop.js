@@ -12,7 +12,8 @@
   // UTM і gclid - запам'ятовуємо перший візит, щоб знати, звідки замовлення
   try {
     var q = new URLSearchParams(location.search), src = {};
-    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach(function (k) { if (q.get(k)) src[k] = q.get(k); });
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gbraid', 'wbraid'].forEach(function (k) { if (q.get(k)) src[k] = q.get(k); });
+    if (q.get('gclid') || q.get('gbraid') || q.get('wbraid')) src.ts = Date.now(); // час кліку - для завантаження конверсій
     if (Object.keys(src).length || q.get('gclid')) localStorage.setItem('src', JSON.stringify({ utm: src, gclid: q.get('gclid'), landing: location.href, referrer: document.referrer }));
     else if (!localStorage.getItem('src')) localStorage.setItem('src', JSON.stringify({ utm: {}, landing: location.href, referrer: document.referrer }));
   } catch (e) {}

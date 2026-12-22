@@ -114,7 +114,9 @@ addCol('orders', 'next_promo', 'TEXT');         // персональний пр
 addCol('orders', 'delivery', 'TEXT');           // останній відомий стан видачі з CRM (JSON)
 addCol('orders', 'mailed', "TEXT NOT NULL DEFAULT '{}'"); // які листи вже пішли: {review:ts, expiry:ts}
 addCol('products', 'term_days', 'INTEGER');     // строк дії (днів) - для нагадування про продовження
-addCol('products', 'sub_interval', 'TEXT');     // підписка mono: 1m | 3m | 1y; NULL = без підписки
+addCol('products', 'sub_interval', 'TEXT');
+addCol('products', 'cost', 'REAL');            // собівартість, грн за 1 шт. (для конверсій «прибуток» у Google Ads)
+addCol('orders', 'refunded_at', 'INTEGER');     // підписка mono: 1m | 3m | 1y; NULL = без підписки
 addCol('promo_codes', 'expires', 'TEXT');       // стара база могла бути без нього
 addCol('promo_codes', 'email', 'TEXT');         // персональний код - лише для цієї пошти
 addCol('promo_codes', 'max_uses', 'INTEGER');
