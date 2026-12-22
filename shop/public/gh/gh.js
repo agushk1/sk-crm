@@ -59,7 +59,9 @@
     var ex = e.target.closest('[data-expand]');
     if (ex) ex.parentNode.classList.add('open');
     var im = e.target.closest('[data-img]');
-    if (im) { var m = $('[data-main]'); if (m) m.src = im.getAttribute('data-img'); $$('[data-img]').forEach(function (b) { b.classList.toggle('on', b === im); }); }
+    if (im) { var sw = $('[data-swipe]'); if (sw) sw.scrollTo({ left: sw.clientWidth * +im.getAttribute('data-img'), behavior: 'smooth' }); }
+    var st = e.target.closest('[data-r]');
+    if (st) { var n = +st.getAttribute('data-r'); $$('[data-r]', st.parentNode).forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-r') <= n); }); st.parentNode.dataset.v = n; }
     if (e.target.closest('.toast .x')) $('[data-toast]').hidden = true;
     var rp = e.target.closest('[data-repay]');
     if (rp) { rp.disabled = true; post('/api/order/' + rp.getAttribute('data-repay') + '/pay', {}).then(function (r) { location.href = r.redirect; }).catch(function (x) { rp.disabled = false; alertBox(x && x.error); }); }
@@ -73,6 +75,29 @@
     post('/api/cart', { items: cart(), lang: lang }).then(function (r) { freeBar(tb.querySelector('.free'), r); }).catch(function () {});
     clearTimeout(tTimer); tTimer = setTimeout(function () { tb.hidden = true; }, 6000);
   }
+  // галерея товару: свайп і мініатюри
+  var swp = $('[data-swipe]');
+  if (swp) swp.addEventListener('scroll', function () { var i = Math.round(swp.scrollLeft / swp.clientWidth); $$('[data-img]').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-img') === i); }); }, { passive: true });
+  // підказки пошуку: бренд, назва, ціна
+  var sIn = $('.srch input'), sg = $('.sugg'), sT;
+  if (sIn && sg) {
+    sIn.addEventListener('input', function () {
+      clearTimeout(sT); var q = sIn.value.trim();
+      if (q.length < 2) { sg.hidden = true; return; }
+      sT = setTimeout(function () { fetch('/api/suggest?lang=' + lang + '&q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (a) {
+        sg.innerHTML = a.length ? a.map(function (p) { return '<a href="' + esc(p.path) + '">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : '<span class="ph"></span>') + '<span><small>' + esc(p.brand || '') + '</small>' + esc(p.name) + '</span><b>' + money(p.price) + '</b></a>'; }).join('') + '<button>' + T('Усі результати', 'Все результаты') + '</button>' : '<p>' + T('Нічого не знайшли', 'Ничего не нашли') + '</p>';
+        sg.hidden = false; }).catch(function () {}); }, 180);
+    });
+    sIn.addEventListener('blur', function () { setTimeout(function () { sg.hidden = true; }, 200); });
+  }
+  // відгук: на модерацію
+  var rf = $('[data-review]');
+  if (rf) rf.addEventListener('submit', function (e) {
+    e.preventDefault(); var b = rf.querySelector('button:not([data-r])'); b.disabled = true;
+    post('/api/goods/review', { sku: rf.getAttribute('data-review'), author: rf.author.value, text: rf.text.value, rating: +($('[data-stars]').dataset.v || 5), lang: lang })
+      .then(function () { rf.innerHTML = '<p><b>' + T('Дякуємо!', 'Спасибо!') + '</b> ' + T('Відгук зʼявиться після перевірки.', 'Отзыв появится после проверки.') + '</p>'; })
+      .catch(function (x) { b.disabled = false; alertBox(x && x.error); });
+  });
   // сортування
   var so = $('[data-sort]');
   if (so) so.addEventListener('change', function () { var u = new URL(location.href); u.pathname = u.pathname.replace(/filter\/page=\d+\/$/, ''); if (so.value) u.searchParams.set('sort', so.value); else u.searchParams.delete('sort'); location.href = u.toString(); });
@@ -91,15 +116,16 @@
     var c = cart();
     if (!c.length) { box.innerHTML = '<p class="muted">' + box.getAttribute('data-empty') + '</p>'; form.hidden = true; $('[data-free]').hidden = true; return; }
     var method = (form.querySelector('[name=method]:checked') || {}).value;
-    post('/api/cart', { items: c, lang: lang, promo: form.promo ? form.promo.value : $('[name=promo]').value, method: method }).then(function (r) {
+    post('/api/cart', { items: c, lang: lang, promo: $('[name=promo]').value, method: method, phone: form.phone.value }).then(function (r) {
       last = r;
       // товарів, яких уже нема, прибираємо з кошика
       if (r.gone.length) save(cart().filter(function (i) { return r.gone.indexOf(i.sku) < 0; }));
       box.innerHTML = r.lines.map(function (l) {
-        return '<div class="ln">' + (l.image ? '<img src="' + esc(l.image) + '" alt="">' : '<span class="ph"></span>') + '<div class="ln-t"><a href="' + esc(l.path) + '">' + esc(l.title) + '</a>' + (l.brand ? '<small>' + esc(l.brand) + '</small>' : '') + (l.limited ? '<small class="lim">' + T('Є лише ', 'Есть только ') + l.limited + T(' шт.', ' шт.') + '</small>' : '') +
+        return '<div class="ln">' + (l.image ? '<img src="' + esc(l.image) + '" alt="">' : '<span class="ph"></span>') + '<div class="ln-t">' + (l.brand ? '<small>' + esc(l.brand) + '</small>' : '') + '<a href="' + esc(l.path) + '">' + esc(l.title) + '</a>' + (l.volume ? '<small>' + esc(l.volume) + '</small>' : '') + (l.preorder ? '<small class="pre">' + T('Під замовлення · 2-3 дні', 'Под заказ · 2-3 дня') + '</small>' : '') + (l.limited ? '<small class="lim">' + T('Є лише ', 'Есть только ') + l.limited + T(' шт.', ' шт.') + '</small>' : '') +
           '<div class="ln-q"><button type="button" data-lq="' + esc(l.article) + '" data-d="-1" aria-label="-">−</button><span>' + l.qty + '</span><button type="button" data-lq="' + esc(l.article) + '" data-d="1" aria-label="+">+</button></div></div>' +
           '<div class="ln-r">' + money(l.price * l.qty) + '<button type="button" data-del="' + esc(l.article) + '" aria-label="remove"><svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg></button></div></div>';
-      }).join('') + (r.gift ? '<div class="ln gift">' + (r.gift.image ? '<img src="' + esc(r.gift.image) + '" alt="">' : '<span class="ph"></span>') + '<div class="ln-t">🎁 ' + esc(r.gift.title) + '</div><div class="ln-r">' + T('подарунок', 'подарок') + '</div></div>' : '') +
+      }).join('') + (r.gifts || []).map(function (g) { return '<div class="ln gift">' + (g.image ? '<img src="' + esc(g.image) + '" alt="">' : '<span class="ph"></span>') + '<div class="ln-t">🎁 ' + esc(g.title) + '</div><div class="ln-r">' + T('подарунок', 'подарок') + '</div></div>'; }).join('') +
+        (r.firstHint ? '<p class="muted small">🎁 ' + esc(r.firstHint) + T(' (вкажіть телефон нижче)', ' (укажите телефон ниже)') + '</p>' : '') +
         (r.nextGift ? '<p class="muted small">🎁 ' + T('Ще ', 'Ещё ') + money(r.nextGift.left) + T(' до подарунка: ', ' до подарка: ') + esc(r.nextGift.title) + '</p>' : '');
       form.hidden = !r.lines.length;
       freeBar($('[data-free]'), r);
@@ -121,6 +147,7 @@
       if (q) { var c = cart(), it = c.find(function (i) { return i.sku === q.getAttribute('data-lq'); }); if (it) { it.qty = Math.max(1, it.qty + +q.getAttribute('data-d')); save(c); drawCart(); } }
     });
     $('[data-promo]').addEventListener('click', drawCart);
+    form.phone.addEventListener('change', drawCart);
     // збережені дані покупця
     try { var me = JSON.parse(localStorage.getItem('gh_me') || '{}'); ['last', 'first', 'phone', 'email', 'city', 'cityRef', 'wh', 'whRef', 'address'].forEach(function (k) { if (me[k] && form[k]) form[k].value = me[k]; }); if (me.method) { var mr = form.querySelector('[name=method][value=' + me.method + ']'); if (mr) mr.checked = true; } } catch (x) {}
     // спосіб доставки: відділення / поштомат / курʼєр / самовивіз
@@ -171,7 +198,7 @@
       btn.disabled = true;
       var s = {}; try { s = JSON.parse(localStorage.getItem('src')) || {}; } catch (x) {}
       var v = function (k) { return form[k] ? form[k].value.trim() : ''; };
-      var body = { items: cart(), lang: lang, last: v('last'), first: v('first'), phone: v('phone'), email: v('email'), promo: $('[name=promo]').value, pay: (form.querySelector('[name=pay]:checked') || {}).value, comment: v('comment'), noCall: form.noCall.checked, skin: skin,
+      var body = { items: cart(), lang: lang, last: v('last'), first: v('first'), phone: v('phone'), email: v('email'), promo: $('[name=promo]').value, pay: (form.querySelector('[name=pay]:checked') || {}).value, comment: v('comment'), noCall: form.noCall.checked, news: form.news ? form.news.checked : false, skin: skin,
         ship: { method: m, city: v('city'), cityRef: v('cityRef'), wh: v('wh'), whRef: v('whRef'), address: v('address') }, utm: s.utm, gclid: s.gclid, landing: s.landing, referrer: s.referrer };
       try { localStorage.setItem('gh_me', JSON.stringify({ last: body.last, first: body.first, phone: body.phone, email: body.email, city: body.ship.city, cityRef: body.ship.cityRef, wh: body.ship.wh, whRef: body.ship.whRef, address: body.ship.address, method: m })); } catch (x) {}
       post('/api/checkout', body).then(function (r) { localStorage.removeItem(KEY); location.href = r.redirect; })

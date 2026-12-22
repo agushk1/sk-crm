@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters button{border:1.5px solid #20251b;background:none;border-radius:99px;padding:5px 12px;cursor:pointer}.filters .on{background:#20251b;color:#fff}
 #login{max-width:340px;margin:80px auto}#login input{width:100%;box-sizing:border-box;margin:8px 0}.ok{color:#4e7a2c}
 </style></head><body>
-<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
+<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="reviews">Відгуки</button><button data-tab="subs">Розсилка</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
 <main id="app"></main>
 <script>
 var app = document.getElementById('app'), ST = {}, tab = 'orders', filter = '';
@@ -44,8 +44,8 @@ function orders() {
 }
 function stock() {
   api('/stock').then(function (list) {
-    app.innerHTML = '<p class="muted">Порожній залишок = не рахуємо (завжди в наявності). 0 = «Очікується» на сайті.</p><table><tr><th>Товар</th><th>Артикул</th><th>Залишок</th><th>Ціна</th><th>Стара ціна</th><th>Собівартість</th><th></th></tr>' +
-      list.map(function (p) { return '<tr><td>' + esc(p.name_uk) + (p.published ? '' : ' <span class="muted">(прихований)</span>') + '<br><span class="muted">' + esc(p.brand || '') + '</span></td><td>' + esc(p.sku) + '</td><td><input data-k="stock" value="' + (p.stock == null ? '' : p.stock) + '"></td><td><input data-k="price" value="' + p.price + '"></td><td><input data-k="old_price" value="' + (p.old_price || '') + '"></td><td><input data-k="cost" value="' + (p.cost || '') + '"></td><td><button class="b" data-sku="' + esc(p.sku) + '">OK</button></td></tr>'; }).join('') + '</table>';
+    app.innerHTML = '<p class="muted">Порожній залишок = не рахуємо (завжди в наявності). 0 = «Очікується» або «Під замовлення · 2-3 дні», як обрано в колонці «Коли нема».</p><table><tr><th>Товар</th><th>Артикул</th><th>Обʼєм</th><th>Залишок</th><th>Коли нема</th><th>Ціна</th><th>Стара ціна</th><th>Собівартість</th><th></th></tr>' +
+      list.map(function (p) { return '<tr><td>' + esc(p.name_uk) + (p.published ? '' : ' <span class="muted">(прихований)</span>') + '<br><span class="muted">' + esc(p.brand || '') + '</span></td><td>' + esc(p.sku) + '</td><td>' + esc(p.volume || '') + '</td><td><input data-k="stock" value="' + (p.stock == null ? '' : p.stock) + '"></td><td><select data-k="avail_status">' + [['', 'Очікується'], ['preorder', 'Під замовлення'], ['out', 'Зняти з продажу']].map(function (o) { return '<option value="' + o[0] + '"' + ((p.avail_status || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td><td><input data-k="price" value="' + p.price + '"></td><td><input data-k="old_price" value="' + (p.old_price || '') + '"></td><td><input data-k="cost" value="' + (p.cost || '') + '"></td><td><button class="b" data-sku="' + esc(p.sku) + '">OK</button></td></tr>'; }).join('') + '</table>';
   }).catch(function () {});
 }
 function settings() {
@@ -57,12 +57,25 @@ function settings() {
     document.getElementById('tgS').onclick = function () { api('/settings', { method: 'PUT', body: { tg: { token: document.getElementById('tgT').value, chat: document.getElementById('tgC').value } } }).then(settings); };
   }).catch(function () {});
 }
-function show() { ({ orders: orders, stock: stock, settings: settings })[tab](); }
+function reviews() {
+  api('/reviews').then(function (list) {
+    app.innerHTML = list.length ? list.map(function (r) { return '<div class="card"><b>' + esc(r.author) + '</b> ' + '★'.repeat(r.rating || 5) + ' <span class="muted">' + esc((r.brand || '') + ' ' + (r.name_uk || r.sku)) + ' · ' + esc(String(r.created_at || '').slice(0, 10)) + '</span><p>' + esc(r.text) + '</p><div class="row">' + (r.approved ? '<span class="muted">Опубліковано</span> <button class="b" data-rv="' + r.id + '" data-a="0">Сховати</button>' : '<button class="b" data-rv="' + r.id + '" data-a="1">Опублікувати</button>') + ' <button class="b" data-rvd="' + r.id + '">Видалити</button></div></div>'; }).join('') : '<p class="muted">Відгуків ще немає.</p>';
+  }).catch(function () {});
+}
+function subs() {
+  api('/subscribers').then(function (list) {
+    app.innerHTML = '<p class="muted">Покупці, які поставили галочку «Хочу отримувати новинки» при замовленні.</p><table><tr><th>Замовлення</th><th>Імʼя</th><th>Телефон</th><th>E-mail</th></tr>' + list.map(function (x) { return '<tr><td>' + x.number + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.phone) + '</td><td>' + esc(x.email || '') + '</td></tr>'; }).join('') + '</table>';
+  }).catch(function () {});
+}
+function confirmDel(t) { if (t.dataset.sure) return true; t.dataset.sure = 1; t.textContent = 'Точно видалити?'; return false; }
+function show() { ({ orders: orders, stock: stock, reviews: reviews, subs: subs, settings: settings })[tab](); }
 document.addEventListener('click', function (e) {
   var t = e.target;
   if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); show(); }
   if (t.dataset.f !== undefined && t.closest('.filters')) { filter = t.dataset.f; orders(); }
   if (t.dataset.save) { var n = t.dataset.save; api('/orders/' + n, { method: 'PATCH', body: { status: document.querySelector('[data-st="' + n + '"]').value, ttn: document.querySelector('[data-ttn="' + n + '"]').value } }).then(orders); }
+  if (t.dataset.rv) api('/reviews/' + t.dataset.rv, { method: 'PATCH', body: { approved: t.dataset.a === '1' } }).then(reviews);
+  if (t.dataset.rvd && confirmDel(t)) api('/reviews/' + t.dataset.rvd, { method: 'DELETE' }).then(reviews);
   if (t.dataset.track) { var tn = t.dataset.track; api('/orders/' + tn + '/track').then(function (r) { document.getElementById('t' + tn).textContent = r ? r.text + (r.date ? ' · ' + r.date : '') : 'потрібен ключ НП'; }); }
   if (t.dataset.sku) { var tr = t.closest('tr'), body = {}; tr.querySelectorAll('[data-k]').forEach(function (i) { body[i.dataset.k] = i.value; }); api('/stock/' + encodeURIComponent(t.dataset.sku), { method: 'PATCH', body: body }).then(function () { t.textContent = '✓'; setTimeout(function () { t.textContent = 'OK'; }, 1200); }); }
 });

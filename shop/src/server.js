@@ -121,6 +121,7 @@ app.get('/content/export/:domain/:group-sitemap.xml', (req, res, next) => {
 
 // ---------- фід Google Merchant ----------
 function googleFeed(req, res, lang) {
+  if (req.site.cfg.physical) return require('./goods').feed(req, res, lang); // косметика: бренд + назва + обʼєм, варіанти
   const s = req.site, d = s.domain;
   const rows = db.prepare(`SELECT p.*, pg.path, pg.description AS pdesc, pg.data AS pdata, pg.breadcrumbs AS crumbs FROM products p JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.lang=? AND pg.type='product' WHERE p.site=? AND pg.published=1`).all(lang, s.id);
   const abs = (u) => (u && u.startsWith('/') ? `https://${d}${u}` : u);
