@@ -7,7 +7,8 @@ const hub = require('../hub');
 const db = require('../db');
 const media = require('../media');
 
-module.exports = async function startEmail() {
+module.exports = startEmail;
+async function startEmail() {
   const MAIL_USER = cfg.get('MAIL_USER'), MAIL_PASS = cfg.get('MAIL_PASS');
   const OWN = /^support@(smart-keys\.com\.ua|buykey\.com\.ua)$/i;
   if (!MAIL_USER || !MAIL_PASS) return console.log('[email] не налаштовано, пропускаю');
@@ -17,6 +18,9 @@ module.exports = async function startEmail() {
   const ignore = (cfg.get('MAIL_IGNORE') || 'noreply,no-reply,mailer-daemon,horoshop,monobank,google.com').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 
   const client = new ImapFlow({ host, port: 993, secure: true, auth: { user: MAIL_USER, pass: MAIL_PASS }, logger: false });
+  let timer = null;
+  client.on('error', e => console.error('[email] imap', e.message));
+  client.on('close', () => { console.error('[email] з\'єднання закрито, перепідключення через 30 с'); clearInterval(timer); setTimeout(() => startEmail().catch(e => console.error('[email]', e.message)), 30e3); });
   await client.connect();
   console.log('[email] підключено', MAIL_USER);
 
@@ -106,7 +110,7 @@ module.exports = async function startEmail() {
   }
   await poll().catch(e => console.error('[email]', e.message));
   client.on('exists', () => poll().catch(e => console.error('[email]', e.message)));
-  setInterval(() => poll().catch(e => console.error('[email]', e.message)).then(pollSent).catch(e => console.error('[email] sent', e.message)), 60e3);
+  timer = setInterval(() => poll().catch(e => console.error('[email]', e.message)).then(pollSent).catch(e => console.error('[email] sent', e.message)), 60e3);
   pollSent().catch(e => console.error('[email] sent', e.message));
   // На старті - дотягнути «Надіслані» для поштових розмов останніх 3 днів (дублі відсікає external_id)
   (async () => { for (const c of db.prepare("SELECT external_id FROM conversations WHERE channel='email' AND last_in_at > ?").all(Date.now() - 3 * 864e5))

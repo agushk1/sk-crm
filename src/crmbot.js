@@ -19,7 +19,14 @@ async function tg(method, body) {
 async function notify(text, extra = {}) {
   if (!TOKEN() || !ADMINS().length) return console.log('[bot]', text);
   const out = [];
-  for (const chat of ADMINS()) out.push(await tg('sendMessage', { chat_id: chat, text, disable_web_page_preview: true, ...extra }).catch(e => console.error('[bot]', e.message)));
+  for (const chat of ADMINS()) {
+    let r = null;
+    for (let i = 0; i < 4 && !r; i++) { // мережа/Telegram збоїть (21.12 «fetch failed» - чернетка Christian не дійшла) - повторюємо
+      if (i) await new Promise(ok => setTimeout(ok, [0, 5e3, 20e3, 60e3][i]));
+      r = await tg('sendMessage', { chat_id: chat, text, disable_web_page_preview: true, ...extra }).catch(e => { console.error('[bot]', e.message); return null; });
+    }
+    out.push(r);
+  }
   return out;
 }
 

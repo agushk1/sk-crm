@@ -162,6 +162,11 @@ app.get('/api/agent/media', agentKey, (req, res) => {
   if (!p.startsWith(DIR + path.sep) || !require('fs').existsSync(p)) return res.sendStatus(404);
   res.sendFile(p);
 });
+app.post('/api/agent/done/:id', agentKey, (req, res) => { // «Відповів в іншому місці» - прибрати з «Без відповіді»
+  const r = db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0),?), unread=0, alerted_at=NULL WHERE id=?').run(Date.now(), req.params.id);
+  db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(req.params.id);
+  hub.bus.emit('update', {}); res.json({ ok: !!r.changes });
+});
 app.post('/api/agent/autopilot/:id', agentKey, (req, res) => { db.prepare('UPDATE conversations SET autopilot=? WHERE id=?').run(req.body.on ? 1 : 0, req.params.id); hub.bus.emit('update', {}); res.json({ ok: true }); });
 app.post('/api/agent/viber/xdo', agentKey, (req, res) => {
   const args = (req.body && req.body.args || []).map(String);
