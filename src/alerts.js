@@ -7,7 +7,8 @@ const LABEL = { telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber', emai
 const KEY = 'alerts_last_summary';
 
 const notify = (t, extra) => require('./crmbot').notify(t, extra);
-const waiting = (minAge, hours = 24) => db.prepare(`
+// Вадим 22.12: «лише ті, хто зараз пише» - у зведення лише свіжі вхідні (ALERT_HOURS, за замовч. 12 год)
+const waiting = (minAge, hours = Number(cfg.get('ALERT_HOURS') || 12)) => db.prepare(`
   SELECT c.*, cl.name AS client_name FROM conversations c LEFT JOIN clients cl ON cl.id=c.client_id
   WHERE c.ignored=0 AND c.last_in_at IS NOT NULL AND c.last_in_at > IFNULL(c.last_out_at,0)
     AND c.last_in_at < ? AND c.last_in_at > ? ORDER BY c.last_in_at`).all(Date.now() - minAge, Date.now() - hours * 3600e3);
