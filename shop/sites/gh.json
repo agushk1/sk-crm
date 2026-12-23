@@ -508,7 +508,8 @@
     {
       "name": "Arencia",
       "slug": "arencia",
-      "mega": true
+      "mega": true,
+      "cyr": "аренсія"
     },
     {
       "name": "Beauty of Joseon",
@@ -552,12 +553,14 @@
     {
       "name": "AXIS-Y",
       "slug": "axis-y",
-      "mega": true
+      "mega": true,
+      "cyr": "аксіс вай"
     },
     {
       "name": "Purito",
       "slug": "purito",
-      "mega": false
+      "mega": false,
+      "cyr": "пуріто"
     },
     {
       "name": "Fraijour",
@@ -568,12 +571,14 @@
     {
       "name": "KUNDAL",
       "slug": "kundal",
-      "mega": false
+      "mega": false,
+      "cyr": "кундал"
     },
     {
       "name": "Abib",
       "slug": "abib",
-      "mega": false
+      "mega": false,
+      "cyr": "абіб"
     },
     {
       "name": "Torriden",
@@ -584,7 +589,8 @@
     {
       "name": "Apothe",
       "slug": "apothe",
-      "mega": false
+      "mega": false,
+      "cyr": "апоте"
     },
     {
       "name": "Mediheal",
@@ -1140,7 +1146,7 @@
   "templates": {
     "h1": "{brand} {name}",
     "feed": "{brand} {name} {volume}",
-    "title": "{brand} {line} | {site}"
+    "title": "{brand} {lname}, {volume} | {site}"
   },
   "feedCategory": "567",
   "tints": {
@@ -1446,8 +1452,11 @@
     "Cos De BAHA",
     "d'Alba",
     "House of Hur",
+    "K-SECRET",
     "Laneige",
-    "Pyunkang Yul"
+    "Pyunkang Yul",
+    "Round Lab",
+    "VT Cosmetics"
   ],
   "filterRu": {
     "Потреба": "Потребность",
@@ -1506,5 +1515,64 @@
     "/polityka-konfidentsiinosti/",
     "/kontakty/"
   ],
-  "templateTexts": true
+  "templateTexts": true,
+  "brandCyr": {
+    "Abib": "абіб",
+    "Anua": "ануа",
+    "Apothe": "апоте",
+    "Arencia": "аренсія",
+    "AXIS-Y": "аксіс вай",
+    "Beauty of Joseon": "бʼюті оф чосон",
+    "Biodance": "біоденс",
+    "Celimax": "селімакс",
+    "Centellian24": "сентеліан",
+    "Cos De BAHA": "кос де баха",
+    "d'Alba": "дальба",
+    "Dr.Althea": "др альтея",
+    "Fraijour": "фреджур",
+    "House of Hur": "хаус оф хюр",
+    "K-SECRET": "кей сікрет",
+    "KUNDAL": "кундал",
+    "Laneige": "ланеж",
+    "Medicube": "медікуб",
+    "Medi-Peel": "меді піл",
+    "Mediheal": "медіхіл",
+    "Numbuzin": "намбузін",
+    "Purito": "пуріто",
+    "Pyunkang Yul": "пьонкан юль",
+    "Round Lab": "раунд лаб",
+    "SKIN1004": "скін 1004",
+    "Torriden": "торріден",
+    "VT Cosmetics": "ві ті косметікс"
+  },
+  "brandSyn": {
+    "абіб": "Abib",
+    "ануа": "Anua",
+    "апоте": "Apothe",
+    "аренсія": "Arencia",
+    "аксіс вай": "AXIS-Y",
+    "бʼюті оф чосон": "Beauty of Joseon",
+    "біоденс": "Biodance",
+    "селімакс": "Celimax",
+    "сентеліан": "Centellian24",
+    "кос де баха": "Cos De BAHA",
+    "дальба": "d'Alba",
+    "др альтея": "Dr.Althea",
+    "фреджур": "Fraijour",
+    "хаус оф хюр": "House of Hur",
+    "хаус оф хур": "House of Hur",
+    "кей сікрет": "K-SECRET",
+    "кундал": "KUNDAL",
+    "ланеж": "Laneige",
+    "медікуб": "Medicube",
+    "меді піл": "Medi-Peel",
+    "медіхіл": "Mediheal",
+    "намбузін": "Numbuzin",
+    "пуріто": "Purito",
+    "пьонкан юль": "Pyunkang Yul",
+    "раунд лаб": "Round Lab",
+    "скін 1004": "SKIN1004",
+    "торріден": "Torriden",
+    "ві ті косметікс": "VT Cosmetics"
+  }
 }

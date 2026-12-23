@@ -1,0 +1,859 @@
+{
+ "brandsCyr": [
+  {
+   "name": "Abib",
+   "cyr": "абіб",
+   "page": true,
+   "syn": [
+    "абіб"
+   ]
+  },
+  {
+   "name": "Anua",
+   "cyr": "ануа",
+   "page": true,
+   "syn": [
+    "ануа"
+   ]
+  },
+  {
+   "name": "Apothe",
+   "cyr": "апоте",
+   "page": true,
+   "syn": [
+    "апоте"
+   ]
+  },
+  {
+   "name": "Arencia",
+   "cyr": "аренсія",
+   "page": true,
+   "syn": [
+    "аренсія"
+   ]
+  },
+  {
+   "name": "AXIS-Y",
+   "cyr": "аксіс вай",
+   "page": true,
+   "syn": [
+    "аксіс вай"
+   ]
+  },
+  {
+   "name": "Beauty of Joseon",
+   "cyr": "бʼюті оф чосон",
+   "page": true,
+   "syn": [
+    "бʼюті оф чосон"
+   ]
+  },
+  {
+   "name": "Biodance",
+   "cyr": "біоденс",
+   "page": true,
+   "syn": [
+    "біоденс"
+   ]
+  },
+  {
+   "name": "Celimax",
+   "cyr": "селімакс",
+   "page": true,
+   "syn": [
+    "селімакс"
+   ]
+  },
+  {
+   "name": "Centellian24",
+   "cyr": "сентеліан",
+   "page": true,
+   "syn": [
+    "сентеліан"
+   ]
+  },
+  {
+   "name": "Cos De BAHA",
+   "cyr": "кос де баха",
+   "page": false,
+   "syn": [
+    "кос де баха"
+   ]
+  },
+  {
+   "name": "d'Alba",
+   "cyr": "дальба",
+   "page": false,
+   "syn": [
+    "дальба"
+   ]
+  },
+  {
+   "name": "Dr.Althea",
+   "cyr": "др альтея",
+   "page": true,
+   "syn": [
+    "др альтея"
+   ]
+  },
+  {
+   "name": "Fraijour",
+   "cyr": "фреджур",
+   "page": true,
+   "syn": [
+    "фреджур"
+   ]
+  },
+  {
+   "name": "House of Hur",
+   "cyr": "хаус оф хюр",
+   "page": false,
+   "syn": [
+    "хаус оф хюр",
+    "хаус оф хур"
+   ]
+  },
+  {
+   "name": "K-SECRET",
+   "cyr": "кей сікрет",
+   "page": false,
+   "syn": [
+    "кей сікрет"
+   ]
+  },
+  {
+   "name": "KUNDAL",
+   "cyr": "кундал",
+   "page": true,
+   "syn": [
+    "кундал"
+   ]
+  },
+  {
+   "name": "Laneige",
+   "cyr": "ланеж",
+   "page": false,
+   "syn": [
+    "ланеж"
+   ]
+  },
+  {
+   "name": "Medicube",
+   "cyr": "медікуб",
+   "page": true,
+   "syn": [
+    "медікуб"
+   ]
+  },
+  {
+   "name": "Medi-Peel",
+   "cyr": "меді піл",
+   "page": true,
+   "syn": [
+    "меді піл"
+   ]
+  },
+  {
+   "name": "Mediheal",
+   "cyr": "медіхіл",
+   "page": true,
+   "syn": [
+    "медіхіл"
+   ]
+  },
+  {
+   "name": "Numbuzin",
+   "cyr": "намбузін",
+   "page": true,
+   "syn": [
+    "намбузін"
+   ]
+  },
+  {
+   "name": "Purito",
+   "cyr": "пуріто",
+   "page": true,
+   "syn": [
+    "пуріто"
+   ]
+  },
+  {
+   "name": "Pyunkang Yul",
+   "cyr": "пьонкан юль",
+   "page": false,
+   "syn": [
+    "пьонкан юль"
+   ]
+  },
+  {
+   "name": "Round Lab",
+   "cyr": "раунд лаб",
+   "page": false,
+   "syn": [
+    "раунд лаб"
+   ]
+  },
+  {
+   "name": "SKIN1004",
+   "cyr": "скін 1004",
+   "page": true,
+   "syn": [
+    "скін 1004"
+   ]
+  },
+  {
+   "name": "Torriden",
+   "cyr": "торріден",
+   "page": true,
+   "syn": [
+    "торріден"
+   ]
+  },
+  {
+   "name": "VT Cosmetics",
+   "cyr": "ві ті косметікс",
+   "page": false,
+   "syn": [
+    "ві ті косметікс"
+   ]
+  }
+ ],
+ "brandHeads": {
+  "SKIN1004": {
+   "url": "/brendy/skin1004/",
+   "type": "lines",
+   "lines": [
+    {
+     "name": "Centella",
+     "sub": "заспокоює шкіру",
+     "codes": [
+      "242",
+      "249",
+      "254",
+      "264",
+      "266",
+      "267",
+      "291",
+      "319",
+      "332",
+      "345"
+     ]
+    },
+    {
+     "name": "Tea-Trica",
+     "sub": "для шкіри з висипаннями",
+     "codes": [
+      "240",
+      "244",
+      "251",
+      "256"
+     ]
+    },
+    {
+     "name": "Poremizing",
+     "sub": "пори й жирний блиск",
+     "codes": [
+      "241",
+      "243",
+      "246",
+      "260",
+      "265"
+     ]
+    },
+    {
+     "name": "Hyalu-Cica",
+     "sub": "зволожує й заспокоює",
+     "codes": [
+      "239",
+      "245",
+      "247",
+      "252",
+      "261",
+      "290"
+     ]
+    },
+    {
+     "name": "Tone Brightening",
+     "sub": "рівний тон і сяйво",
+     "codes": [
+      "253",
+      "255",
+      "263"
+     ]
+    },
+    {
+     "name": "Probio-Cica",
+     "sub": "живить суху шкіру",
+     "codes": [
+      "248",
+      "250"
+     ]
+    }
+   ]
+  },
+  "Medicube": {
+   "url": "/brendy/medicube/",
+   "type": "lines",
+   "lines": [
+    {
+     "name": "PDRN Pink",
+     "sub": "зволоження й сяйво",
+     "codes": [
+      "188",
+      "189",
+      "193",
+      "209"
+     ]
+    },
+    {
+     "name": "Collagen",
+     "sub": "шкіра виглядає пружнішою",
+     "codes": [
+      "185",
+      "186",
+      "190"
+     ]
+    },
+    {
+     "name": "Zero Pore",
+     "sub": "пори й жирний блиск",
+     "codes": [
+      "187",
+      "191",
+      "201"
+     ]
+    },
+    {
+     "name": "Vita C",
+     "sub": "рівний тон і сяйво",
+     "codes": [
+      "195",
+      "207"
+     ]
+    }
+   ]
+  },
+  "Numbuzin": {
+   "url": "/brendy/numbuzin/",
+   "type": "lines",
+   "lines": [
+    {
+     "name": "No.9 NAD+",
+     "sub": "шкіра виглядає пружнішою",
+     "codes": [
+      "215",
+      "216",
+      "218",
+      "219",
+      "220",
+      "221",
+      "222",
+      "223",
+      "225",
+      "226",
+      "227"
+     ]
+    },
+    {
+     "name": "No.5",
+     "sub": "рівний тон і сяйво",
+     "codes": [
+      "231",
+      "235"
+     ]
+    },
+    {
+     "name": "No.3",
+     "sub": "шкіра гладка на дотик",
+     "codes": [
+      "230",
+      "234"
+     ]
+    },
+    {
+     "name": "No.0 Zero Blemish",
+     "sub": "для шкіри з висипаннями",
+     "codes": [
+      "232",
+      "339"
+     ]
+    }
+   ]
+  },
+  "Dr.Althea": {
+   "url": "/brendy/dr-althea/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/pochervoninnia/",
+    "/potreby/zmorshky/",
+    "/potreby/pryshchi/"
+   ]
+  },
+  "Arencia": {
+   "url": "/brendy/arencia/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/zmorshky/",
+    "/potreby/zvolozhennia/",
+    "/potreby/pilinhy/"
+   ]
+  },
+  "Beauty of Joseon": {
+   "url": "/brendy/beauty-of-joseon/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pochervoninnia/",
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/zmorshky/",
+    "/potreby/pryshchi/"
+   ]
+  },
+  "Medi-Peel": {
+   "url": "/brendy/medi-peel/",
+   "type": "needs",
+   "needs": [
+    "/potreby/zmorshky/",
+    "/potreby/zvolozhennia/",
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/pilinhy/"
+   ]
+  },
+  "Biodance": {
+   "url": "/brendy/biodance/",
+   "type": "lines",
+   "lines": [
+    {
+     "name": "Caviar PDRN",
+     "sub": "зволоження й сяйво",
+     "codes": [
+      "101",
+      "324",
+      "326"
+     ]
+    },
+    {
+     "name": "Collagen Peptide",
+     "sub": "шкіра виглядає пружнішою",
+     "codes": [
+      "325",
+      "327"
+     ]
+    },
+    {
+     "name": "Vita Niacinamide",
+     "sub": "рівний тон і сяйво",
+     "codes": [
+      "99",
+      "328"
+     ]
+    }
+   ]
+  },
+  "Centellian24": {
+   "url": "/brendy/centellian24/",
+   "type": "needs",
+   "needs": [
+    "/potreby/zmorshky/",
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/zvolozhennia/",
+    "/potreby/mishky-pid-ochyma/"
+   ]
+  },
+  "Celimax": {
+   "url": "/brendy/celimax/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pochervoninnia/",
+    "/potreby/zmorshky/",
+    "/potreby/pryshchi/",
+    "/potreby/zvolozhennia/"
+   ]
+  },
+  "Anua": {
+   "url": "/brendy/anua/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/zvolozhennia/",
+    "/potreby/pochervoninnia/",
+    "/potreby/pryshchi/"
+   ]
+  },
+  "AXIS-Y": {
+   "url": "/brendy/axis-y/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pryshchi/",
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/zvolozhennia/",
+    "/potreby/pochervoninnia/"
+   ]
+  },
+  "Purito": {
+   "url": "/brendy/purito/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pryshchi/",
+    "/potreby/zvolozhennia/",
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/pochervoninnia/"
+   ]
+  },
+  "Fraijour": {
+   "url": "/brendy/fraijour/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pilinhy/",
+    "/potreby/pochervoninnia/",
+    "/potreby/pryshchi/",
+    "/potreby/zvolozhennia/"
+   ]
+  },
+  "KUNDAL": {
+   "url": "/brendy/kundal/",
+   "type": "none"
+  },
+  "Abib": {
+   "url": "/brendy/abib/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/zmorshky/",
+    "/potreby/pryshchi/",
+    "/potreby/pochervoninnia/"
+   ]
+  },
+  "Torriden": {
+   "url": "/brendy/torriden/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pochervoninnia/",
+    "/potreby/zvolozhennia/"
+   ]
+  },
+  "Apothe": {
+   "url": "/brendy/apothe/",
+   "type": "needs",
+   "needs": [
+    "/potreby/zmorshky/",
+    "/potreby/pihmentni-pliamy/",
+    "/potreby/pilinhy/"
+   ]
+  },
+  "Mediheal": {
+   "url": "/brendy/mediheal/",
+   "type": "needs",
+   "needs": [
+    "/potreby/pryshchi/",
+    "/potreby/zmorshky/",
+    "/potreby/zvolozhennia/"
+   ]
+  }
+ },
+ "subcats": [
+  {
+   "path": "/oblychchia/vmyvannia/",
+   "note": null,
+   "h1": "Вмивання",
+   "intro": "Перший крок рутини. Увечері спершу олія або бальзам, щоб зняти SPF і макіяж, потім пінка чи гель. Обирай засіб, після якого обличчя не стягує."
+  },
+  {
+   "path": "/oblychchia/vmyvannia/pinky-i-heli/",
+   "note": null,
+   "h1": "Пінки й гелі для вмивання",
+   "intro": "Вмивання на щодень, зранку й увечері. Спершу спінь засіб у долонях: піна мʼяко ковзає, і терти обличчя не треба."
+  },
+  {
+   "path": "/oblychchia/vmyvannia/hidrofilni-olii/",
+   "note": null,
+   "h1": "Гідрофільні олії",
+   "intro": "Розчиняють SPF і макіяж, а з водою змиваються. Наноси сухими руками на сухе обличчя, потім додай трохи води."
+  },
+  {
+   "path": "/oblychchia/vmyvannia/ochyshchuvalni-balzamy/",
+   "note": null,
+   "h1": "Очищувальні бальзами",
+   "intro": "Щільні в баночці, тануть у руках. Знімають макіяж і SPF, зручно брати з собою: не розіллються."
+  },
+  {
+   "path": "/oblychchia/vmyvannia/enzymna-pudra/",
+   "note": null,
+   "h1": "Ензимна пудра для вмивання",
+   "intro": "Вмиває й мʼяко полірує, шкіра гладка на дотик. Почни з 2–3 разів на тиждень, скатку лиши на інший вечір."
+  },
+  {
+   "path": "/oblychchia/dohliad-navkolo-ochei/",
+   "note": "креми",
+   "h1": "Креми під очі",
+   "intro": "Щоб шкіра навколо очей була мʼякою. Крем із ретинолом чи ретиналем використовуй лише ввечері, спершу двічі на тиждень."
+  },
+  {
+   "path": "/oblychchia/dohliad-navkolo-ochei/",
+   "note": "патчі",
+   "h1": "Патчі під очі",
+   "intro": "Коли мало спала або попереду важливий день. Зволожують і освіжають, поки пʼєш каву."
+  },
+  {
+   "path": "/oblychchia/masky/",
+   "note": "тканинні",
+   "h1": "Тканинні маски",
+   "intro": "15–20 хвилин відпочинку, і шкіра зволожена. Залишки есенції розподіли по шиї, а зверху нанеси крем."
+  },
+  {
+   "path": "/oblychchia/masky/",
+   "note": "гідрогелеві",
+   "h1": "Гідрогелеві маски",
+   "intro": "На пів години, кілька годин або всю ніч: час є на сторінці товару. Так, це ті самі маски, які роблять у літаку."
+  },
+  {
+   "path": "/oblychchia/masky/",
+   "note": "нічні й змивні",
+   "h1": "Нічні й змивні маски",
+   "intro": "Нічна маска-плівка зволожує, поки спиш. Бульбашкова освіжає за кілька хвилин, альгінатна застигає й охолоджує шкіру."
+  },
+  {
+   "path": "/oblychchia/spf/",
+   "note": "креми й сироватки",
+   "h1": "SPF-креми й сироватки",
+   "intro": "Дослідження: при щоденному SPF ознаки старіння за 4,5 року посилювались на 24% рідше, ніж у тих, хто наносив зрідка."
+  },
+  {
+   "path": "/oblychchia/spf/",
+   "note": "стіки",
+   "h1": "SPF-стіки",
+   "intro": "Живе в сумці поруч із помадою: проведи 3–4 рази по кожній ділянці, і захист оновлено. А зранку почни з SPF-крему."
+  }
+ ],
+ "maskBar": [
+  {
+   "name": "Для всіх",
+   "for": "Якщо хочеш спробувати різні маски й знайти свою",
+   "often": "Щовечора або через вечір",
+   "warn": "У пʼятій масці є ароматизатор. Якщо шкіра реагує на аромати, спершу перевір її на ділянці біля вуха.",
+   "nights": [
+    {
+     "task": "зволоження",
+     "brand": "SKIN1004",
+     "name": "Hyalu-Cica Hydrating Mask",
+     "code": "252",
+     "format": "тканинна"
+    },
+    {
+     "task": "спокій",
+     "brand": "Centellian24",
+     "name": "Madeca Derma Mask",
+     "code": "124",
+     "format": "тканинна"
+    },
+    {
+     "task": "рівний тон",
+     "brand": "SKIN1004",
+     "name": "Tone Brightening Glow Mask",
+     "code": "253",
+     "format": "тканинна"
+    },
+    {
+     "task": "пружність",
+     "brand": "Medicube",
+     "name": "Collagen Lifting Mask",
+     "code": "186",
+     "format": "тканинна"
+    },
+    {
+     "task": "сяйво",
+     "brand": "Numbuzin",
+     "name": "No.2 Rose PDRN Collagen Mask",
+     "code": "224",
+     "format": "тканинна"
+    },
+    {
+     "task": "живлення",
+     "brand": "SKIN1004",
+     "name": "Probio-Cica Mask",
+     "code": "250",
+     "format": "тканинна"
+    },
+    {
+     "task": "ніч відновлення",
+     "brand": "Biodance",
+     "name": "Bio-Collagen Real Deep Mask",
+     "code": "96",
+     "format": "гідрогелева"
+    }
+   ]
+  },
+  {
+   "name": "Потребує зволоження",
+   "for": "Якщо обличчя стягує після вмивання, а взимку ще й лущиться",
+   "often": "Щовечора або через вечір",
+   "warn": "",
+   "nights": [
+    {
+     "task": "зволоження",
+     "brand": "SKIN1004",
+     "name": "Hyalu-Cica Hydrating Mask",
+     "code": "252",
+     "format": "тканинна"
+    },
+    {
+     "task": "спокій",
+     "brand": "Centellian24",
+     "name": "Madeca Derma Mask",
+     "code": "124",
+     "format": "тканинна"
+    },
+    {
+     "task": "менше сухості",
+     "brand": "Biodance",
+     "name": "Hydro Cera-nol Real Deep Mask",
+     "code": "97",
+     "format": "гідрогелева"
+    },
+    {
+     "task": "пружність",
+     "brand": "Abib",
+     "name": "Collagen Gel Mask Jericho Rose",
+     "code": "5",
+     "format": "гелева, 20–30 хв"
+    },
+    {
+     "task": "живлення",
+     "brand": "SKIN1004",
+     "name": "Probio-Cica Mask",
+     "code": "250",
+     "format": "тканинна"
+    },
+    {
+     "task": "сяйво",
+     "brand": "Dr.Althea",
+     "name": "Vita Glow Mask",
+     "code": "137",
+     "format": "тканинна"
+    },
+    {
+     "task": "ніч відновлення",
+     "brand": "Biodance",
+     "name": "Bio-Collagen Real Deep Mask",
+     "code": "96",
+     "format": "гідрогелева"
+    }
+   ]
+  },
+  {
+   "name": "Жирна й комбінована",
+   "for": "Якщо шкіра блищить, а пори помітні",
+   "often": "Щовечора або через вечір",
+   "warn": "Не підходить, якщо шкіра чутлива або є алергія на аспірин. Під час вагітності порадься з лікарем: є саліцилати й олія чайного дерева.",
+   "nights": [
+    {
+     "task": "свіжість",
+     "brand": "SKIN1004",
+     "name": "Poremizing Clarifying Mask",
+     "code": "241",
+     "format": "тканинна"
+    },
+    {
+     "task": "зволоження",
+     "brand": "SKIN1004",
+     "name": "Hyalu-Cica Hydrating Mask",
+     "code": "252",
+     "format": "тканинна"
+    },
+    {
+     "task": "проблемна шкіра",
+     "brand": "SKIN1004",
+     "name": "Tea-Trica Relaxing Mask",
+     "code": "251",
+     "format": "тканинна"
+    },
+    {
+     "task": "живлення",
+     "brand": "SKIN1004",
+     "name": "Probio-Cica Mask",
+     "code": "250",
+     "format": "тканинна"
+    },
+    {
+     "task": "прохолода",
+     "brand": "Medicube",
+     "name": "Zero Pore Cooling Mask",
+     "code": "187",
+     "format": "тканинна"
+    },
+    {
+     "task": "спокій",
+     "brand": "Centellian24",
+     "name": "Madeca Derma Mask",
+     "code": "124",
+     "format": "тканинна"
+    },
+    {
+     "task": "рівний тон",
+     "brand": "SKIN1004",
+     "name": "Tone Brightening Glow Mask",
+     "code": "253",
+     "format": "тканинна"
+    }
+   ]
+  },
+  {
+   "name": "Чутлива",
+   "for": "Якщо довго шукаєш крем, який не щипає й не стягує",
+   "often": "Через вечір: набору вистачить на два тижні",
+   "warn": "Перед першою маскою перевір її на ділянці біля вуха.",
+   "nights": [
+    {
+     "task": "зволоження",
+     "brand": "Torriden",
+     "name": "DIVE-IN Hyaluronic Acid Mask",
+     "code": "273",
+     "format": "тканинна"
+    },
+    {
+     "task": "спокій",
+     "brand": "Centellian24",
+     "name": "Madeca Derma Mask",
+     "code": "124",
+     "format": "тканинна"
+    },
+    {
+     "task": "живлення",
+     "brand": "SKIN1004",
+     "name": "Probio-Cica Mask",
+     "code": "250",
+     "format": "тканинна"
+    },
+    {
+     "task": "легкість",
+     "brand": "Torriden",
+     "name": "Balanceful Cica Mask Pack",
+     "code": "275",
+     "format": "тканинна"
+    },
+    {
+     "task": "зволоження",
+     "brand": "Torriden",
+     "name": "DIVE-IN Hyaluronic Acid Mask",
+     "code": "273",
+     "format": "тканинна"
+    },
+    {
+     "task": "спокій",
+     "brand": "Centellian24",
+     "name": "Madeca Derma Mask",
+     "code": "124",
+     "format": "тканинна"
+    },
+    {
+     "task": "відновлення",
+     "brand": "Biodance",
+     "name": "Hydro Cera-nol Real Deep Mask",
+     "code": "97",
+     "format": "гідрогелева, 1–2 год"
+    }
+   ]
+  }
+ ]
+}

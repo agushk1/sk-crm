@@ -1294,3 +1294,114 @@ html { scroll-padding-top: calc(var(--hdr-h, 112px) + 8px); }
 /* порядок унизу головної: «Питання», потім SEO-текст, на всіх ширинах */
 .seo-in.faq-1 > .faq { order: -1; }
 .ph-collection .h-cards.pv-c { flex-direction: column; margin-top: 0; }
+
+/* ===== Правки Лени, частина 4 (фінал релізу 1) ===== */
+/* 4.4 заголовки: H1 і H2 блоків - Manrope 800 капсом, курсив Instrument Serif лишається звичайними літерами, вага 400, на 12% більший */
+h1, h2, .mbar b { font-family: 'Manrope', system-ui, sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
+h1 em, h2 em, .mbar b em { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 1.12em; }
+h2.kick, .pp-info h2, .fq-s h3 { text-transform: uppercase; }
+.sec-hr { margin-bottom: 20px; }
+.sec-hr:has(+ .sec-sub), .sec-hr:has(.sec-sub) { margin-bottom: 12px; }
+.sec-sub { margin: 0 0 20px; }
+.sec > h2.sec-h, .sec > .sec-h, .seo h2, .faq > h2 { margin-bottom: 20px; }
+.sec-hr .sec-sub { margin: 0; }
+/* текст під H1 у шапках сторінок: 19 / 17 px, міжрядковий 1.5, до 720 px; жирні виділення - Manrope 800 */
+.ph-t .intro, .cat-h .intro, .br-plate .intro, .mb-h .intro, .hero-t > p { font-size: 19px; line-height: 1.5; max-width: 720px; }
+.intro b, .hero-t > p b, .pp-why .text b { font-weight: 800; color: inherit; }
+@media (max-width: 767px) { .ph-t .intro, .cat-h .intro, .br-plate .intro, .mb-h .intro, .hero-t > p { font-size: 17px; } }
+/* 4.1 головна: спершу «Питання», під ними SEO-текст, в одну колонку */
+.seo-in.faq-1 { grid-template-columns: 1fr; gap: 40px; }
+/* 4.6 сторінки активів і потреб: фон - світлий тон кольору банера; бренди лишаються на Milk */
+body.t-category:has(.ph-need), body.t-category:has(.ph-active) { background: var(--page); }
+/* 4.7 картки в шапці підбірки за активом на телефоні: стовпчиком на всю ширину */
+@media (max-width: 767px) {
+  .ph-active .h-cards, .ph-need .h-cards { display: flex; flex-direction: column; gap: 8px; overflow: visible; margin-top: 20px; }
+  .ph-active .ph-g.two, .ph-need .ph-g.two { gap: 20px; }
+}
+/* 5.8 картка каталогу на телефоні: англійська назва й «для кого» до 2 рядків, ціна завжди внизу */
+@media (max-width: 767px) {
+  .c-t { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .c-t span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .c-for { -webkit-line-clamp: 2; }
+}
+/* 3 лінійки бренду: активна плитка */
+.b-lines a.on { box-shadow: inset 0 0 0 2px var(--ink); }
+/* 5.6 аромат / відтінок */
+.fam { margin-top: 18px; }
+.fam .kick { color: var(--soft); margin-bottom: 8px; }
+.fam .vars { margin-top: 0; }
+.fam .vars a { flex-direction: row; font-weight: 600; }
+/* 5.4–5.5 «Зручно знати», «Що в наборі», «Порада» */
+.pp-x { display: flex; flex-direction: column; gap: 14px; }
+.pp-handy { margin: 0; font-size: 15px; }
+.pp-kit ul { margin: 0; padding-left: 18px; }
+.pp-tip { margin: 16px 0 0; font-size: 15px; }
+/* 6.2 підказки під полями */
+.co-f .hint { font-size: 12px; font-weight: 500; color: var(--soft); }
+.co-loc { margin: 10px 0 0; }
+
+/* 2 маска-бар (дошки MaskBar / MaskBarM) */
+.mb-h { padding-bottom: 0; }
+.mb-hero { background: #f2d9e0; border-radius: 28px; padding: 44px 46px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; align-items: center; }
+.mb-hero .kick { color: var(--berry, #c73a6c); margin-bottom: 12px; }
+.mb-hero h1 { font-size: 64px; line-height: 1; }
+.mb-hero .intro { margin: 18px 0 0; }
+.mb-q { display: block; margin: 26px 0 10px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+.mb-t { display: flex; flex-wrap: wrap; gap: 8px; }
+.mb-t a { background: #fff; border-radius: 999px; padding: 9px 16px; font-weight: 700; font-size: 14px; }
+.mb-t a.on { background: var(--ink); color: #fff; }
+.mb-v .mb-p { margin: 22px 0 6px; font-size: 30px; font-weight: 800; }
+.mb-v .mb-p s { font-size: 15px; font-weight: 500; }
+.mb-v .st { margin: 0 0 18px; color: var(--moss); font-weight: 700; }
+.mb-b .btn.off { opacity: .45; pointer-events: none; }
+.mb-pk { display: flex; justify-content: center; align-items: flex-end; gap: 10px; height: 260px; }
+.mb-pk i { width: 13%; background: #fff; border-radius: 12px; box-shadow: 0 14px 30px rgba(120, 60, 80, .12); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--soft); }
+.mb-pk i:nth-child(1) { height: 58%; transform: rotate(-8deg); } .mb-pk i:nth-child(2) { height: 72%; transform: rotate(-5deg); } .mb-pk i:nth-child(3) { height: 90%; transform: rotate(-2deg); }
+.mb-pk i:nth-child(4) { height: 66%; } .mb-pk i:nth-child(5) { height: 82%; transform: rotate(2deg); } .mb-pk i:nth-child(6) { height: 60%; transform: rotate(5deg); } .mb-pk i:nth-child(7) { height: 76%; transform: rotate(8deg); }
+.mb-pk-m { display: none; }
+#mb-in .sec-hr { flex-wrap: wrap; align-items: baseline; }
+.mb-for { margin: 0; color: var(--soft); }
+.mb-n { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.mb-n li { background: #fff; border: 1px solid #efebe3; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.mb-ph { display: block; height: 132px; border-radius: 14px; overflow: hidden; background: #f4f1ec; }
+.mb-ph img { width: 100%; height: 100%; object-fit: cover; }
+.mb-ph .ph { background: #f4f1ec; }
+.mb-ph .ph-b { width: 38%; }
+.mb-tx { display: flex; flex-direction: column; gap: 4px; }
+.mb-tx .kick { color: var(--berry, #c73a6c); }
+.mb-tx b { font-size: 15px; font-weight: 800; }
+.mb-tx small { font-size: 13px; color: var(--soft); }
+.mb-hh { margin: 28px 0 14px; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.mb-hold { grid-template-columns: repeat(4, 1fr); margin-top: 0; }
+.mb-how .kick { margin-bottom: 12px; }
+@media (max-width: 1023px) { .mb-n { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 767px) {
+  .mb-hero { grid-template-columns: 1fr; padding: 28px 22px; border-radius: 22px; }
+  .mb-hero h1 { font-size: 46px; }
+  .mb-hero > .mb-pk { display: none; }
+  .mb-pk-m { display: flex; height: 150px; margin: 22px 0 0; }
+  .mb-pk-m i { font-size: 0; }
+  .mb-b .btn { flex: 1; } .mb-b .btn-o { display: none; }
+  .mb-n { grid-template-columns: 1fr; gap: 8px; }
+  .mb-n li { flex-direction: row; align-items: center; gap: 14px; padding: 10px; }
+  .mb-ph { width: 64px; height: 64px; flex: none; border-radius: 12px; }
+  .mb-ph .ph-b b { font-size: 0; }
+  .mb-hold { grid-template-columns: 1fr; }
+}
+/* 2.3 блок «Маска-бар» на головній: чипи «вечір N · задача», праворуч сім пакетів */
+.mbar { position: relative; overflow: hidden; }
+.mbar b { font-size: 56px; line-height: 1; }
+.mb-ch { display: flex; flex-wrap: wrap; gap: 8px; max-width: 600px; margin: 8px 0 10px; }
+.mb-ch i { font-style: normal; background: rgba(255, 255, 255, .7); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.mbar .mb-sw { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); margin: 0; gap: 10px; }
+.mbar .mb-sw i { width: 58px; height: 82px; border-radius: 10px; }
+.mbar .mb-sw i:nth-child(5) { background: #f3e1b8; transform: rotate(2deg); } .mbar .mb-sw i:nth-child(6) { background: #e6dcef; } .mbar .mb-sw i:nth-child(7) { background: #fff; transform: rotate(6deg); }
+@media (max-width: 1023px) { .mbar .mb-sw { position: static; transform: none; margin: 12px 0; } .mbar .mb-sw i { width: 34px; height: 48px; } }
+@media (max-width: 767px) { .mbar b { font-size: 40px; } }
+#mb-in .note-y { background: #f8eef1; }
+.mb-ph .ph-b { width: 34%; }
+.mb-ph .ph-b b { font-size: 8px; letter-spacing: .06em; }
+.mbar b { font-style: normal; } .mbar b em { font-style: italic; }
+.pp-acts .pp-handy { margin-top: 6px; }
+.pp-acts .pp-kit { margin-top: 6px; }
+.pp-acts .pp-kit .kick { margin-bottom: 8px; }

@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters button{border:1.5px solid #20251b;background:none;border-radius:99px;padding:5px 12px;cursor:pointer}.filters .on{background:#20251b;color:#fff}
 #login{max-width:340px;margin:80px auto}#login input{width:100%;box-sizing:border-box;margin:8px 0}.ok{color:#4e7a2c}
 </style></head><body>
-<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Опитування</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
+<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Опитування</button><button data-tab="texts">Тексти</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
 <main id="app"></main>
 <script>
 var app = document.getElementById('app'), ST = {}, tab = 'orders', filter = '';
@@ -53,8 +53,10 @@ function settings() {
     var L = s.legal || {}, LF = [['fop', 'ФОП (ПІБ)'], ['ipn', 'ІПН'], ['address', 'Адреса для звернень'], ['email', 'E-mail'], ['city', 'Місто'], ['date', 'Дата редакції оферти й політики'], ['telegram', 'Telegram (посилання)']];
     app.innerHTML = '<div class="card"><b>Реквізити</b><p class="muted">Стоять у футері, на «Контактах», в оферті й політиці. До публічного запуску обовʼязково заповнити.</p>' + LF.map(function (f) { return '<div class="row"><label style="width:240px">' + f[1] + '</label><input data-lg="' + f[0] + '" value="' + esc(L[f[0]] || '') + '" style="flex:1"></div>'; }).join('') + '<div class="row"><button class="b" id="lgS">Зберегти</button></div></div>' + '<div class="card"><b>Нова Пошта</b><p class="muted">Ключ API з кабінету НП (Налаштування → Безпека). Потрібен для статусів ТТН. ' + (s.npKey ? '<span class="ok">Ключ збережено.</span>' : 'Ключа ще немає.') + '</p><div class="row"><input id="np" placeholder="Новий ключ" style="flex:1"><button class="b" id="npS">Зберегти</button></div></div>' +
       '<div class="card"><b>Сповіщення в Telegram</b><p class="muted">Токен бота від @BotFather і ID чату, куди слати нові замовлення. ' + (s.tg.token ? '<span class="ok">Бот підключено.</span>' : '') + '</p><div class="row"><input id="tgT" placeholder="Токен бота" style="flex:1"><input id="tgC" placeholder="ID чату" value="' + esc(s.tg.chat) + '"><button class="b" id="tgS">Зберегти</button></div></div>' +
+      '<div class="card"><b>Маска-бар</b><p class="muted">Сторінка, блок на головній і пункти в меню. Ціни 4 наборів - у «Залишки й ціни» (артикули maskbar-1…4); без ціни кнопка «Додати в кошик» неактивна.</p><div class="row"><label><input type="checkbox" id="mbS"' + (s.maskBarShow ? ' checked' : '') + '> Показувати маска-бар на сайті</label></div></div>' +
       '<div class="card"><b>Оплата карткою</b><p class="muted">' + (s.mono ? '<span class="ok">MonoPay підключено, на сайті є «Карткою онлайн».</span>' : 'Токен MonoPay додається в адмінці (вкладка «Оплата»). Поки його немає, на сайті лише оплата при отриманні.') + '</p></div>';
     document.getElementById('lgS').onclick = function () { var b = {}; document.querySelectorAll('[data-lg]').forEach(function (i) { b[i.dataset.lg] = i.value; }); api('/settings', { method: 'PUT', body: { legal: b } }).then(settings); };
+    document.getElementById('mbS').onchange = function () { api('/settings', { method: 'PUT', body: { maskBarShow: this.checked } }).then(settings); };
     document.getElementById('npS').onclick = function () { api('/settings', { method: 'PUT', body: { npKey: document.getElementById('np').value } }).then(settings); };
     document.getElementById('tgS').onclick = function () { api('/settings', { method: 'PUT', body: { tg: { token: document.getElementById('tgT').value, chat: document.getElementById('tgC').value } } }).then(settings); };
   }).catch(function () {});
@@ -91,8 +93,33 @@ function survey() {
     document.getElementById('svES').onclick = function () { api('/settings', { method: 'PUT', body: { surveyEmail: document.getElementById('svE').value } }).then(survey); };
   }).catch(function () {});
 }
+// тексти сторінок (Лена, ч. 4): опис під H1 з **жирним**, SEO-блок під сіткою (H2 + текст); для товару - SEO title, «Чому ми його обрали», «Зручно знати», «Що в наборі», «Порада», «Текстура й запах», «З чим поєднувати», «Важливо знати», 5 питань
+var TX = { path: '', lang: 'uk' };
+function texts() {
+  var f = function (k, n, v, rows, hint) { return '<div class="row" style="align-items:flex-start"><label style="width:220px">' + n + (hint ? '<br><small class="muted">' + hint + '</small>' : '') + '</label>' + (rows ? '<textarea data-tx="' + k + '" rows="' + rows + '" style="flex:1">' + esc(v || '') + '</textarea>' : '<input data-tx="' + k + '" value="' + esc(v || '') + '" style="flex:1">') + '</div>'; };
+  app.innerHTML = '<div class="card"><b>Тексти сторінок</b><p class="muted">Встав адресу сторінки з сайту (наприклад /oblychchia/vmyvannia/ або адресу товару). Жирне виділення: **ось так**.</p><div class="row"><input id="txP" placeholder="/oblychchia/vmyvannia/" value="' + esc(TX.path) + '" style="flex:1"><select id="txL"><option value="uk">UA</option><option value="ru"' + (TX.lang === 'ru' ? ' selected' : '') + '>RU</option></select><button class="b" id="txO">Відкрити</button></div></div><div id="txF"></div>';
+  document.getElementById('txO').onclick = function () {
+    TX.path = document.getElementById('txP').value.trim().replace(/^https?:\/\/[^/]+/, '').replace(/^\/ru\//, '/'); TX.lang = document.getElementById('txL').value;
+    api('/page?path=' + encodeURIComponent(TX.path) + '&lang=' + TX.lang).then(function (p) {
+      var box = document.getElementById('txF');
+      if (!p || p.error) { box.innerHTML = '<div class="card">Сторінку не знайдено.</div>'; return; }
+      var pr = p.type === 'product', faq = p.faq || [];
+      box.innerHTML = '<div class="card"><b>' + esc(p.h1 || p.path) + '</b> <span class="muted">' + esc(p.type) + '</span>' +
+        (pr ? f('title', 'SEO title', p.title, 0, 'порожньо = «Бренд назва, обʼєм | Girl hour»') + f('why', 'Чому ми його обрали', p.why, 3) + f('handy', 'Зручно знати', p.handy, 0, 'до 75 знаків, порожньо = рядка немає') + f('kit', 'Що в наборі', (p.kit || []).join('\n'), 3, 'кожен рядок: засіб · обʼєм') + f('texture', 'Текстура й запах', p.texture, 2) + f('pair', 'З чим поєднувати', p.pair, 2) + f('tip', 'Порада', p.tip, 2) + f('notes', 'Важливо знати', (p.notes || []).join('\n'), 3, 'кожен пункт з нового рядка') +
+          [0, 1, 2, 3, 4].map(function (i) { var q = faq[i] || {}; return f('q' + i, 'Питання ' + (i + 1), q.q) + f('a' + i, 'Відповідь ' + (i + 1), q.a, 2); }).join('')
+          : f('intro', 'Опис під H1', p.intro, 4) + f('seoTitle', 'SEO-блок: заголовок H2', p.seoTitle) + f('seo', 'SEO-блок: текст', p.body_html, 8, 'HTML, порожньо = блоку немає')) +
+        '<div class="row"><button class="b" id="txS">Зберегти</button><span id="txOk" class="ok"></span></div></div>';
+      document.getElementById('txS').onclick = function () {
+        var b = { path: TX.path, lang: TX.lang }; document.querySelectorAll('[data-tx]').forEach(function (i) { b[i.dataset.tx] = i.value; });
+        if (pr) { b.faq = [0, 1, 2, 3, 4].map(function (i) { return { q: b['q' + i], a: b['a' + i] }; }); b.kit = b.kit.split('\n'); b.notes = b.notes.split('\n'); }
+        api('/page', { method: 'PUT', body: b }).then(function () { document.getElementById('txOk').textContent = 'Збережено'; });
+      };
+    });
+  };
+  if (TX.path) document.getElementById('txO').click();
+}
 function confirmDel(t) { if (t.dataset.sure) return true; t.dataset.sure = 1; t.textContent = 'Точно видалити?'; return false; }
-function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, settings: settings })[tab](); }
+function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, texts: texts, settings: settings })[tab](); }
 document.addEventListener('click', function (e) {
   var t = e.target;
   if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); show(); }

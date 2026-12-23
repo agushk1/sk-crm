@@ -269,10 +269,13 @@
       form.wh.placeholder = m === 'np_postomat' ? T('Номер або адреса поштомата', 'Номер или адрес почтомата') : T('Номер або адреса відділення', 'Номер или адрес отделения');
       if (whL.dataset.m && whL.dataset.m !== m) { form.wh.value = ''; form.whRef.value = ''; }
       whL.dataset.m = m;
+      locNote();
       drawCart();
     }
+    // поштомат + оплата при отриманні: як платити в поштоматі (п. 6.1)
+    function locNote() { var n = $('[data-loc-note]'), m = form.querySelector('[name=method]:checked'), p = form.querySelector('[name=pay]:checked'); if (n) n.hidden = !(m && m.value === 'np_postomat' && p && p.value === 'cod'); }
     $$('[name=method]', form).forEach(function (r) { r.addEventListener('change', methodUpd); });
-    $$('[name=pay]', form).forEach(function (r) { r.addEventListener('change', drawCart); });
+    $$('[name=pay]', form).forEach(function (r) { r.addEventListener('change', function () { locNote(); drawCart(); }); });
     var oth = $('[data-other]'), rcp = $('[data-rcp]');
     oth.addEventListener('change', function () { rcp.hidden = !oth.checked; });
     methodUpd();
@@ -340,8 +343,14 @@
     $$('[data-rub]', rubs).forEach(function (x) { x.classList.toggle('on', x === a); });
     $$('.posts .post').forEach(function (p) { p.hidden = !!r && p.dataset.rub !== r; });
   }); });
-  // маска-бар: перемикач типу шкіри (варіанти й ціни зʼявляться разом із цінами)
-  $$('[data-mb-type]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); $$('[data-mb-type]').forEach(function (x) { x.classList.toggle('on', x === a); }); }); });
+  // маска-бар: перемикач типу шкіри міняє без перезавантаження вечори, маски, «для кого · як часто», «Важливо знати», ціну;
+  // варіант іде в URL (?typ=1..3), canonical лишається на сторінці без параметра
+  $$('[data-mb-type]').forEach(function (a) { a.addEventListener('click', function (e) {
+    e.preventDefault(); var i = a.dataset.mbType;
+    $$('[data-mb-type]').forEach(function (x) { x.classList.toggle('on', x === a); });
+    $$('[data-mb-v]').forEach(function (x) { x.hidden = x.dataset.mbV !== i; });
+    try { var u = new URL(location.href); if (i === '0') u.searchParams.delete('typ'); else u.searchParams.set('typ', i); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (er) {}
+  }); });
   // ---------- правки Лени, ч. 2 ----------
   // смужка прогресу під горизонтальними стрічками карток (HomeM: «Перевірено», «Хіти», «Зимовий догляд»)
   $$('.sbar').forEach(function (bar) {
