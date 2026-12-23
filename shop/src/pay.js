@@ -16,6 +16,9 @@ async function merchantDetails(token) {
   return j; // { merchantId, merchantName, edrpou }
 }
 
+// картинка товару для кошика на сторінці mono (замість сірої заглушки)
+function iconOf(site, sku) { try { const p = db.prepare('SELECT images FROM products WHERE site=? AND sku=?').get(site.id, sku); return p ? J(p.images, [])[0] || '' : ''; } catch (e) { return ''; } }
+
 async function createInvoice(site, order, baseUrl, opt = {}) {
   const token = monoToken(site.id);
   if (!token) throw new Error('MONO_TOKEN не налаштований для ' + site.id);
@@ -27,17 +30,23 @@ async function createInvoice(site, order, baseUrl, opt = {}) {
       reference: `${site.id}-${order.number}`,
       // Той самий формат призначення, що й на Хорошопі: бот автовидачі шукає номер за ним
       destination: `${site.domain} Замовлення №${order.number}`,
-      basketOrder: items.map((i) => ({ name: i.title.slice(0, 128), qty: i.qty, sum: i.price * 100, code: i.article, unit: 'шт.' })),
+      basketOrder: items.map((i) => { const b = { name: i.title.slice(0, 128), qty: i.qty, sum: i.price * 100, code: i.article, unit: 'шт.' }; const im = i.image || iconOf(site, i.article); if (im) b.icon = /^https?:/.test(im) ? im : `${baseUrl}${im}`; return b; }),
     },
     redirectUrl: `${baseUrl}/order/${order.number}/${order.token}/`,
     webHookUrl: `${baseUrl}/api/mono/webhook`,
     validity: 24 * 3600,
   };
   if (opt.paymentType) body.paymentType = opt.paymentType;
-  const r = await fetch(MONO + '/api/merchant/invoice/create', {
+  const send = () => fetch(MONO + '/api/merchant/invoice/create', {
     method: 'POST', headers: { 'X-Token': token, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  const j = await r.json().catch(() => ({}));
+  let r = await send();
+  let j = await r.json().catch(() => ({}));
+  // картинка - лише прикраса: якщо mono не прийняв рахунок з нею, створюємо без картинок
+  if ((!r.ok || !j.invoiceId) && body.merchantPaymInfo.basketOrder.some((x) => x.icon)) {
+    body.merchantPaymInfo.basketOrder.forEach((x) => { delete x.icon; });
+    r = await send(); j = await r.json().catch(() => ({}));
+  }
   if (!r.ok || !j.invoiceId) throw new Error('mono invoice: ' + r.status + ' ' + JSON.stringify(j).slice(0, 300));
   return j; // { invoiceId, pageUrl }
 }
