@@ -1226,3 +1226,71 @@ body.t-brand { background: var(--milk); }
   .ab-how .ab-ic { position: absolute; left: 0; top: 14px; margin: 0; }
 }
 .pp-faq .fq-s[open] > summary .i { transform: rotate(180deg); }
+
+/* ================= Правки Лени, частина 3 (23.12) ================= */
+/* футер до самого низу: під сторінкою колір Moss, safe-area iPhone теж зелена */
+html { background: var(--moss); }
+.ftr { margin-bottom: 0; padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+.ftr-in > :last-child { margin-bottom: 0; }
+/* закріплений хедер на всіх ширинах; смуга доставки й поле пошуку на телефоні прокручуються */
+html { scroll-padding-top: calc(var(--hdr-h, 112px) + 8px); }
+.hdr { position: sticky; top: 0; z-index: 50; background: #fff; border-bottom: 1px solid #e4dfd5; }
+.drawer { z-index: 80; }
+.fly { z-index: 85; }
+.srch-go { display: none; width: 40px; height: 40px; align-items: center; justify-content: center; }
+.msrch { display: none; }
+@media (min-width: 1200px) { .sticky-buy { top: var(--hdr-h, 112px); z-index: 45; } }
+@media (max-width: 1199px) {
+  .hdr-in { grid-template-areas: 'b l r'; height: 56px; padding-top: 0; row-gap: 0; }
+  .hdr-in > .srch-d { display: none; }
+  .logo img { height: 46px; }
+  .msrch { display: block; background: #fff; padding: 10px 0 12px; }
+  .msrch .srch { margin: 0; }
+  body.srch-off .srch-go { display: inline-flex; }
+  .msrch { min-height: 66px; }
+  body.srch-open .msrch > .wrap { position: fixed; left: 0; right: 0; top: var(--hdr-h, 56px); z-index: 49; background: #fff; padding-top: 10px; padding-bottom: 12px; box-shadow: var(--sh); }
+}
+@media (max-width: 374px) { .logo img { height: 42px; } }
+/* липка кнопка на телефоні: біла плашка з лінією й тінню, чорна кнопка на всю ширину з ціною в тексті */
+.sb-m { display: none; }
+.sb-m i { font-style: normal; opacity: .5; margin: 0 8px; }
+.sticky-buy.near-f { transform: translateY(110%) !important; }
+@media (min-width: 1200px) { .sticky-buy.near-f { transform: translateY(-110%) !important; } }
+@media (max-width: 1199px) {
+  .sticky-buy { background: #fff; border-top: 1px solid #e4dfd5; box-shadow: 0 -6px 18px rgba(32, 37, 27, .06); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .sb-in { padding: 0 !important; height: auto; background: none; box-shadow: none; border-radius: 0; max-width: none; }
+  .sb-in > img, .sb-n, .sb-p, .sb-in > .sb-d { display: none !important; }
+  .sb-m { display: inline-flex; width: 100%; height: 50px; font-size: 15px; }
+  .t-product .ftr { padding-bottom: calc(48px + 72px + env(safe-area-inset-bottom)); }
+}
+.sb-out .sb-d { display: none; }
+@media (min-width: 1200px) { .sb-out .sb-m { display: inline-flex; } }
+.pp-watch { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: 18px; }
+.pp-watch input { flex: 1; min-width: 180px; height: 46px; border: 1px solid var(--line); border-radius: 999px; padding: 0 18px; }
+.pp-watch p { width: 100%; margin: 0; }
+/* банери під «Тобі може підійти»: окрема секція на білому, плашки 22 px, бренд пісочний */
+.pp-bans { padding-top: 32px; padding-bottom: 16px; }
+.pp-bans .pp-ban { margin-top: 0; }
+.pp-ban a { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; border-radius: 22px; padding: 22px 24px; min-height: 150px; }
+.pp-ban a.pb-br { background: #e6dfd3; }
+.pp-ban b { font-size: 22px; }
+.pp-ban .pb-go { border: 1px solid var(--line); font-weight: 700; }
+.rec-0 { margin: 8px 0 0; }
+@media (max-width: 767px) { .pp-ban a { min-height: 0; padding: 18px 20px; gap: 14px; } .pp-ban b { font-size: 19px; } }
+/* «Перевірено на собі»: шапка Blush з колом, дві колонки, три білі картки */
+.ph-collection .ph-g.two.pv { grid-template-columns: 1.15fr 1fr; align-items: center; }
+.ph-collection:has(.pv) { background: #f2d9e0; position: relative; overflow: hidden; }
+.ph-collection:has(.pv)::before { content: ''; position: absolute; right: -140px; top: -200px; width: 560px; height: 560px; border-radius: 50%; background: rgba(248, 238, 241, .6); }
+.ph-collection:has(.pv) .wrap { position: relative; }
+.pv-c { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.pv-c > div { background: #fff; border-radius: 16px; padding: 16px 20px; }
+.pv-c b { color: #b3476b; }
+.ph-collection:has(.pv) .kick { display: none; }
+@media (max-width: 1199px) { .ph-collection .ph-g.two.pv { grid-template-columns: 1fr; gap: 18px; } }
+@media (max-width: 767px) { .pv-c { display: flex !important; flex-direction: column; overflow: visible; } }
+/* «Бренд для задач»: стільки плиток, скільки власних потреб, на всю ширину блоку */
+.b-needs.n3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 767px) { .b-needs.n3 { grid-template-columns: 1fr 1fr; } }
+/* порядок унизу головної: «Питання», потім SEO-текст, на всіх ширинах */
+.seo-in.faq-1 > .faq { order: -1; }
+.ph-collection .h-cards.pv-c { flex-direction: column; margin-top: 0; }

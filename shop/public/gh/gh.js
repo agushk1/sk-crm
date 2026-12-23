@@ -165,7 +165,7 @@
   var swp = $('[data-swipe]');
   if (swp) swp.addEventListener('scroll', function () { var i = Math.round(swp.scrollLeft / swp.clientWidth); $$('[data-img]').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-img') === i); }); }, { passive: true });
   // підказки пошуку: бренд, назва, ціна
-  var sIn = $('.srch input'), sg = $('.sugg'), sT;
+  $$('.srch').forEach(function (sf) { var sIn = $('input', sf), sg = $('.sugg', sf), sT;
   if (sIn && sg) {
     sIn.addEventListener('input', function () {
       clearTimeout(sT); var q = sIn.value.trim();
@@ -175,7 +175,7 @@
         sg.hidden = false; }).catch(function () {}); }, 180);
     });
     sIn.addEventListener('blur', function () { setTimeout(function () { sg.hidden = true; }, 200); });
-  }
+  } });
   // сортування
   var so = $('[data-sort]');
   if (so) so.addEventListener('change', function () { var u = new URL(location.href); u.pathname = u.pathname.replace(/filter\/page=\d+\/$/, ''); if (so.value) u.searchParams.set('sort', so.value); else u.searchParams.delete('sort'); location.href = u.toString(); });
@@ -183,7 +183,7 @@
   var fp = $('.fprice');
   if (fp) fp.addEventListener('submit', function (e) { e.preventDefault(); var u = new URL(location.href); var a1 = fp.pmin.value.replace(/\D/g, ''), b1 = fp.pmax.value.replace(/\D/g, ''); if (a1 || b1) u.searchParams.set('price', a1 + '-' + b1); else u.searchParams.delete('price'); u.pathname = u.pathname.replace(/filter\/page=\d+\/$/, ''); location.href = u.toString(); });
   // липка панель товару: зʼявляється, коли основна кнопка зникла з виду
-  var sb = $('[data-sticky]'), mainBuy = $('.pp-buy .btn');
+  var sb = $('[data-sticky]'), mainBuy = $('.pp-buy .btn') || $('.pp-watch');
   if (sb && mainBuy && window.IntersectionObserver) new IntersectionObserver(function (es) { sb.classList.toggle('on', !es[0].isIntersecting && es[0].boundingClientRect.top < 0); }).observe(mainBuy);
   if (window.SHOP_PRODUCT) { var P = window.SHOP_PRODUCT; ev('view_item', { currency: 'UAH', value: P.price, items: [{ item_id: P.sku, item_name: P.name, price: P.price }] }); px('ViewContent', { content_ids: [P.sku], content_type: 'product', value: P.price, currency: 'UAH' }); }
 
@@ -395,5 +395,27 @@
       }).catch(function () { sf.disabled = false; });
     });
   }
+  // ---------- правки Лени, ч. 3 ----------
+  // закріплений хедер: висота в --hdr-h (липка панель товару на десктопі стає під ним, якорі не ховаються)
+  var hdr = $('.hdr');
+  var setH = function () { if (hdr) document.documentElement.style.setProperty('--hdr-h', hdr.offsetHeight + 'px'); };
+  setH(); window.addEventListener('resize', setH);
+  // пошук на телефоні прокручується; коли сховався, у закріпленому рядку зʼявляється лупа
+  var ms = $('[data-msrch]');
+  if (ms && window.IntersectionObserver) new IntersectionObserver(function (es) { document.body.classList.toggle('srch-off', !es[0].isIntersecting); if (es[0].isIntersecting) document.body.classList.remove('srch-open'); }, { rootMargin: '-56px 0px 0px 0px' }).observe(ms);
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-srch-go]')) { document.body.classList.toggle('srch-open'); var i = ms && $('input', ms); if (i && document.body.classList.contains('srch-open')) i.focus(); return; }
+    if (document.body.classList.contains('srch-open') && !e.target.closest('[data-msrch]')) document.body.classList.remove('srch-open');
+    var go = e.target.closest('[data-sb-go]');
+    if (go) { var el = $(go.getAttribute('data-sb-go')); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); var inp = $('input', el); if (inp) setTimeout(function () { inp.focus(); }, 400); } }
+  });
+  // липка кнопка ховається біля футера
+  var ftr = $('.ftr');
+  if (sb && ftr && window.IntersectionObserver) new IntersectionObserver(function (es) { sb.classList.toggle('near-f', es[0].isIntersecting); }).observe(ftr);
+  // «Повідомити про появу»
+  $$('[data-watch]').forEach(function (f) { f.addEventListener('submit', function (e) {
+    e.preventDefault(); var b = f.querySelector('button'); b.disabled = true;
+    post('/api/stock-watch', { sku: f.getAttribute('data-watch'), email: f.email.value, lang: lang }).then(function () { f.email.hidden = true; b.hidden = true; f.querySelector('p').hidden = false; ev('stock_watch', { item_id: f.getAttribute('data-watch') }); }).catch(function () { b.disabled = false; alertBox(T('Перевір e-mail', 'Проверь e-mail')); });
+  }); });
   count();
 })();
