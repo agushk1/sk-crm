@@ -163,7 +163,7 @@ function crumbs(page) {
   if (!b.length) return '';
   return `<nav class="breadcrumbs" aria-label="breadcrumbs" itemscope itemtype="https://schema.org/BreadcrumbList">${b.map((c, i) => {
     const last = i === b.length - 1;
-    return `<span itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">${last ? `<span itemprop="item" content="${esc(c.url)}"><span itemprop="name">${esc(c.name)}</span></span>` : `<a href="${esc(c.url)}" itemprop="item"><span itemprop="name">${esc(c.name)}</span></a>`}<meta itemprop="position" content="${i + 1}"></span>`;
+    return `<span itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">${last ? `<span itemprop="name">${esc(c.name)}</span><link itemprop="item" href="${esc(c.url)}">` : `<a href="${esc(c.url)}" itemprop="item"><span itemprop="name">${esc(c.name)}</span></a>`}<meta itemprop="position" content="${i + 1}"></span>`;
   }).join('<i>›</i>')}</nav>`;
 }
 
@@ -486,11 +486,12 @@ function simplePage(site, lang, title, text) {
   return head(site, page) + header(site, page) + `<section class="box"><h1>${esc(title)}</h1><p>${esc(text)}</p></section>` + footer(site, page);
 }
 
+// Відгуки про магазин без розмітки Review: Google вимагає для них aggregateRating, а «відгуки про себе» в розширені результати однаково не йдуть (Search Console 23.12)
 function storeReviewsPage(site, page, list) {
   const avg = list.length ? (list.reduce((a, r) => a + (r.rating || 5), 0) / list.length).toFixed(1) : null;
   return head(site, page) + header(site, page) + `<section class="box">${crumbs(page)}<h1>${esc(page.h1)}</h1>
 ${avg ? `<p><b>${avg}</b> ${stars(avg)} <span class="muted">${T[page.lang].reviewsN(list.length)}</span></p>` : ''}
-<div itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="${esc(site.name)}">${reviewsBlock(list, page.lang, true)}</div></section>` + footer(site, page);
+<div>${reviewsBlock(list, page.lang, false)}</div></section>` + footer(site, page);
 }
 
 // Старі посилання Хорошопу з листів (сторінка замовлення, кабінет, повторна оплата): замість 404 - що робити далі. Даних замовлення не показуємо.
