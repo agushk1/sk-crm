@@ -69,8 +69,18 @@ async function startTelegram(existing) {
       });
       return;
     }
-    const peer = await m.getChat().catch(() => null);
-    if (!peer || peer.bot) return;
+    // Новий співрозмовник (не в контактах, ще не в кеші) - getChat() може повернути null; 23.12 так пропустили першого клієнта.
+    // Тоді беремо сутність окремо, а якщо й так ні - пишемо хоча б за id, щоб повідомлення не губилось.
+    let peer = await m.getChat().catch(() => null);
+    if (!peer) peer = await client.getEntity(m.chatId || m.peerId).catch(() => null);
+    if (!peer) { await client.getDialogs({ limit: 30 }).catch(() => {}); peer = await client.getEntity(m.chatId || m.peerId).catch(() => null); }
+    if (!peer) {
+      const id = String(m.chatId || (m.peerId && m.peerId.userId) || '');
+      if (!id) return console.error('[telegram] повідомлення без співрозмовника', m.id);
+      console.error('[telegram] сутність не знайдено, пишу за id', id);
+      peer = { id, firstName: 'Telegram ' + id };
+    }
+    if (peer.bot) return;
     const who = {
       id: String(peer.id),
       name: [peer.firstName, peer.lastName].filter(Boolean).join(' ') || peer.username,
@@ -98,26 +108,32 @@ async function startTelegram(existing) {
     client,
   };
 
-  // Підтягнути останні діалоги при старті (щоб не губити те, що прийшло, поки сервер стояв)
-  const dialogs = await client.getDialogs({ limit: 50 });
+  // Підтягнути останні діалоги при старті і далі кожні 5 хв (страховка, якщо подію нового повідомлення пропущено)
+  await sync(50, 20, true);
+  setInterval(() => sync(30, 10, false).catch(e => console.error('[telegram] sync', e.message)), 5 * 60e3);
+  async function sync(nd, nm, startup) {
+  const dialogs = await client.getDialogs({ limit: nd });
   for (const d of dialogs) {
     if (!d.isUser || d.entity.bot) continue;
-    const msgs = await client.getMessages(d.entity, { limit: 20 });
+    const msgs = await client.getMessages(d.entity, { limit: nm });
     for (const m of msgs.reverse()) {
       const e = d.entity;
       const who = { id: String(e.id), name: [e.firstName, e.lastName].filter(Boolean).join(' ') || e.username, username: e.username, phone: e.phone };
       const row = db.prepare("SELECT m.id, m.meta FROM messages m JOIN conversations c ON c.id=m.conv_id WHERE c.channel='telegram' AND c.external_id=? AND m.external_id=?").get(who.id, String(m.id));
       // Дозавантажити вкладення за останні 7 днів, якщо раніше не зберегли
-      const want = m.media && m.date * 1000 > Date.now() - 7 * 864e5 && !(row && row.meta && row.meta.includes('files'));
+      const want = m.media && m.date * 1000 > Date.now() - 7 * 864e5 && (startup ? !(row && row.meta && row.meta.includes('files')) : !row);
       const files = want ? await grab(m) : [];
       if (row) { if (files.length) db.prepare('UPDATE messages SET meta=? WHERE id=?').run(JSON.stringify({ ...JSON.parse(row.meta || '{}'), files }), row.id); continue; }
+      const recent = m.date * 1000 > Date.now() - 30 * 60e3; // свіже пропущене - як живе, щоб сторож написав чернетку
+      if (!startup && !m.out) console.error('[telegram] дотягнуто пропущене', who.id, who.name, new Date(m.date * 1000).toISOString());
       hub.ingest('telegram', who.id, who, {
         direction: m.out ? 'out' : 'in', text: (m.message || '') + (m.media ? ' [вкладення]' : ''),
-        ts: m.date * 1000, externalId: m.id, author: m.out ? 'телефон/Telegram' : who.name, history: true,
+        ts: m.date * 1000, externalId: m.id, author: m.out ? 'телефон/Telegram' : who.name, history: !(recent && !startup),
         meta: files.length ? { files } : undefined,
       });
     }
   }
+}
 }
 module.exports = startTelegram;
 module.exports.loginQr = loginQr;
