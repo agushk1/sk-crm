@@ -125,7 +125,7 @@ function googleFeed(req, res, lang) {
   const s = req.site, d = s.domain;
   const rows = db.prepare(`SELECT p.*, pg.path, pg.description AS pdesc, pg.data AS pdata, pg.breadcrumbs AS crumbs FROM products p JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.lang=? AND pg.type='product' WHERE p.site=? AND pg.published=1`).all(lang, s.id);
   const abs = (u) => (u && u.startsWith('/') ? `https://${d}${u}` : u);
-  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${R.esc(s.name)}</title><link>https://${d}/</link>\n${rows.map((p) => {
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${R.esc(s.name)}</title><link>https://${d}/</link>\n${rows.filter((p) => !(J(p.pdata, {}).feed || {}).off).map((p) => { // feed.off: товар лишається на сайті, але не йде в Google-фід
     const extra = J(p.pdata, {}).feed || {};
     const img = J(p.images, []);
     const name = (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk;
