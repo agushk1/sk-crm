@@ -22,7 +22,13 @@
     var q = new URLSearchParams(location.search), src = {};
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gbraid', 'wbraid'].forEach(function (k) { if (q.get(k)) src[k] = q.get(k); });
     if (q.get('gclid') || q.get('gbraid') || q.get('wbraid')) src.ts = Date.now(); // час кліку - для завантаження конверсій
-    if (Object.keys(src).length || q.get('gclid')) localStorage.setItem('src', JSON.stringify({ utm: src, gclid: q.get('gclid'), landing: location.href, referrer: document.referrer }));
+    var click = q.get('gclid') || q.get('gbraid') || q.get('wbraid');
+    if (Object.keys(src).length || click) {
+      var nv = { utm: src, gclid: q.get('gclid'), landing: location.href, referrer: document.referrer };
+      // повернення за посиланням з UTM без gclid не стирає клік реклами за останні 90 днів (інакше продаж не зараховується Ads)
+      if (!click) { try { var pv = JSON.parse(localStorage.getItem('src') || '{}'), pu = pv.utm || {}; if ((pv.gclid || pu.gbraid || pu.wbraid) && pu.ts && Date.now() - pu.ts < 90 * 864e5) { nv.gclid = pv.gclid || null; ['gbraid', 'wbraid', 'ts'].forEach(function (k) { if (pu[k]) src[k] = pu[k]; }); } } catch (x) {} }
+      localStorage.setItem('src', JSON.stringify(nv));
+    }
     else if (!localStorage.getItem('src')) localStorage.setItem('src', JSON.stringify({ utm: {}, landing: location.href, referrer: document.referrer }));
   } catch (e) {}
 
