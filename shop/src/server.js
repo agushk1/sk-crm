@@ -245,9 +245,8 @@ app.post('/api/checkout', async (req, res) => {
   const lang = b.lang === 'ru' ? 'ru' : 'uk';
   const email = String(b.email || '').trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: lang === 'ru' ? 'Проверьте e-mail' : 'Перевірте e-mail' });
-  // «Купити в 1 клік»: лише пошта, ім'я - з пошти
-  const name = String(b.name || '').trim().slice(0, 120) || (b.quick ? email.split('@')[0] : '');
-  if (!name) return res.status(400).json({ error: lang === 'ru' ? 'Укажите имя' : "Вкажіть ім'я" });
+  // ім'я необов'язкове (і в «Купити в 1 клік», і в кошику): порожнє - частина пошти до @
+  const name = String(b.name || '').trim().slice(0, 120) || email.split('@')[0];
   const channel = CHANNELS.includes(b.channel) ? b.channel : 'email';
   if (channel !== 'email' && String(b.phone || '').replace(/\D/g, '').length < 9) return res.status(400).json({ error: lang === 'ru' ? 'Укажите номер для мессенджера' : 'Вкажіть номер для месенджера' });
   const c = priceCart(site, b.items, b.promo, lang, email);

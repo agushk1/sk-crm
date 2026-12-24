@@ -115,9 +115,9 @@
     if (qs.get('promo')) { form.promo.value = qs.get('promo'); form.querySelector('.co-promo').open = true; }
     if (qs.get('add') || qs.get('promo')) history.replaceState(null, '', location.pathname);
     try { var me = JSON.parse(localStorage.getItem('me') || '{}'); if (me.e) form.email.value = me.e; if (me.n) form.name.value = me.n; } catch (x) {}
-    var ch = form.channel, ph = form.phone;
-    var chUpd = function () { var m = ch.value !== 'email'; ph.required = m; ph.placeholder = m ? (ru ? 'Номер ' : 'Номер ') + ch.options[ch.selectedIndex].text + ', +380…' : (ru ? 'Можно не указывать' : 'Можна не вказувати'); form.querySelector('.co-h').textContent = '⚡ ' + (m ? (ru ? 'Ключ в ' : 'Ключ у ') + ch.options[ch.selectedIndex].text + (ru ? ' и на e-mail за 5 минут' : ' і на e-mail за 5 хвилин') : (ru ? 'Ключ на e-mail за 5 минут после оплаты' : 'Ключ на e-mail за 5 хвилин після оплати')); };
-    ch.addEventListener('change', chUpd);
+    // на телефоні кнопка чату не закриває поля, поки людина заповнює форму
+    form.addEventListener('focusin', function () { document.body.classList.add('co-typing'); });
+    form.addEventListener('focusout', function () { setTimeout(function () { if (!form.contains(document.activeElement)) document.body.classList.remove('co-typing'); }, 50); });
     // пошта введена - запам'ятовуємо кошик (лист, якщо не завершить)
     var draft = function () { if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.value)) post('/api/cart-draft', { email: form.email.value, name: form.name.value, items: cart(), lang: lang }).catch(function () {}); };
     form.email.addEventListener('change', function () { draft(); if (form.promo.value) drawCart(); });
@@ -136,7 +136,7 @@
       var src = {}; try { src = JSON.parse(localStorage.getItem('src')) || {}; } catch (x) {}
       var fd = new FormData(form);
       remember(fd.get('email'), fd.get('name'));
-      post('/api/checkout', { items: cart(), lang: lang, name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone'), channel: fd.get('channel'), promo: fd.get('promo'), pay: fd.get('pay'), comment: fd.get('comment'), utm: src.utm, gclid: src.gclid, landing: src.landing, referrer: src.referrer })
+      post('/api/checkout', { items: cart(), lang: lang, name: fd.get('name') || '', email: fd.get('email'), channel: 'email', promo: fd.get('promo'), pay: fd.get('pay'), comment: fd.get('comment'), utm: src.utm, gclid: src.gclid, landing: src.landing, referrer: src.referrer })
         .then(function (r) { localStorage.removeItem(KEY); fn('pay'); location.href = r.redirect; })
         .catch(function (x) { fn('err', (x && x.error) || 'net'); err.textContent = (x && x.error) || (ru ? 'Ошибка, попробуйте ещё раз' : 'Помилка, спробуйте ще раз'); err.hidden = false; btn.disabled = false; });
     });
