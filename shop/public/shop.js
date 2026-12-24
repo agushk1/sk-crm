@@ -9,7 +9,8 @@
   var g = function () { if (window.gtag) gtag.apply(null, arguments); };
   // власна воронка: крок, пристрій, чи з реклами; без особистих даних
   var fsid = (function () { try { var v = sessionStorage.getItem('fsid'); if (!v) { v = Math.random().toString(36).slice(2, 12); sessionStorage.setItem('fsid', v); } return v; } catch (e) { return ''; } })();
-  function fn(step, x) { try { var sr = JSON.parse(localStorage.getItem('src') || '{}'), b = JSON.stringify({ step: step, x: x || '', s: fsid, d: matchMedia('(max-width:768px)').matches ? 'm' : 'd', ad: !!(sr.gclid || (sr.utm && sr.utm.utm_medium === 'cpc') || /gclid|gbraid|wbraid/.test(location.search)) }); if (navigator.sendBeacon) navigator.sendBeacon('/api/fn', new Blob([b], { type: 'application/json' })); else fetch('/api/fn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b, keepalive: true }); } catch (e) {} }
+  function fn(step, x) { try { if (navigator.webdriver || localStorage.getItem('qa') === '1') return; // наші тести (Playwright, позначка qa) не йдуть у воронку
+ var sr = JSON.parse(localStorage.getItem('src') || '{}'), b = JSON.stringify({ step: step, x: x || '', s: fsid, d: matchMedia('(max-width:768px)').matches ? 'm' : 'd', ad: !!(sr.gclid || (sr.utm && sr.utm.utm_medium === 'cpc') || /gclid|gbraid|wbraid/.test(location.search)) }); if (navigator.sendBeacon) navigator.sendBeacon('/api/fn', new Blob([b], { type: 'application/json' })); else fetch('/api/fn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b, keepalive: true }); } catch (e) {} }
   window.SHOP_FN = fn;
   if (document.querySelector('.buy[data-sku]')) fn('pv', document.querySelector('.buy[data-sku]').getAttribute('data-sku'));
   // ремаркетинг як на Хорошопі: view_item з id = артикул (динамічний ремаркетинг Google Ads)
