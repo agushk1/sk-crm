@@ -276,7 +276,13 @@ module.exports = function (app, C) {
   const TR = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ye', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'yi', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'yu', я: 'ya', ы: 'y', э: 'e', ё: 'yo', ъ: '' };
   const tr = (s) => s.split('').map((c) => (TR[c] ?? c)).join('');
   // часті кириличні назви брендів
-  const ALIAS = { віндовс: 'windows', виндовс: 'windows', офіс: 'office', офис: 'office', ворд: 'word', ексель: 'excel', эксель: 'excel', есет: 'eset', нод: 'nod32', автокад: 'autocad', фотошоп: 'photoshop', канва: 'canva', нетфлікс: 'netflix', нетфликс: 'netflix', аваст: 'avast', касперський: 'kaspersky', касперский: 'kaspersky', ютуб: 'youtube', чатгпт: 'chatgpt', візіо: 'visio', визио: 'visio', енідеск: 'anydesk', энидеск: 'anydesk' };
+  const ALIAS = { віндовс: 'windows', виндовс: 'windows', офіс: 'office', офис: 'office', ворд: 'word', ексель: 'excel', эксель: 'excel', ексел: 'excel', паверпоінт: 'powerpoint', гемінай: 'gemini', гемини: 'gemini', джеміні: 'gemini', есет: 'eset', нод: 'nod32', автокад: 'autocad', фотошоп: 'photoshop', канва: 'canva', нетфлікс: 'netflix', нетфликс: 'netflix', аваст: 'avast', касперський: 'kaspersky', касперский: 'kaspersky', ютуб: 'youtube', чатгпт: 'chatgpt', візіо: 'visio', визио: 'visio', енідеск: 'anydesk', энидеск: 'anydesk' };
+  // синоніми (24.12, як блок «SK UX v1» на Хорошопі 16.12: ворд/excel -> Office, чатгпт -> ШІ-сервіси)
+  const AV = ['eset', 'nod32', 'avast premium', 'avast ultimate', 'avast pro', 'avast internet', 'avast one', 'avast mobile', 'security', 'mcafee', 'norton', 'bitdefender', 'malwarebytes', 'kaspersky', 'panda', 'trend micro', '360 total', 'antivirus', 'антивірус', 'антивирус'];
+  const AI = ['chatgpt', 'gemini', 'grok', 'perplexity', 'claude', 'elevenlabs', 'lovable', 'midjourney'];
+  // синонім - лише з початку слова (щоб «word» не знаходив 1Password)
+  const atWord = (hay, x) => { for (let i = hay.indexOf(x); i >= 0; i = hay.indexOf(x, i + 1)) if (i === 0 || !/[\p{L}\d]/u.test(hay[i - 1])) return true; return false; };
+  const SYN = { word: ['word', 'office'], excel: ['excel', 'office'], powerpoint: ['powerpoint', 'office'], outlook: ['outlook', 'office'], office: ['office', 'microsoft 365'], антивірус: AV, антивирус: AV, антивіруси: AV, антивирусы: AV, antivirus: AV, chatgpt: AI, gemini: AI, ші: AI, ии: AI, ai: AI };
   const norm = (s) => String(s || '').toLowerCase().replace(/[’'`ʼ]/g, '').replace(/ё/g, 'е');
   let idx = { at: 0, site: null, rows: [] };
   function index(site) {
@@ -292,14 +298,16 @@ module.exports = function (app, C) {
     if (!q) return [];
     const rows = index(site);
     const variants = [...new Set([q, swap(q, EN, UK), swap(q, EN, RU), swap(q, UK, EN), swap(q, RU, EN), tr(q)])];
-    let best = [];
+    let best = [], bestQ = '';
     for (const v of variants) {
       const words = v.split(/\s+/).filter(Boolean).map((w) => ALIAS[w] || w);
-      const found = rows.filter((r) => words.every((w) => r.hay.includes(w)));
-      if (found.length > best.length) best = found;
+      // слово збігається, якщо в назві є воно або будь-який його синонім (ворд -> Office, антивірус -> бренди)
+      const found = rows.filter((r) => words.every((w) => (SYN[w] ? SYN[w].some((x) => atWord(r.hay, x)) : r.hay.includes(w))));
+      if (found.length > best.length) { best = found; bestQ = words.join(' '); }
     }
-    // хіти й товари в наявності вище, коротші назви (точніший збіг) вище
-    return best.sort((a, b) => (b.in_stock - a.in_stock) || (b.hit - a.hit) || (a.name_uk.length - b.name_uk.length)).slice(0, limit);
+    // точна назва («windows 11 pro» -> сам Windows 11 Pro, не комплект) першою; далі в наявності, хіти, коротші назви
+    const head = (r) => (bestQ && norm(r.name_uk).startsWith(bestQ + ' ') ? 1 : 0);
+    return best.sort((a, b) => (b.in_stock - a.in_stock) || (head(b) - head(a)) || (b.hit - a.hit) || (a.name_uk.length - b.name_uk.length)).slice(0, limit);
   }
   C.search = search;
   app.get('/api/suggest', (req, res) => {
