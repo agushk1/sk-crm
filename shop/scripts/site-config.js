@@ -23,6 +23,16 @@ if (fs.existsSync(seed('home-seo'))) {
     if (u.changes) console.log('home seo', p);
   }
 }
+// Биті посилання зі статей (обхід 24.12, гілка Clarity): 302 на найближчий розділ/товар, uk і /ru/.
+// Лише якщо за адресою немає сторінки і переспрямування ще не задано (не перебиває ручні правки).
+if (fs.existsSync(seed('redirects'))) {
+  let k = 0;
+  const has = db.prepare('SELECT 1 FROM pages WHERE site=? AND path=?');
+  const ins = db.prepare('INSERT OR IGNORE INTO redirects(site,src,dst,code) VALUES(?,?,?,302)');
+  for (const [src, dst] of Object.entries(JSON.parse(fs.readFileSync(seed('redirects'), 'utf8'))))
+    for (const pre of ['', '/ru']) if (!has.get(id, pre + src)) k += ins.run(id, pre + src, pre + dst).changes;
+  if (k) console.log('redirects added', k);
+}
 // Мініатюри статей для списків і мобільні банери головної (окремі картинки на Хорошопі)
 if (fs.existsSync(seed('media-extra'))) {
   const mx = JSON.parse(fs.readFileSync(seed('media-extra'), 'utf8'));
