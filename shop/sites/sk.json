@@ -115,24 +115,6 @@
    "ru": "Антивирусы и защита",
    "children": [
     {
-     "path": "/eset/",
-     "uk": "ESET",
-     "ru": "ESET",
-     "img": "/content/images/2/110x110l80nn0/59165541757583.jpg"
-    },
-    {
-     "path": "/avast/",
-     "uk": "Avast",
-     "ru": "Avast",
-     "img": "/content/images/3/110x110l80nn0/23712662399440.jpg"
-    },
-    {
-     "path": "/mcafee/",
-     "uk": "McAfee",
-     "ru": "McAfee",
-     "img": "/content/images/4/110x110l80nn0/32912881882461.jpg"
-    },
-    {
      "path": "/inshi-antyvirusy/",
      "uk": "Інші антивіруси",
      "ru": "Другие антивирусы",
@@ -147,22 +129,6 @@
    ],
    "icon": "🛡",
    "img": "/content/images/7/110x110l80nn0/76228778629226.jpg",
-   "front": true
-  },
-  {
-   "path": "/vpn/",
-   "uk": "VPN",
-   "ru": "VPN",
-   "children": [
-    {
-     "path": "/vpn/",
-     "uk": "VPN-сервіси",
-     "ru": "VPN-сервисы",
-     "img": "/content/images/19/110x110l80nn0/77918256558335.jpg"
-    }
-   ],
-   "icon": "🌐",
-   "img": "/content/images/38/110x110l80nn0/74975889536279.jpg",
    "front": true
   },
   {
@@ -181,12 +147,6 @@
      "uk": "Netflix",
      "ru": "Netflix",
      "img": "/content/images/43/110x110l80nn0/57844132813737.jpg"
-    },
-    {
-     "path": "/disney/",
-     "uk": "Disney+",
-     "ru": "Disney+",
-     "img": "/content/images/44/110x110l80nn0/38151027306819.jpg"
     },
     {
      "path": "/hbo-max/",
@@ -260,12 +220,6 @@
    "uk": "Утиліти",
    "ru": "Утилиты",
    "children": [
-    {
-     "path": "/viddalenyi-dostup/",
-     "uk": "Віддалений доступ",
-     "ru": "Удалённый доступ",
-     "img": "/content/images/39/110x110l80nn0/29734274398691.jpg"
-    },
     {
      "path": "/ochyshchennia-ta-optymizatsiia/",
      "uk": "Очищення та оптимізація ПК",
@@ -504,7 +458,7 @@
    "win10pro"
   ],
   "default": [
-   "esetessential",
+   "m365personal",
    "win11pro",
    "office2024proplus"
   ]
