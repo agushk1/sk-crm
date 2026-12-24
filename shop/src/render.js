@@ -70,7 +70,7 @@ ${Object.entries(og).map(([k, v]) => `<meta property="${esc(k)}" content="${esc(
 <link rel="icon" href="${esc(cfg.favicon || '/assets/favicon.ico')}">
 <link rel="apple-touch-icon" href="${esc(cfg.icon192 || cfg.favicon || '/assets/favicon.ico')}">
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${esc((cfg.theme && cfg.theme.brand) || '#534ab7')}">
-${page.type === 'home' ? [].concat(orgLd(site, page)).map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('') : ''}
+${page.type === 'home' ? (site.id === 'sk' ? [].concat(orgLd(site, page)) : [orgLd(site, page)]).map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('') : ''}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/static/shop.css?v=${site.v}">
 ${cfg.theme ? `<style>:root{${Object.entries(cfg.theme).map(([k, v]) => `--${k}:${v}`).join(';')}}</style>` : ''}
@@ -262,7 +262,7 @@ ${rating ? `<div itemprop="aggregateRating" itemscope itemtype="https://schema.o
 <div class="product-grid">
 <div class="pcol pcol-l">
 <section class="gallery">${stickers(st, lang)}${imgs[0] ? `<img itemprop="image" src="${esc(imgs[0])}" alt="${esc(page.h1)}" width="476" height="476" fetchpriority="high" decoding="async">` : ''}</section>
-<section class="grp pdesc"><h2 class="grp-h">${L.description}</h2><div class="text" itemprop="description">${descLinks(page.body_html || '', ru)}</div><button type="button" class="more p-desc-more" data-expand>${ru ? 'Читать полностью' : 'Читати повністю'}</button></section>
+<section class="grp pdesc"><h2 class="grp-h">${L.description}</h2><div class="text" itemprop="description">${site.id === 'sk' ? descLinks(page.body_html || '', ru) : (page.body_html || '')}</div><button type="button" class="more p-desc-more" data-expand>${ru ? 'Читать полностью' : 'Читати повністю'}</button></section>
 </div>
 <div class="pcol pcol-r">
 <section class="grp buy" data-sku="${esc(prod.sku)}">
@@ -428,16 +428,26 @@ function cartPage(site, page) {
   return head(site, { ...page, robots: 'noindex, nofollow' }) + header(site, page) + `
 <section class="box co"><h1>${L.checkout}</h1>
 <div class="co-grid"><div class="co-cart"><div id="cart" data-empty="${esc(L.empty)}"></div><div id="cart-x"></div></div>
-<form id="checkout" class="checkout" hidden>
+<form id="checkout" class="checkout${site.id === 'sk' ? ' co-short' : ''}" hidden>
 <div class="co-h" data-auto="${ru ? '⚡ На e-mail сразу после оплаты, обычно 1-5 минут' : '⚡ На e-mail одразу після оплати, зазвичай 1-5 хвилин'}" data-man="${ru ? 'Выдача вручную: 15-60 минут после оплаты, ночью - утром. Сообщим на почту.' : 'Видача вручну: 15-60 хвилин після оплати, уночі - зранку. Повідомимо на пошту.'}" data-mix="${ru ? 'Часть заказа выдаём вручную: 15-60 минут после оплаты, ночью - утром.' : 'Частину замовлення видаємо вручну: 15-60 хвилин після оплати, уночі - зранку.'}">⚡ ${ru ? 'На e-mail сразу после оплаты' : 'На e-mail одразу після оплати'}</div>
-<label>E-mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="you@gmail.com"></label>
+${site.id === 'sk' ? `<label>E-mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="you@gmail.com"></label>
 <details class="co-promo"><summary>${ru ? 'Есть промокод?' : 'Є промокод?'}</summary><input name="promo" autocomplete="off" aria-label="promo"></details>
 <fieldset class="pay"><legend>${ru ? 'Оплата' : 'Оплата'}</legend>
 <label class="pay-o"><input type="radio" name="pay" value="mono" checked><span><b>${ru ? 'Картой онлайн' : 'Карткою онлайн'}</b><small>Apple Pay, Google Pay, Visa, Mastercard</small></span><i class="pay-l"><img src="/static/pay/applepay.svg" alt="Apple Pay" width="38" height="24"><img src="/static/pay/googlepay.svg" alt="Google Pay" width="38" height="24"><img src="/static/pay/visa.svg" alt="Visa" width="38" height="24"><img src="/static/pay/mc.svg" alt="Mastercard" width="38" height="24"></i></label>
 <label class="pay-o"><input type="radio" name="pay" value="fop"><span><b>${ru ? 'Переводом на счёт ФОП' : 'Переказом на рахунок ФОП'}</b><small>${ru ? 'Реквизиты - после оформления' : 'Реквізити - після оформлення'}</small></span></label></fieldset>
 <button class="btn btn-lg" type="submit">${L.order}</button><p class="err" hidden></p>
 <details class="co-com"><summary>${ru ? 'Имя и комментарий (необязательно)' : "Ім'я та коментар (необов'язково)"}</summary><input name="name" autocomplete="name" aria-label="${ru ? 'Имя' : "Ім'я"}" placeholder="${ru ? 'Имя' : "Ім'я"}"><textarea name="comment" rows="2" aria-label="comment" placeholder="${ru ? 'Комментарий к заказу' : 'Коментар до замовлення'}"></textarea></details>
-<p class="co-note">${ic('shield')}${ru ? 'Гарантия активации 100%. Работаем и во время блэкаутов: ключ придёт автоматически.' : 'Гарантія активації 100%. Працюємо й під час блекаутів: ключ надійде автоматично.'}</p>
+` : `<label>E-mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="you@gmail.com"></label>
+<label>${ru ? 'Имя' : "Ім'я"}<input name="name" required autocomplete="name"></label>
+<label>${ru ? 'Куда ещё отправить ключ' : 'Куди ще надіслати ключ'}<span class="sel"><select name="channel"><option value="email">${ru ? 'Только на e-mail' : 'Лише на e-mail'}</option><option value="telegram">Telegram</option><option value="viber">Viber</option><option value="whatsapp">WhatsApp</option></select>${ic('down')}</span></label>
+<label class="co-phone">${ru ? 'Телефон' : 'Телефон'}<input name="phone" type="tel" autocomplete="tel" placeholder="${ru ? 'Можно не указывать' : 'Можна не вказувати'}"></label>
+<details class="co-promo"><summary>${ru ? 'Есть промокод?' : 'Є промокод?'}</summary><input name="promo" autocomplete="off" aria-label="promo"></details>
+<fieldset class="pay"><legend>${ru ? 'Оплата' : 'Оплата'}</legend>
+<label class="pay-o"><input type="radio" name="pay" value="mono" checked><span><b>${ru ? 'Картой онлайн' : 'Карткою онлайн'}</b><small>Apple Pay, Google Pay, Visa, Mastercard</small></span><i class="pay-l"><img src="/static/pay/applepay.svg" alt="Apple Pay" width="38" height="24"><img src="/static/pay/googlepay.svg" alt="Google Pay" width="38" height="24"><img src="/static/pay/visa.svg" alt="Visa" width="38" height="24"><img src="/static/pay/mc.svg" alt="Mastercard" width="38" height="24"></i></label>
+<label class="pay-o"><input type="radio" name="pay" value="fop"><span><b>${ru ? 'Переводом на счёт ФОП' : 'Переказом на рахунок ФОП'}</b><small>${ru ? 'Реквизиты - после оформления' : 'Реквізити - після оформлення'}</small></span></label></fieldset>
+<details class="co-com"><summary>${ru ? 'Добавить комментарий' : 'Додати коментар'}</summary><textarea name="comment" rows="2" aria-label="comment"></textarea></details>
+<button class="btn btn-lg" type="submit">${L.order}</button><p class="err" hidden></p>
+`}<p class="co-note">${ic('shield')}${ru ? 'Гарантия активации 100%. Работаем и во время блэкаутов: ключ придёт автоматически.' : 'Гарантія активації 100%. Працюємо й під час блекаутів: ключ надійде автоматично.'}</p>
 </form></div></section>` + footer(site, page);
 }
 
