@@ -100,6 +100,8 @@ function linkOrders(cl, rows) {
       ON CONFLICT(shop,number) DO UPDATE SET client_id=excluded.client_id, product=excluded.product, amount=excluded.amount, status=excluded.status, raw=excluded.raw`)
       .run(cl.id, String(v[0] || 'SK'), String(v[1]), products || String(v[7] || ''), Number(v[10]) || null, status, v[4] || null, v[5] ? String(v[5]) : null, v[3] || null, dt(v[2]), JSON.stringify(v.slice(0, 12)));
   }
+  // Пошту/телефон беремо із замовлень лише якщо всі знайдені рядки одного покупця (інакше це, напр., чат постачальника з чужими номерами)
+  if (new Set(rows.map(r => String(r.v[4] || '').trim().toLowerCase()).filter(Boolean)).size !== 1) { hub.bus.emit('update', {}); return; }
   const o = rows[rows.length - 1].v;
   if (!cl.email && o[4]) db.prepare('UPDATE clients SET email=? WHERE id=?').run(hub.normEmail(o[4]), cl.id);
   if (!cl.phone && o[5]) db.prepare('UPDATE clients SET phone=? WHERE id=?').run(hub.normPhone(String(o[5])), cl.id);
