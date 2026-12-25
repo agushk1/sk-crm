@@ -77,7 +77,7 @@ async function loadCard(cid){const c=await api('/api/clients/'+cid);const f=c.fi
  <button style="margin-top:6px" onclick="addField()">+ поле</button>
  <label>Нотатки</label><textarea id="c_notes" rows="4">${esc(c.notes)}</textarea>
  <button class="p" style="margin-top:8px;width:100%" onclick="saveCard(${c.id})">Зберегти</button>
- <h4>Замовлення (${c.orders.length})</h4>${c.orders.map(o=>`<div class="ord"><b>${esc(o.shop)} №${esc(o.number)}</b> · ${esc(o.status||'')}<br>${esc(o.product||'')} ${o.amount!=null?'· '+o.amount+' грн':''}<br><small>${tm(o.created_at)}</small></div>`).join('')||'<small>Ще немає</small>'}
+ <h4>Покупки (${c.orders.length})</h4><div style="font-size:12px;color:#374151;margin-bottom:4px">${esc(c.purchases||'')}</div>${c.orders.map(o=>`<div class="ord"><b>${esc(o.shop)} №${esc(o.number)}</b> · ${esc(o.status||'')}<br>${esc(o.product||'')} ${o.amount!=null?'· '+o.amount+' грн':''}<br><small>${tm(o.created_at)}</small></div>`).join('')||'<small>Ще немає</small>'}
  <h4>Канали</h4>${c.conversations.map(v=>`<div><a href="#c${v.id}" onclick="openConv(${v.id})">${LBL[v.channel]} · ${esc(v.title)}</a></div>`).join('')}
  <label>Об'єднати цей чат з клієнтом # (якщо той самий)</label><div style="display:flex;gap:4px"><input id="c_link" placeholder="номер клієнта"><button onclick="link()">OK</button></div>`;}
 function addField(){const k=prompt('Назва поля (напр. «Дата закінчення M365», «Компанія»)');if(k)$('#cf').insertAdjacentHTML('beforeend',`<label>${esc(k)}</label><input data-k="${esc(k)}">`)}

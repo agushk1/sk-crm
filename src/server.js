@@ -89,6 +89,7 @@ app.get('/api/agent/conv/:id', agentKey, (req, res) => {
   const c = db.prepare('SELECT * FROM conversations WHERE id=?').get(req.params.id); if (!c) return res.sendStatus(404);
   const cl = c.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(c.client_id) : null;
   res.json({ conv: c, client: cl, orders: cl ? db.prepare('SELECT * FROM orders WHERE client_id=? ORDER BY created_at DESC').all(cl.id) : [],
+    purchases: cl ? require('./clients').purchases(cl.id) : '', channels: cl ? db.prepare('SELECT id,channel,title,last_in_at,last_out_at FROM conversations WHERE client_id=? AND id<>?').all(cl.id, c.id) : [],
     messages: db.prepare('SELECT direction,text,ts,author,meta FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT ?').all(c.id, Number(req.query.limit || 40)).reverse() });
 });
 app.get('/api/agent/search', agentKey, (req, res) => {
@@ -173,6 +174,13 @@ app.post('/api/agent/transcribe/:msgId', agentKey, (req, res) => { // розши
   if (!m || !files.length) return res.status(404).json({ error: 'немає файлів' });
   require('./transcribe').enqueue(m.id, files); res.json({ ok: true, queued: files.filter(f => require('./transcribe').AUDIO.test(f)).length });
 });
+// Старі замовлення (з фінансів, до власних сайтів): лише додати відсутні, нічого не перезаписувати
+app.post('/api/agent/orders/import', agentKey, (req, res) => {
+  const ins = db.prepare(`INSERT OR IGNORE INTO orders (shop,number,product,amount,status,created_at,source) VALUES (?,?,?,?,?,?,'finance')`);
+  let n = 0; db.transaction(() => { for (const o of req.body || []) n += ins.run(String(o.shop).toUpperCase(), String(o.number), o.product || null, o.amount ?? null, o.status || null, o.created_at || null).changes; })();
+  res.json({ ok: true, added: n });
+});
+app.post('/api/agent/merge', agentKey, (req, res) => { require('./clients').merge(+req.body.keep, +req.body.drop); hub.bus.emit('update', {}); res.json({ ok: true }); });
 app.post('/api/agent/done/:id', agentKey, (req, res) => { // «Відповів в іншому місці» - прибрати з «Без відповіді»
   const r = db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0),?), unread=0, alerted_at=NULL WHERE id=?').run(Date.now(), req.params.id);
   db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(req.params.id);
@@ -347,6 +355,7 @@ app.get('/api/clients/:id', (req, res) => {
   c.fields = JSON.parse(c.fields || '{}');
   c.orders = db.prepare('SELECT * FROM orders WHERE client_id=? ORDER BY created_at DESC').all(c.id);
   c.conversations = db.prepare('SELECT id,channel,title FROM conversations WHERE client_id=?').all(c.id);
+  c.purchases = require('./clients').purchases(c.id);
   res.json(c);
 });
 app.put('/api/clients/:id', (req, res) => {
@@ -408,6 +417,8 @@ app.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`CRM на п
     Promise.resolve().then(() => require(f)()).catch(e => console.error(`[${n}] помилка запуску:`, e.message));
   }
   require('./alerts').start();
+  try { console.log('[clients] дублікатів зведено:', require('./clients').dedupe()); } catch (e) { console.error('[clients]', e.message); }
+  require('./clients').startEnrich();
   require('./crmbot').start();
   require('./assistant').start();
 })();

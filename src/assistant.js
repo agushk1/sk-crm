@@ -21,7 +21,7 @@ function knowledge() {
 function context(convId) {
   const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
   const cl = conv.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(conv.client_id) : null;
-  const orders = cl ? db.prepare('SELECT shop,number,product,amount,status,created_at FROM orders WHERE client_id=? ORDER BY created_at DESC LIMIT 10').all(cl.id) : [];
+  const orders = cl ? db.prepare('SELECT shop,number,product,amount,status,created_at FROM orders WHERE client_id=? ORDER BY created_at DESC LIMIT 15').all(cl.id) : [];
   const msgs = db.prepare('SELECT direction,text,ts FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 30').all(convId).reverse();
   return { conv, cl, orders, msgs };
 }
@@ -103,6 +103,7 @@ function linkOrders(cl, rows) {
   const o = rows[rows.length - 1].v;
   if (!cl.email && o[4]) db.prepare('UPDATE clients SET email=? WHERE id=?').run(hub.normEmail(o[4]), cl.id);
   if (!cl.phone && o[5]) db.prepare('UPDATE clients SET phone=? WHERE id=?').run(hub.normPhone(String(o[5])), cl.id);
+  require('./clients').dedupe(cl.id); // та сама пошта/телефон у іншому каналі - одна картка
   hub.bus.emit('update', {});
 }
 
@@ -124,11 +125,12 @@ async function autoSend(conv, text, finished) {
 async function draft(convId, opt = {}) {
   const { conv, cl, orders, msgs } = context(convId);
   if (!opt.dry && (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored)) return;
-  const card = cl ? `Клієнт: ${cl.name || '-'}, тел. ${cl.phone || '-'}, пошта ${cl.email || '-'}, статус «${cl.status}». Нотатки: ${cl.notes || '-'}. Поля: ${cl.fields}` : 'Клієнт невідомий';
+  const card = cl ? `${require('./clients').purchases(cl.id)}. Клієнт: ${cl.name || '-'}, тел. ${cl.phone || '-'}, пошта ${cl.email || '-'}, статус «${cl.status}». Нотатки: ${cl.notes || '-'}. Поля: ${cl.fields}` : 'Клієнт невідомий';
   const ids = [...new Set(msgs.map(m => [...[...(m.text || '').matchAll(/(?:№|#|Замовлення|замовлення|заказ)\s*[#№]?\s*(\d{3,6})/g)].map(x => x[1]), ...(/^\s*(\d{4,5})\s*$/.exec(m.text || '') || []).slice(1)]).flat())].slice(-5);
   const mailIds = msgs.map(m => (m.text || '').match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || []).flat();
   const rows = opt.rows || await sheetRows([...new Set([...ids, ...(opt.ids || [])])], opt.email || (cl && cl.email) || mailIds[mailIds.length - 1], (cl && cl.phone) || opt.phone);
   if (!opt.dry) linkOrders(cl, rows);
+  if (!opt.dry && cl) for (const n of ids) { const o = db.prepare('SELECT id FROM orders WHERE number=? AND client_id IS NULL').all(String(n)); if (o.length === 1) db.prepare('UPDATE orders SET client_id=? WHERE id=?').run(cl.id, o[0].id); }
   const sheet = rows.map(rowLine);
   const files = db.prepare(`SELECT meta FROM messages WHERE conv_id=? AND direction='in' AND meta LIKE '%files%' ORDER BY ts DESC LIMIT 6`).all(convId)
     .flatMap(m => { try { return JSON.parse(m.meta).files || []; } catch { return []; } }).filter(f => fs.existsSync(f) && /\.(png|jpe?g|gif|webp|pdf)$/i.test(f)).slice(0, 4);
@@ -204,4 +206,4 @@ function start() {
 // Текст чернетки без примітки для Вадима
 const clientPart = t => t.split(/\n*ДЛЯ ВАДИМА:/)[0].trim();
 const status = () => ({ mode });
-module.exports = { start, draft, clientPart, status, sheetOrders, sheetRows };
+module.exports = { start, draft, clientPart, status, sheetOrders, sheetRows, linkOrders };

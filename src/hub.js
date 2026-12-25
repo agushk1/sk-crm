@@ -30,8 +30,11 @@ function findOrCreateClient(channel, who) {
   if (who.name && !c.name) upd.name = who.name;
   if (Object.keys(upd).length) {
     const sets = Object.keys(upd).map(k => `${k}=@${k}`).join(',');
-    db.prepare(`UPDATE clients SET ${sets}, updated_at=@t WHERE id=@id`).run({ ...upd, t: now(), id: c.id });
+    try { db.prepare(`UPDATE clients SET ${sets}, updated_at=@t WHERE id=@id`).run({ ...upd, t: now(), id: c.id }); } catch (e) { console.error('[clients]', e.message); }
+    if (upd.phone || upd.email) require('./clients').dedupe(c.id);
   }
+  const cur = db.prepare('SELECT id FROM clients WHERE id=?').get(c.id);
+  if (!cur) { const k = (upd.phone && db.prepare('SELECT id FROM clients WHERE phone=?').get(upd.phone)) || (upd.email && db.prepare('SELECT id FROM clients WHERE email=?').get(upd.email)); if (k) return k.id; }
   return c.id;
 }
 

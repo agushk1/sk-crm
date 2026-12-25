@@ -37,7 +37,9 @@ function head(convId) {
   const lastIn = raw.split(/\n[^\n]*\d{4}[^\n]*(?:Від|від|От|от|From|from|пише|писал|wrote)[^\n]*/)[0]
     .replace(/^Тема:[^\n]*\n?/, '').replace(/\b([A-Z0-9]{5}-){4}[A-Z0-9]{5}\b/g, '[ключ]').trim() || '(лише вкладення або цитата)';
   const url = cfg.get('PUBLIC_URL') ? `\n${cfg.get('PUBLIC_URL')}/#c${convId}` : '';
-  return `${LABEL[c.channel]} · ${c.client_name || c.title}${url}\nКлієнт написав: «${lastIn.slice(0, 400)}»`;
+  const other = c.client_id ? db.prepare('SELECT channel, title FROM conversations WHERE client_id=? AND id<>?').all(c.client_id, convId) : [];
+  const info = [c.client_id ? require('./clients').purchases(c.client_id) : '', other.length ? 'Також пише: ' + other.map(o => `${LABEL[o.channel] || o.channel} ${o.title}`).join(', ') : ''].filter(Boolean).join('\n');
+  return `${LABEL[c.channel]} · ${c.client_name || c.title}${url}${info ? '\n' + info : ''}\nКлієнт написав: «${lastIn.slice(0, 400)}»`;
 }
 
 async function offerDraft(draftId) {
