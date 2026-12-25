@@ -124,15 +124,18 @@ async function autoSend(conv, text, finished) {
   if (msg) await bot.notify(`🤖 ${bot.head(conv.id)}\n\n${msg}`);
 }
 
+// Номери замовлень у тексті: «№2886», «Замовлення N2886», «заказ #3101», «order 3101» або просто «3062»
+const orderIds = t => [...[...String(t || '').matchAll(/(?:№|#|замовлення|заказ|order)\s*(?:[#№]|no\.?|n)?\s*(\d{3,6})/gi)].map(x => x[1]), ...(/^\s*№?\s*(\d{4,5})\s*$/.exec(t || '') || []).slice(1)];
+function linkFinance(cl, ids) { if (cl) for (const n of ids) { const o = db.prepare('SELECT id FROM orders WHERE number=? AND client_id IS NULL').all(String(n)); if (o.length === 1) db.prepare('UPDATE orders SET client_id=? WHERE id=?').run(cl.id, o[0].id); } }
 async function draft(convId, opt = {}) {
   const { conv, cl, orders, msgs } = context(convId);
   if (!opt.dry && (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored)) return;
   const card = cl ? `${require('./clients').purchases(cl.id)}. Клієнт: ${cl.name || '-'}, тел. ${cl.phone || '-'}, пошта ${cl.email || '-'}, статус «${cl.status}». Нотатки: ${cl.notes || '-'}. Поля: ${cl.fields}` : 'Клієнт невідомий';
-  const ids = [...new Set(msgs.map(m => [...[...(m.text || '').matchAll(/(?:№|#|Замовлення|замовлення|заказ)\s*[#№]?\s*(\d{3,6})/g)].map(x => x[1]), ...(/^\s*(\d{4,5})\s*$/.exec(m.text || '') || []).slice(1)]).flat())].slice(-5);
+  const ids = [...new Set(msgs.map(m => orderIds(m.text)).flat())].slice(-5);
   const mailIds = msgs.map(m => (m.text || '').match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || []).flat();
   const rows = opt.rows || await sheetRows([...new Set([...ids, ...(opt.ids || [])])], opt.email || (cl && cl.email) || mailIds[mailIds.length - 1], (cl && cl.phone) || opt.phone);
   if (!opt.dry) linkOrders(cl, rows);
-  if (!opt.dry && cl) for (const n of ids) { const o = db.prepare('SELECT id FROM orders WHERE number=? AND client_id IS NULL').all(String(n)); if (o.length === 1) db.prepare('UPDATE orders SET client_id=? WHERE id=?').run(cl.id, o[0].id); }
+  if (!opt.dry) linkFinance(cl, ids);
   const sheet = rows.map(rowLine);
   const files = db.prepare(`SELECT meta FROM messages WHERE conv_id=? AND direction='in' AND meta LIKE '%files%' ORDER BY ts DESC LIMIT 6`).all(convId)
     .flatMap(m => { try { return JSON.parse(m.meta).files || []; } catch { return []; } }).filter(f => fs.existsSync(f) && /\.(png|jpe?g|gif|webp|pdf)$/i.test(f)).slice(0, 4);
@@ -208,4 +211,4 @@ function start() {
 // Текст чернетки без примітки для Вадима
 const clientPart = t => t.split(/\n*ДЛЯ ВАДИМА:/)[0].trim();
 const status = () => ({ mode });
-module.exports = { start, draft, clientPart, status, sheetOrders, sheetRows, linkOrders };
+module.exports = { start, draft, clientPart, status, sheetOrders, sheetRows, linkOrders, orderIds, linkFinance };

@@ -180,6 +180,8 @@ app.post('/api/agent/orders/import', agentKey, (req, res) => {
   let n = 0; db.transaction(() => { for (const o of req.body || []) n += ins.run(String(o.shop).toUpperCase(), String(o.number), o.product || null, o.amount ?? null, o.status || null, o.created_at || null).changes; })();
   res.json({ ok: true, added: n });
 });
+app.post('/api/agent/enrich/:clientId', agentKey, async (req, res) => { const c = db.prepare('SELECT * FROM clients WHERE id=?').get(req.params.clientId); if (!c) return res.sendStatus(404);
+  try { res.json({ ok: true, rows: await require('./clients').enrich(c), purchases: require('./clients').purchases(c.id) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.post('/api/agent/merge', agentKey, (req, res) => { require('./clients').merge(+req.body.keep, +req.body.drop); hub.bus.emit('update', {}); res.json({ ok: true }); });
 app.post('/api/agent/done/:id', agentKey, (req, res) => { // «Відповів в іншому місці» - прибрати з «Без відповіді»
   const r = db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0),?), unread=0, alerted_at=NULL WHERE id=?').run(Date.now(), req.params.id);

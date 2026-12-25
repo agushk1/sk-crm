@@ -47,18 +47,24 @@ function purchases(clientId) {
 }
 
 // Фоново: раз на 2 хв одна картка з поштою (активна за 90 днів, не перевірена добу) - усі її замовлення з таблиці бота
+async function enrich(c) {
+  db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('enrich:' + c.id, String(Date.now()));
+  const a = require('./assistant');
+  const ids = [...new Set(db.prepare(`SELECT m.text FROM messages m JOIN conversations v ON v.id=m.conv_id WHERE v.client_id=? AND m.direction='in' ORDER BY m.ts DESC LIMIT 200`).all(c.id).map(m => a.orderIds(m.text)).flat())].slice(0, 6);
+  if (!c.email && !ids.length) return 0;
+  a.linkFinance(c, ids);
+  const rows = await a.sheetRows(ids, c.email, c.phone);
+  if (rows.length) a.linkOrders(c, rows);
+  return rows.length;
+}
 function startEnrich() {
   setInterval(async () => {
     try {
-      const c = db.prepare(`SELECT cl.* FROM clients cl WHERE cl.email IS NOT NULL AND cl.updated_at > ?
+      const c = db.prepare(`SELECT cl.* FROM clients cl WHERE EXISTS (SELECT 1 FROM conversations v WHERE v.client_id=cl.id AND v.ignored=0 AND v.last_in_at > ?)
         AND NOT EXISTS (SELECT 1 FROM settings s WHERE s.key='enrich:'||cl.id AND CAST(s.value AS INTEGER) > ?) ORDER BY cl.updated_at DESC LIMIT 1`)
         .get(Date.now() - 90 * 864e5, Date.now() - 864e5);
-      if (!c) return;
-      db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('enrich:' + c.id, String(Date.now()));
-      const a = require('./assistant');
-      const rows = await a.sheetRows([], c.email, c.phone);
-      if (rows.length) a.linkOrders(c, rows);
+      if (c) await enrich(c);
     } catch (e) { console.error('[clients] enrich', e.message); }
-  }, 120e3);
+  }, 60e3);
 }
-module.exports = { merge, dedupe, purchases, startEnrich };
+module.exports = { merge, dedupe, purchases, startEnrich, enrich };
