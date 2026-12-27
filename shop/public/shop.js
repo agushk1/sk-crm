@@ -140,6 +140,17 @@
     form.promo.addEventListener('change', drawCart);
     var fs0 = 0; form.addEventListener('focusin', function () { if (!fs0) { fs0 = 1; fn('fs'); } });
     form.addEventListener('invalid', function (e) { fn('inv', e.target.name + ':' + (e.target.validity.valueMissing ? 'empty' : e.target.validity.typeMismatch ? 'type' : 'bad')); }, true);
+    // SK: порожня або хибна пошта - помітний червоний напис під полем і курсор у полі (Вадим 27.12 «Ок»), замість маленької підказки браузера
+    if (S.site === 'sk') {
+      var em = form.email, emErr = document.createElement('p'); emErr.className = 'f-err'; emErr.hidden = true; em.parentNode.insertAdjacentElement('afterend', emErr);
+      em.addEventListener('invalid', function (e) {
+        e.preventDefault();
+        emErr.textContent = em.validity.valueMissing ? (ru ? 'Укажите e-mail - на него придёт ключ' : 'Вкажіть e-mail - на нього прийде ключ') : (ru ? 'Проверьте e-mail, например name@gmail.com' : 'Перевірте e-mail, наприклад name@gmail.com');
+        emErr.hidden = false; em.classList.add('f-bad');
+        em.scrollIntoView({ block: 'center', behavior: 'smooth' }); em.focus({ preventScroll: true });
+      });
+      em.addEventListener('input', function () { if (!emErr.hidden && em.checkValidity()) { emErr.hidden = true; em.classList.remove('f-bad'); } });
+    }
     form.querySelector('button[type=submit]').addEventListener('click', function () { fn('sub'); });
     form.addEventListener('submit', function (e) {
       e.preventDefault();

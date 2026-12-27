@@ -475,3 +475,5 @@ a:hover>.circ{border-color:#3a3691}
  .co:has(.co-short) .co-h{font-size:13px;padding:7px 12px}
  body.co-typing:has(.co-short) .chat{display:none}
 }
+
+.f-err{color:var(--red);font-size:15px;font-weight:600;margin:-6px 0 10px}.checkout input.f-bad{border-color:var(--red);box-shadow:0 0 0 2px rgba(229,56,59,.15)}
