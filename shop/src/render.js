@@ -434,7 +434,7 @@ ${site.id === 'sk' ? `<label>E-mail<input name="email" type="email" required aut
 <details class="co-promo"><summary>${ru ? 'Есть промокод?' : 'Є промокод?'}</summary><input name="promo" autocomplete="off" aria-label="promo"></details>
 <fieldset class="pay"><legend>${ru ? 'Оплата' : 'Оплата'}</legend>
 <label class="pay-o"><input type="radio" name="pay" value="mono" checked><span><b>${ru ? 'Картой онлайн' : 'Карткою онлайн'}</b><small>Apple Pay, Google Pay, Visa, Mastercard</small></span><i class="pay-l"><img src="/static/pay/applepay.svg" alt="Apple Pay" width="38" height="24"><img src="/static/pay/googlepay.svg" alt="Google Pay" width="38" height="24"><img src="/static/pay/visa.svg" alt="Visa" width="38" height="24"><img src="/static/pay/mc.svg" alt="Mastercard" width="38" height="24"></i></label>
-<label class="pay-o"><input type="radio" name="pay" value="fop"><span><b>${ru ? 'Переводом на счёт ФОП' : 'Переказом на рахунок ФОП'}</b><small>${ru ? 'Реквизиты - после оформления' : 'Реквізити - після оформлення'}</small></span></label></fieldset>
+<label class="pay-o"><input type="radio" name="pay" value="fop"><span><b>${ru ? 'Переводом на карту ФОП' : 'Переказом на картку ФОП'}</b><small>${ru ? 'С любого банка · реквизиты сразу после оформления' : 'З будь-якого банку · реквізити одразу після оформлення'}</small></span></label></fieldset>
 <button class="btn btn-lg" type="submit">${L.order}</button><p class="err" hidden></p>
 <details class="co-com"><summary>${ru ? 'Имя и комментарий (необязательно)' : "Ім'я та коментар (необов'язково)"}</summary><input name="name" autocomplete="name" aria-label="${ru ? 'Имя' : "Ім'я"}" placeholder="${ru ? 'Имя' : "Ім'я"}"><textarea name="comment" rows="2" aria-label="comment" placeholder="${ru ? 'Комментарий к заказу' : 'Коментар до замовлення'}"></textarea></details>
 ` : `<label>E-mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="you@gmail.com"></label>
@@ -444,7 +444,7 @@ ${site.id === 'sk' ? `<label>E-mail<input name="email" type="email" required aut
 <details class="co-promo"><summary>${ru ? 'Есть промокод?' : 'Є промокод?'}</summary><input name="promo" autocomplete="off" aria-label="promo"></details>
 <fieldset class="pay"><legend>${ru ? 'Оплата' : 'Оплата'}</legend>
 <label class="pay-o"><input type="radio" name="pay" value="mono" checked><span><b>${ru ? 'Картой онлайн' : 'Карткою онлайн'}</b><small>Apple Pay, Google Pay, Visa, Mastercard</small></span><i class="pay-l"><img src="/static/pay/applepay.svg" alt="Apple Pay" width="38" height="24"><img src="/static/pay/googlepay.svg" alt="Google Pay" width="38" height="24"><img src="/static/pay/visa.svg" alt="Visa" width="38" height="24"><img src="/static/pay/mc.svg" alt="Mastercard" width="38" height="24"></i></label>
-<label class="pay-o"><input type="radio" name="pay" value="fop"><span><b>${ru ? 'Переводом на счёт ФОП' : 'Переказом на рахунок ФОП'}</b><small>${ru ? 'Реквизиты - после оформления' : 'Реквізити - після оформлення'}</small></span></label></fieldset>
+<label class="pay-o"><input type="radio" name="pay" value="fop"><span><b>${ru ? 'Переводом на карту ФОП' : 'Переказом на картку ФОП'}</b><small>${ru ? 'С любого банка · реквизиты сразу после оформления' : 'З будь-якого банку · реквізити одразу після оформлення'}</small></span></label></fieldset>
 <details class="co-com"><summary>${ru ? 'Добавить комментарий' : 'Додати коментар'}</summary><textarea name="comment" rows="2" aria-label="comment"></textarea></details>
 <button class="btn btn-lg" type="submit">${L.order}</button><p class="err" hidden></p>
 `}<p class="co-note">${ic('shield')}${ru ? 'Гарантия активации 100%. Работаем и во время блэкаутов: ключ придёт автоматически.' : 'Гарантія активації 100%. Працюємо й під час блекаутів: ключ надійде автоматично.'}</p>
@@ -452,6 +452,21 @@ ${site.id === 'sk' ? `<label>E-mail<input name="email" type="email" required aut
 }
 
 // Нова «Дякую»: стан оплати і видачі оновлюється сам; ключ - одразу на сторінці
+// Реквізити для переказу на картку ФОП: картка, отримувач, сума, призначення - кожне з кнопкою «Скопіювати»
+function fopBlock(site, order, ru, payInfo) {
+  const t = (u, r) => (ru ? r : u), c = site.cfg.fopCard;
+  const h = `<h2>${t('Оплата переказом на картку ФОП', 'Оплата переводом на карту ФОП')}</h2>`;
+  if (!c || !c.number) return h + `<div class="text">${payInfo || ''}</div><p>${t('Сума до оплати', 'Сумма к оплате')}: <b>${money(order.amount)}</b>. ${t('У призначенні платежу вкажіть', 'В назначении платежа укажите')} <b>№${order.number}</b>.</p>`;
+  const purpose = `${t('Замовлення', 'Заказ')} №${order.number}`;
+  const row = (label, val, copyVal, big) => `<div class="fop-r"><span class="fop-l">${label}</span><div class="ty-key fop-k${big ? ' fop-big' : ''}"><code>${esc(val)}</code>${copyVal ? `<button type="button" class="btn" data-copy-key="${esc(copyVal)}">${t('Скопіювати', 'Скопировать')}</button>` : ''}</div></div>`;
+  return h + `<p>${t('Перекажіть суму з будь-якого банку на картку:', 'Переведите сумму с любого банка на карту:')}</p>
+${row(t('Картка', 'Карта'), c.number, c.number.replace(/\s+/g, ''), true)}
+${row(t('Отримувач', 'Получатель'), c.holder || '', '')}
+${row(t('Сума', 'Сумма'), money(order.amount), String(order.amount))}
+${row(t('Призначення платежу', 'Назначение платежа'), purpose, purpose)}
+<p class="fop-n">${t('Щойно переказ надійде, ключ прийде на вашу пошту (зазвичай до 15 хвилин, з 9:00 до 23:00). Щоб пришвидшити, надішліть скриншот оплати нам у месенджер - кнопки нижче.', 'Как только перевод поступит, ключ придёт на вашу почту (обычно до 15 минут, с 9:00 до 23:00). Чтобы ускорить, отправьте скриншот оплаты нам в мессенджер - кнопки ниже.')}</p>`;
+}
+
 function thanksPage(site, page, order, payInfo, howto) {
   const lang = page.lang, ru = lang === 'ru';
   const items = J(order.items, []);
@@ -465,7 +480,7 @@ function thanksPage(site, page, order, payInfo, howto) {
 <div class="ty-top"><span class="ty-ic"></span><div><h1>${t('Дякуємо за замовлення!', 'Спасибо за заказ!')}</h1><p class="muted">${t('Замовлення', 'Заказ')} №${order.number} · ${esc(order.email.replace(/^(.).*(@.*)$/, '$1***$2'))}</p></div></div>
 <div class="ty-state">
 <div class="tys tys-wait"><h2>${t('Очікуємо оплату', 'Ожидаем оплату')}</h2><p>${t('Якщо ви вже оплатили - сторінка оновиться сама за кілька секунд.', 'Если вы уже оплатили - страница обновится сама через несколько секунд.')}</p><button type="button" class="btn btn-lg" data-repay>${t('Оплатити карткою', 'Оплатить картой')}</button></div>
-<div class="tys tys-fop"><h2>${t('Оплата переказом на рахунок ФОП', 'Оплата переводом на счёт ФОП')}</h2><div class="text">${payInfo || ''}</div><p>${t('Сума до оплати', 'Сумма к оплате')}: <b>${money(order.amount)}</b>. ${t('У призначенні платежу вкажіть', 'В назначении платежа укажите')} <b>№${order.number}</b>.</p></div>
+<div class="tys tys-fop">${fopBlock(site, order, ru, payInfo)}</div>
 <div class="tys tys-paid"><h2 data-tx="paid">${esc(TX.paid)}</h2><div class="ty-prog"><i></i></div><p class="ty-wait"></p></div>
 <div class="tys tys-issued"><h2 data-tx="issued">${esc(TX.issued)}</h2><div class="ty-keys"></div><p class="muted" data-tx="note">${esc(TX.note)}</p>${howto ? `<a class="btn btn-w" href="${esc(howto)}" target="_blank">${t('Як активувати - інструкція', 'Как активировать - инструкция')}</a>` : ''}</div>
 <div class="tys tys-sent"><h2 data-tx="sent">${esc(TX.sent)}</h2><p data-tx="sentBody">${esc(TX.sentBody)}</p></div>

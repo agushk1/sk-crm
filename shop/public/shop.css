@@ -477,3 +477,6 @@ a:hover>.circ{border-color:#3a3691}
 }
 
 .f-err{color:var(--red);font-size:15px;font-weight:600;margin:-6px 0 10px}.checkout input.f-bad{border-color:var(--red);box-shadow:0 0 0 2px rgba(229,56,59,.15)}
+/* реквізити ФОП на «Дякую» */
+.fop-r{margin:8px 0}.fop-l{display:block;font-size:13px;color:#666;margin-bottom:2px}.ty-key.fop-k{margin:0;border:1px solid #d9d4fb;padding:8px 8px 8px 14px;flex-wrap:nowrap}.fop-k code{font-size:17px;white-space:nowrap;word-break:normal;letter-spacing:.02em}.fop-big code{font-size:21px}.fop-n{font-size:14px;color:#444}
+@media (max-width:700px){.ty-key.fop-k .btn{width:auto;flex:none;padding:8px 12px;font-size:14px}.fop-k code{font-size:15px}.fop-big code{font-size:16px;letter-spacing:0}}

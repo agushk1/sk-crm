@@ -296,6 +296,10 @@
  },
  "manualRe": "/(parallels-desktop-|jetbrains-all-products-1-rik|grammarly-pro-1-rik|evernote-starter-1-rik|easeus-data-recovery-wizard-pro|easeus-partition-master-pro|cleanmymac-1-rik|nordpass-premium-1-rik|wondershare-filmora-1-rik)",
  "botEndpoint": "https://script.google.com/macros/s/AKfycbxWxkTak0E-N7_v_ME3CZfawIVErQ9dMBJt4g517YD2GLBfe4Wom2BqOkWNiAo-KZM/exec",
+ "fopCard": {
+  "number": "5408 8100 4250 4851",
+  "holder": "Вадим Г."
+ },
  "fopInfo": {
   "uk": "Реквізити для переказу надішлемо на e-mail. У призначенні вкажіть номер замовлення.",
   "ru": "Реквизиты для перевода отправим на e-mail. В назначении укажите номер заказа."
