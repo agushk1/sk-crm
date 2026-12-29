@@ -33,6 +33,22 @@ if (fs.existsSync(seed('redirects'))) {
     for (const pre of ['', '/ru']) if (!has.get(id, pre + src)) k += ins.run(id, pre + src, pre + dst).changes;
   if (k) console.log('redirects added', k);
 }
+// Хіти першими в розділах (Вадим 29.12 «3 так звісно»): seed/<id>-cat-top.json {шлях розділу: [артикули]}, uk і /ru/.
+// Один раз на кожен розділ і набір (kv), щоб не перебивати пізніший ручний порядок з адмінки.
+if (fs.existsSync(seed('cat-top'))) {
+  const get = db.prepare('SELECT data FROM pages WHERE site=? AND path=?'), put = db.prepare('UPDATE pages SET data=? WHERE site=? AND path=?');
+  for (const [p, top] of Object.entries(JSON.parse(fs.readFileSync(seed('cat-top'), 'utf8')))) {
+    for (const path of [p, '/ru' + p]) {
+      const k = 'seed:cattop:' + id + ':' + path + ':' + top.join(','), row = get.get(id, path);
+      if (!row || db.prepare('SELECT 1 FROM kv WHERE k=?').get(k)) continue;
+      const d = JSON.parse(row.data || '{}'), list = d.products || [];
+      d.products = top.filter((s) => list.includes(s)).concat(list.filter((s) => !top.includes(s)));
+      put.run(JSON.stringify(d), id, path);
+      db.prepare("INSERT INTO kv(k,v) VALUES(?, '1')").run(k);
+      console.log('cat top', path, top.filter((s) => list.includes(s)).join(','));
+    }
+  }
+}
 // Мініатюри статей для списків і мобільні банери головної (окремі картинки на Хорошопі)
 if (fs.existsSync(seed('media-extra'))) {
   const mx = JSON.parse(fs.readFileSync(seed('media-extra'), 'utf8'));
