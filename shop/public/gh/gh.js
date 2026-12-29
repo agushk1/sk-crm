@@ -382,28 +382,89 @@
   // «Дякуємо»: опитування «Як тобі наш сайт?» - одна відповідь на замовлення, оцінка зберігається одразу
   var sv = $('[data-survey]');
   if (sv) {
+    // форма «Чи легко було оформити замовлення?» (ТЗ ч. 6, 8.2): оцінка або текст, одна відповідь на замовлення
     var sk = 'gh_sv_' + sv.getAttribute('data-n'), done = null; try { done = localStorage.getItem(sk); } catch (e) {}
-    if (done === 'sent' || sv.hasAttribute('data-done')) sv.hidden = true;
-    var sbody = function (x) { var b = { n: +sv.getAttribute('data-n'), token: sv.getAttribute('data-t'), lang: lang, device: mobile() ? 'phone' : 'desktop' }; for (var k in x) b[k] = x[k]; return b; };
-    var rate = 0;
+    var sDone = $('[data-fb-done]');
+    if (done === 'sent') { sv.hidden = true; }
+    var rate = 0, ta = $('textarea', sv), sf = $('[data-sv-send]', sv), lab = $('[data-fb-lab]', sv);
+    var upd = function () { sf.disabled = !(rate || ta.value.trim()); };
     $$('[data-rate]', sv).forEach(function (bt) { bt.addEventListener('click', function () {
       rate = +bt.getAttribute('data-rate');
-      $$('[data-rate]', sv).forEach(function (x) { x.classList.toggle('on', x === bt); });
-      var ta = $('textarea', sv); ta.placeholder = rate <= 3 ? T('Що завадило? Напиши, ми виправимо', 'Что помешало? Напиши, мы исправим') : T('Що сподобалось або що додати?', 'Что понравилось или что добавить?');
-      $('[data-sv-more]', sv).hidden = false;
-      post('/api/goods/survey', sbody({ rating: rate })).catch(function () {});
-      try { localStorage.setItem(sk, 'rated'); } catch (e) {}
-      ev('thankyou_rating', { rating: rate, order: sv.getAttribute('data-n') });
+      $$('[data-rate]', sv).forEach(function (x) { x.classList.toggle('on', x === bt); x.setAttribute('aria-checked', x === bt ? 'true' : 'false'); });
+      lab.textContent = lab.getAttribute(rate <= 3 ? 'data-l2' : 'data-l1'); upd();
     }); });
-    var sf = $('[data-sv-send]', sv);
-    if (sf) sf.addEventListener('click', function () {
-      if (!rate) return; sf.disabled = true;
-      post('/api/goods/survey', sbody({ rating: rate, comment: $('textarea', sv).value })).then(function () {
-        sv.innerHTML = '<p class="sv-ok">' + T('Дякуємо! Ми читаємо кожен відгук.', 'Спасибо! Мы читаем каждый отзыв.') + '</p>';
+    ta.addEventListener('input', upd);
+    sf.addEventListener('click', function () {
+      if (sf.disabled) return; sf.disabled = true; $('[data-fb-err]', sv).hidden = true;
+      var w = window.innerWidth;
+      post('/api/goods/survey', { n: +sv.getAttribute('data-n'), token: sv.getAttribute('data-t'), lang: lang, device: w < 768 ? 'phone' : w < 1200 ? 'tablet' : 'desktop', screen: w + 'x' + window.innerHeight,
+        rating: rate || null, comment: ta.value, consent: $('[data-fb-ok]', sv).checked }).then(function () {
+        sv.hidden = true; if (sDone) sDone.hidden = false;
         try { localStorage.setItem(sk, 'sent'); } catch (e) {}
-      }).catch(function () { sf.disabled = false; });
+        ev('thankyou_feedback', { rating: rate, order: sv.getAttribute('data-n') });
+      }).catch(function () { sf.disabled = false; $('[data-fb-err]', sv).hidden = false; });
     });
   }
+  // ---------- ТЗ ч. 6: «Повідомити про наявність» (8.1) і SEO-текст товару (8.3) ----------
+  var ntf = null;
+  function ntfClose() { if (!ntf) return; ntf.remove(); ntf = null; document.body.classList.remove('ntf-open'); }
+  function ntfOpen(b) {
+    ntfClose();
+    var me = {}; try { me = JSON.parse(localStorage.getItem('gh_me') || '{}'); } catch (e) {}
+    var brand = b.getAttribute('data-brand') || '', name = b.getAttribute('data-name') || '', vol = b.getAttribute('data-vol') || '';
+    var short = brand && name.indexOf(brand + ' ') === 0 ? name.slice(brand.length + 1) : name;
+    var sim = b.getAttribute('data-sim'), simN = b.getAttribute('data-sim-n');
+    var policy = (S.policy || pre + '/polityka-konfidentsiinosti/');
+    ntf = document.createElement('div'); ntf.className = 'ntf'; ntf.setAttribute('role', 'dialog'); ntf.setAttribute('aria-modal', 'true');
+    ntf.innerHTML = '<div class="ntf-bg" data-ntf-x></div><div class="ntf-w"><button type="button" class="ntf-x" data-ntf-x aria-label="' + T('Закрити', 'Закрыть') + '">×</button><div class="ntf-f">' +
+      '<h2>' + T('Повідомимо, коли зʼявиться', 'Сообщим, когда появится') + '</h2><p>' + T('Обери, куди написати. Повідомимо один раз, щойно засіб повернеться в наявність.', 'Выбери, куда написать. Сообщим один раз, как только средство вернётся в наличие.') + '</p>' +
+      '<div class="ntf-p"><span class="ntf-pi"></span><span>' + (brand ? '<small>' + esc(brand) + '</small>' : '') + '<b>' + esc(short) + '</b><em>' + esc((vol ? vol + ' · ' : '') + T('немає в наявності', 'нет в наличии')) + '</em></span></div>' +
+      '<div class="ntf-sw" role="tablist"><button type="button" class="on" data-ch="email">' + T('Пошта', 'Почта') + '</button><button type="button" data-ch="phone">' + T('Телефон', 'Телефон') + '</button></div>' +
+      '<label class="ntf-l" for="ntfI">' + T('Пошта', 'Почта') + '</label><input id="ntfI" type="email" autocomplete="email" placeholder="' + T('Твоя пошта', 'Твоя почта') + '"><p class="ntf-e" hidden></p><p class="ntf-h" hidden>' + T('Напишемо у Viber, а якщо його немає, то SMS', 'Напишем в Viber, а если его нет, то SMS') + '</p>' +
+      '<label class="ntf-c"><input type="checkbox" data-ntf-news> ' + T('Хочу також отримувати новинки й добірки Girl hour', 'Хочу также получать новинки и подборки Girl hour') + '</label>' +
+      '<button type="button" class="btn ntf-go">' + T('Повідомити мене', 'Сообщить мне') + '</button><p class="ntf-s"><span data-ntf-sp>' + T('Без спаму: лист прийде лише про цей засіб.', 'Без спама: письмо придёт только об этом средстве.') + '</span> <a href="' + esc(policy) + '" target="_blank" rel="noopener">' + T('Політика конфіденційності', 'Политика конфиденциальности') + '</a></p></div></div>';
+    document.body.appendChild(ntf); document.body.classList.add('ntf-open');
+    var inp = $('#ntfI', ntf), ch = 'email', err = $('.ntf-e', ntf);
+    var setCh = function (c) {
+      ch = c; $$('[data-ch]', ntf).forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-ch') === c); });
+      $('.ntf-l', ntf).textContent = c === 'phone' ? T('Телефон', 'Телефон') : T('Пошта', 'Почта');
+      inp.type = c === 'phone' ? 'tel' : 'email'; inp.autocomplete = c === 'phone' ? 'tel' : 'email'; inp.placeholder = c === 'phone' ? '+380 __ ___ __ __' : T('Твоя пошта', 'Твоя почта');
+      inp.value = c === 'phone' ? fmt(me.phone || '') : (me.email || ''); inp.classList.remove('bad'); err.hidden = true;
+      $('.ntf-h', ntf).hidden = c !== 'phone';
+      $('[data-ntf-sp]', ntf).textContent = c === 'phone' ? T('Без спаму: повідомлення прийде лише про цей засіб.', 'Без спама: сообщение придёт только об этом средстве.') : T('Без спаму: лист прийде лише про цей засіб.', 'Без спама: письмо придёт только об этом средстве.');
+    };
+    // маска +380 XX XXX XX XX
+    var fmt = function (v) { var d = String(v).replace(/\D/g, '').replace(/^380/, '').replace(/^0/, '').slice(0, 9); if (!d) return ''; var o = '+380 ' + d.slice(0, 2); if (d.length > 2) o += ' ' + d.slice(2, 5); if (d.length > 5) o += ' ' + d.slice(5, 7); if (d.length > 7) o += ' ' + d.slice(7, 9); return o; };
+    inp.addEventListener('input', function () { if (ch === 'phone') inp.value = fmt(inp.value); inp.classList.remove('bad'); err.hidden = true; });
+    inp.addEventListener('focus', function () { if (ch === 'phone' && !inp.value) inp.value = '+380 '; });
+    $$('[data-ch]', ntf).forEach(function (x) { x.addEventListener('click', function () { setCh(x.getAttribute('data-ch')); inp.focus(); }); });
+    setCh('email');
+    var mask = function (c, v) { if (c === 'phone') { var d = v.replace(/\D/g, ''); return '+380 •• ••• •• ' + d.slice(-2); } var a = v.split('@'); return a[0].slice(0, 2) + '•••@' + a[1]; };
+    $('.ntf-go', ntf).addEventListener('click', function () {
+      var v = inp.value.trim(), ok = ch === 'phone' ? v.replace(/\D/g, '').replace(/^380/, '').length === 9 : /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v);
+      if (!ok) { inp.classList.add('bad'); err.textContent = ch === 'phone' ? T('Перевір номер: після +380 мають бути 9 цифр', 'Проверь номер: после +380 должно быть 9 цифр') : T('Перевір пошту: здається, в адресі помилка', 'Проверь почту: кажется, в адресе ошибка'); err.hidden = false; inp.focus(); return; }
+      var go = this; go.disabled = true;
+      post('/api/goods/notify', { sku: b.getAttribute('data-notify'), channel: ch, contact: v, news: $('[data-ntf-news]', ntf).checked, lang: lang }).then(function (r) {
+        var f = $('.ntf-f', ntf), full = (brand ? brand + ' ' : '') + short;
+        if (r.already) f.innerHTML = '<h2>' + T('Ти вже в списку', 'Ты уже в списке') + '</h2><p>' + (ch === 'phone' ? T('Цей номер уже чекає на ', 'Этот номер уже ждёт ') : T('Ця пошта вже чекає на ', 'Эта почта уже ждёт ')) + esc(full) + T('. Напишемо, щойно засіб зʼявиться.', '. Напишем, как только средство появится.') + '</p><button type="button" class="btn btn-k" data-ntf-x>' + T('Добре', 'Хорошо') + '</button>';
+        else f.innerHTML = '<span class="ntf-ok">✓</span><h2>' + T('Готово, ти в списку', 'Готово, ты в списке') + '</h2><p>' + T('Напишемо ', 'Напишем ') + (ch === 'phone' ? T('у Viber на ', 'в Viber на ') : T('на ', 'на ')) + '<b>' + esc(mask(ch, v)) + '</b>' + T(', щойно ', ', как только ') + esc(full) + T(' повернеться. Якщо передумаєш, у ', ' вернётся. Если передумаешь, в ') + (ch === 'phone' ? T('повідомленні', 'сообщении') : T('листі', 'письме')) + T(' буде кнопка «Відписатися».', ' будет кнопка «Отписаться».') + '</p><button type="button" class="btn btn-k" data-ntf-x>' + T('Добре', 'Хорошо') + '</button>' + (sim ? '<a class="btn btn-o" href="' + esc(sim) + '">' + T('Подивитися схожі ', 'Посмотреть похожие ') + esc(simN || '') + '</a>' : '');
+        try { if (ch === 'phone') me.phone = v; else me.email = v; localStorage.setItem('gh_me', JSON.stringify(me)); } catch (e) {}
+        ev('stock_watch', { item_id: b.getAttribute('data-notify'), channel: ch });
+      }).catch(function () { go.disabled = false; err.textContent = T('Не вдалося надіслати. Спробуй ще раз', 'Не удалось отправить. Попробуй ещё раз'); err.hidden = false; });
+    });
+    // свайп униз закриває шторку на телефоні
+    var w = $('.ntf-w', ntf), y0 = null;
+    w.addEventListener('touchstart', function (e) { y0 = w.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    w.addEventListener('touchend', function (e) { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) ntfClose(); y0 = null; });
+    setTimeout(function () { inp.focus(); }, 50);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-notify]'); if (b) { e.preventDefault(); ntfOpen(b); return; }
+    if (ntf && e.target.closest('[data-ntf-x]')) ntfClose();
+    var st = e.target.closest('[data-seo-t]');
+    if (st) { var box = st.parentNode, op = box.classList.toggle('open'); st.setAttribute('aria-expanded', op ? 'true' : 'false'); st.children[0].hidden = op; st.children[1].hidden = !op; if (!op) box.scrollIntoView({ block: 'nearest' }); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ntfClose(); });
   // ---------- правки Лени, ч. 3 ----------
   // закріплений хедер: висота в --hdr-h (липка панель товару на десктопі стає під ним, якорі не ховаються)
   var hdr = $('.hdr');

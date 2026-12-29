@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters button{border:1.5px solid #20251b;background:none;border-radius:99px;padding:5px 12px;cursor:pointer}.filters .on{background:#20251b;color:#fff}
 #login{max-width:340px;margin:80px auto}#login input{width:100%;box-sizing:border-box;margin:8px 0}.ok{color:#4e7a2c}
 </style></head><body>
-<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Опитування</button><button data-tab="texts">Тексти</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
+<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Відгуки про оформлення</button><button data-tab="notify">Наявність</button><button data-tab="texts">Тексти</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
 <main id="app"></main>
 <script>
 var app = document.getElementById('app'), ST = {}, tab = 'orders', filter = '';
@@ -87,10 +87,19 @@ function survey() {
   api('/survey' + (q ? '?' + q : '')).then(function (j) {
     app.innerHTML = '<div class="card"><div class="row"><select id="svR"><option value="">Усі оцінки</option>' + [5, 4, 3, 2, 1].map(function (n) { return '<option' + (String(n) === SV.rating ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select><input type="date" id="svF" value="' + SV.from + '"><input type="date" id="svT" value="' + SV.to + '"><button class="b" id="svGo">Показати</button><a class="b" href="/admin/goods/api/survey.csv' + (q ? '?' + q : '') + '">CSV</a></div>' +
       '<p>Відповідей: <b>' + j.rows.length + '</b>' + (j.avg != null ? ' · середня оцінка: <b>' + String(j.avg).replace('.', ',') + '</b>' : '') + '</p></div>' +
-      '<table><tr><th>Дата</th><th>Замовлення</th><th>Оцінка</th><th>Коментар</th><th>Пристрій</th><th>Мова</th></tr>' + j.rows.map(function (r) { return '<tr><td>' + new Date(r.created_at).toLocaleString('uk-UA') + '</td><td><a href="#' + r.number + '" data-ord="' + r.number + '">№' + r.number + '</a></td><td><b>' + r.rating + '</b></td><td>' + esc(r.comment || '') + '</td><td>' + (r.device === 'phone' ? 'телефон' : 'компʼютер') + '</td><td>' + esc(r.lang) + '</td></tr>'; }).join('') + '</table>' +
-      '<div class="card"><b>Лист при оцінці 1–2</b><p class="muted">Куди надсилати оцінки 1–2 з коментарем. Лист піде, коли буде налаштовано відправника пошти; до того він лежить чернеткою в журналі.</p><div class="row"><input id="svE" type="email" placeholder="e-mail" value="' + esc(j.email) + '"><button class="b" id="svES">Зберегти</button></div></div>';
+      '<table><tr><th>Дата</th><th>Замовлення</th><th>Оцінка</th><th>Текст</th><th>Можна написати</th><th>Пристрій</th><th>Доставка · оплата · промокод</th><th>Мова</th></tr>' + j.rows.map(function (r) { return '<tr><td>' + new Date(r.created_at).toLocaleString('uk-UA') + '</td><td><a href="#' + r.number + '" data-ord="' + r.number + '">№' + r.number + '</a></td><td><b>' + (r.rating || '—') + '</b></td><td>' + esc(r.comment || '') + '</td><td>' + (r.consent ? 'так' : '') + '</td><td>' + ({ phone: 'телефон', tablet: 'планшет' }[r.device] || 'компʼютер') + (r.browser ? ' · ' + esc(r.browser) : '') + (r.screen ? ' · ' + esc(r.screen) : '') + '</td><td>' + esc([r.ship, r.pay, r.promo ? 'промокод' : ''].filter(Boolean).join(' · ')) + '</td><td>' + esc(r.lang) + '</td></tr>'; }).join('') + '</table>' +
+      '<div class="card"><b>Лист Хелен</b><p class="muted">Куди надсилати відгуки з оцінкою 1–3 або з текстом. Лист піде, коли буде налаштовано відправника пошти; до того він лежить чернеткою в журналі.</p><div class="row"><input id="svE" type="email" placeholder="e-mail" value="' + esc(j.email) + '"><button class="b" id="svES">Зберегти</button></div></div>';
     document.getElementById('svGo').onclick = function () { SV = { rating: document.getElementById('svR').value, from: document.getElementById('svF').value, to: document.getElementById('svT').value }; survey(); };
     document.getElementById('svES').onclick = function () { api('/settings', { method: 'PUT', body: { surveyEmail: document.getElementById('svE').value } }).then(survey); };
+  }).catch(function () {});
+}
+// «Повідомити про наявність» (ТЗ ч. 6, 8.1): кількість записів по товарах і весь список; «Написала всім» закриває чергу товару
+function notify() {
+  api('/notify').then(function (j) {
+    app.innerHTML = '<div class="card"><b>Чекають на товар</b><p class="muted">Автоматичні лист і Viber/SMS будуть у релізі 3. До того пиши вручну за списком і тисни «Написала всім».</p>' +
+      (j.counts.length ? '<table><tr><th>Код</th><th>Товар</th><th>Обʼєм</th><th>Записів</th><th></th></tr>' + j.counts.map(function (c) { return '<tr><td>' + esc(c.sku) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.volume || '') + '</td><td><b>' + c.n + '</b></td><td><button class="b" data-ntf-done="' + esc(c.sku) + '">Написала всім</button></td></tr>'; }).join('') + '</table>' : '<p>Поки нікого.</p>') + '</div>' +
+      '<table><tr><th>Дата</th><th>Код</th><th>Канал</th><th>Контакт</th><th>Обʼєм</th><th>Новинки</th><th>Мова</th><th>Повідомлено</th></tr>' + j.rows.map(function (r) { return '<tr><td>' + new Date(r.created_at).toLocaleString('uk-UA') + '</td><td>' + esc(r.sku) + '</td><td>' + (r.channel === 'phone' ? 'телефон' : 'пошта') + '</td><td>' + esc(r.contact) + '</td><td>' + esc(r.volume || '') + '</td><td>' + (r.news ? 'так' : '') + '</td><td>' + esc(r.lang || '') + '</td><td>' + (r.notified_at ? new Date(r.notified_at).toLocaleDateString('uk-UA') : '') + '</td></tr>'; }).join('') + '</table>';
+    Array.prototype.forEach.call(app.querySelectorAll('[data-ntf-done]'), function (b) { b.onclick = function () { api('/notify/done', { method: 'POST', body: { sku: b.getAttribute('data-ntf-done') } }).then(notify); }; });
   }).catch(function () {});
 }
 // тексти сторінок (Лена, ч. 4): опис під H1 з **жирним**, SEO-блок під сіткою (H2 + текст); для товару - SEO title, «Чому ми його обрали», «Зручно знати», «Що в наборі», «Порада», «Текстура й запах», «З чим поєднувати», «Важливо знати», 5 питань
@@ -119,7 +128,7 @@ function texts() {
   if (TX.path) document.getElementById('txO').click();
 }
 function confirmDel(t) { if (t.dataset.sure) return true; t.dataset.sure = 1; t.textContent = 'Точно видалити?'; return false; }
-function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, texts: texts, settings: settings })[tab](); }
+function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, notify: notify, texts: texts, settings: settings })[tab](); }
 document.addEventListener('click', function (e) {
   var t = e.target;
   if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); show(); }
