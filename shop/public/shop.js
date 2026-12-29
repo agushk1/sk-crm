@@ -64,6 +64,8 @@
     if (ch) ch.parentNode.classList.toggle('open');
     if (e.target.closest('[data-top]')) window.scrollTo({ top: 0, behavior: 'smooth' });
     if (e.target.closest('[data-msearch]')) { document.body.classList.toggle('search-open'); var si = document.querySelector('.search input'); if (si && document.body.classList.contains('search-open')) si.focus(); }
+    var ac = e.target.closest('[data-apply-code]');
+    if (ac) { setAP(ac.getAttribute('data-apply-code')); showAP(); }
     var cc = e.target.closest('[data-copy-code]');
     if (cc) { navigator.clipboard && navigator.clipboard.writeText(cc.getAttribute('data-copy-code')); cc.textContent = ru ? 'Скопировано' : 'Скопійовано'; }
     var mr = e.target.closest('[data-more-rv]');
@@ -98,6 +100,21 @@
   var up = document.querySelector('[data-top]');
   if (up) window.addEventListener('scroll', function () { up.classList.toggle('on', scrollY > 600); }, { passive: true });
 
+  // ---------- промокод «Застосувати» (Вадим 29.12): код запам'ятовується і сам підставляється в кошик і «Купити в 1 клік» ----------
+  function AP() { try { return localStorage.getItem('promo_ap') || ''; } catch (x) { return ''; } }
+  function setAP(c) { try { if (c) localStorage.setItem('promo_ap', c); else localStorage.removeItem('promo_ap'); } catch (x) {} }
+  function showAP() {
+    var strip = document.querySelector('.m-promo'), bt = strip && strip.querySelector('[data-apply-code]');
+    if (!bt || AP() !== bt.getAttribute('data-apply-code')) return;
+    bt.textContent = ru ? 'Применён ✓' : 'Застосовано ✓'; bt.disabled = true;
+    var P0 = window.SHOP_PRODUCT, sp = strip.querySelector('span');
+    if (P0 && P0.sku) post('/api/cart', { items: [{ sku: P0.sku, qty: 1 }], lang: lang, promo: AP() }).then(function (r) {
+      if (r.discount) sp.innerHTML = (ru ? 'Код ' : 'Код ') + '<b>' + AP() + '</b>: <s>' + money(r.sum) + '</s> <b>' + money(r.total) + '</b>';
+      else if (r.promoErr === 'unknown' || r.promoErr === 'limit') { setAP(''); bt.textContent = ru ? 'Применить' : 'Застосувати'; bt.disabled = false; }
+    }).catch(function () {});
+  }
+  showAP();
+
   // ---------- сторінка кошика ----------
   var box = document.getElementById('cart'), form = document.getElementById('checkout');
   function drawCart() {
@@ -109,6 +126,7 @@
       }).join('') + (r.discount ? '<div class="cart-total muted">' + (ru ? 'Скидка' : 'Знижка') + ' ' + (r.promo || '') + ': −' + money(r.discount) + '</div>' : '') + '<div class="cart-total">' + (ru ? 'Итого' : 'Разом') + ': ' + money(r.total) + '</div>';
       form.hidden = !r.lines.length;
       var hd = form.querySelector('.co-h'); if (hd && r.lines.length) { var nm = r.lines.filter(function (l) { return l.manual; }).length; hd.textContent = hd.getAttribute(nm === 0 ? 'data-auto' : nm === r.lines.length ? 'data-man' : 'data-mix'); hd.classList.toggle('co-h-man', nm > 0); }
+      if (form.promo.value && r.promoErr && r.promoErr !== 'email' && form.promo.value === AP()) { setAP(''); form.promo.value = ''; drawCart(); return; }
       if (form.promo.value && r.promoErr) box.insertAdjacentHTML('beforeend', '<div class="cart-total err">' + (r.promoErr === 'email' ? (ru ? 'Этот промокод привязан к почте - введите её ниже' : 'Цей промокод прив’язаний до пошти - введіть її нижче') : (ru ? 'Промокод не действует' : 'Промокод не діє')) + '</div>');
       var x = document.getElementById('cart-x');
       if (x) x.innerHTML = (r.extra || []).length ? '<h3>' + (ru ? 'С этим покупают' : 'З цим купують') + '</h3>' + '<div class="cx-g">' + r.extra.map(function (p) { return '<div class="cx-i"><a class="cx-im" href="' + p.path + '">' + (p.image ? '<img src="' + p.image + '" alt="" width="160" height="160" loading="lazy">' : '') + '</a><a class="cx-n" href="' + p.path + '">' + p.name + '</a><b>' + money(p.price) + '</b><button type="button" class="btn btn-sm" data-cx="' + p.sku + '">' + (ru ? 'В корзину' : 'Додати') + '</button></div>'; }).join('') + '</div>' : '';
@@ -120,6 +138,7 @@
     var qs = new URLSearchParams(location.search);
     if (qs.get('add')) { var nc = cart(); qs.get('add').split(',').forEach(function (x) { var a = x.split(':'), f2 = nc.find(function (i) { return i.sku === a[0]; }); if (!f2) nc.push({ sku: a[0], qty: Math.max(1, parseInt(a[1], 10) || 1) }); }); save(nc); }
     if (qs.get('promo')) { form.promo.value = qs.get('promo'); form.querySelector('.co-promo').open = true; }
+    else if (AP() && !form.promo.value) { form.promo.value = AP(); form.querySelector('.co-promo').open = true; }
     if (qs.get('add') || qs.get('promo')) history.replaceState(null, '', location.pathname);
     try { var me = JSON.parse(localStorage.getItem('me') || '{}'); if (me.e) form.email.value = me.e; if (me.n) form.name.value = me.n; } catch (x) {}
     if (form.channel) {
@@ -175,7 +194,7 @@
     var me = {}; try { me = JSON.parse(localStorage.getItem('me') || '{}'); } catch (x) {}
     var m = document.createElement('div'); m.className = 'modal';
     m.innerHTML = '<form class="modal-b checkout"><button type="button" class="x" aria-label="close">×</button><h3>' + (sub ? (ru ? 'Подписка с автопродлением' : 'Підписка з автопродовженням') : (ru ? 'Купить в 1 клик' : 'Купити в 1 клік')) + '</h3>' +
-      (P ? '<p class="muted">' + P.name + ' - <b>' + money(sub ? P.sub.price : P.price) + (sub ? ' / ' + P.sub.label : '') + '</b></p>' : '') +
+      (P ? '<p class="muted">' + P.name + ' - <b>' + money(sub ? P.sub.price : P.price) + (sub ? ' / ' + P.sub.label : '') + '</b>' + (!sub && AP() ? '<br>' + (ru ? 'Промокод ' : 'Промокод ') + '<b>' + AP() + '</b> ' + (ru ? 'применится при оплате' : 'застосується при оплаті') : '') + '</p>' : '') +
       '<label>E-mail' + (ru ? ' (сюда придёт ключ)' : ' (сюди прийде ключ)') + '<input name="email" type="email" required autocomplete="email" inputmode="email" value="' + (me.e || '') + '"></label>' +
       '<button class="btn btn-lg">' + (ru ? 'Перейти к оплате' : 'Перейти до оплати') + '</button><small class="muted">Apple Pay, Google Pay, Visa, Mastercard. ' + (sub ? (ru ? 'Отменить можно в любой момент.' : 'Скасувати можна будь-коли.') : (ru ? 'Ключ - сразу после оплаты.' : 'Ключ - одразу після оплати.')) + '</small><p class="err" hidden></p></form>';
     document.body.appendChild(m);
@@ -186,7 +205,7 @@
       var b = f.querySelector('.btn'), er = f.querySelector('.err'), s = srcData(), qi = document.querySelector('[data-qty]');
       b.disabled = true; er.hidden = true; remember(f.email.value, me.n);
       g('event', sub ? 'begin_subscription' : 'begin_checkout', { currency: 'UAH', value: P ? (sub ? P.sub.price : P.price) : 0, quick: 1 });
-      var body = { lang: lang, email: f.email.value, quick: true, pay: 'mono', sku: sku, items: [{ sku: sku, qty: sub ? 1 : Math.max(1, parseInt(qi && qi.value, 10) || 1) }], utm: s.utm, gclid: s.gclid, landing: s.landing, referrer: s.referrer };
+      var body = { lang: lang, email: f.email.value, quick: true, pay: 'mono', sku: sku, items: [{ sku: sku, qty: sub ? 1 : Math.max(1, parseInt(qi && qi.value, 10) || 1) }], promo: sub ? '' : AP(), utm: s.utm, gclid: s.gclid, landing: s.landing, referrer: s.referrer };
       fn('q', sku);
       post(sub ? '/api/subscribe' : '/api/checkout', body).then(function (r) { fn('qpay'); location.href = r.redirect; })
         .catch(function (x) { er.textContent = (x && x.error) || (ru ? 'Ошибка, попробуйте ещё раз' : 'Помилка, спробуйте ще раз'); er.hidden = false; b.disabled = false; });
@@ -264,10 +283,11 @@
   // ---------- банер промокоду ----------
   if (S.promo && !sessionStorage.getItem('promo_x') && !document.querySelector('[data-ty],#checkout,#lookup')) {
     var p = document.createElement('div'); p.className = 'promo';
-    p.innerHTML = '<span>🔥</span><span>' + (S.promo[lang] || S.promo.uk) + '<br><b>' + S.promo.code + '</b></span><button type="button" data-copy>' + (ru ? 'Копировать' : 'Копіювати') + '</button><button type="button" class="x" aria-label="x">×</button>';
+    p.innerHTML = '<span>🔥</span><span>' + (S.promo[lang] || S.promo.uk) + '<br><b>' + S.promo.code + '</b></span><button type="button" data-copy>' + (AP() === S.promo.code ? (ru ? 'Применён ✓' : 'Застосовано ✓') : (ru ? 'Применить' : 'Застосувати')) + '</button><button type="button" class="x" aria-label="x">×</button>';
     document.body.appendChild(p);
     p.addEventListener('click', function (e) {
-      if (e.target.closest('[data-copy]')) navigator.clipboard && navigator.clipboard.writeText(S.promo.code);
+      var pb = e.target.closest('[data-copy]');
+      if (pb) { setAP(S.promo.code); pb.textContent = ru ? 'Применён ✓' : 'Застосовано ✓'; showAP(); var cf = document.getElementById('checkout'); if (cf && cf.promo && !cf.promo.value) { cf.promo.value = S.promo.code; cf.promo.dispatchEvent(new Event('change')); } }
       if (e.target.closest('.x')) { p.remove(); sessionStorage.setItem('promo_x', 1); }
     });
   }

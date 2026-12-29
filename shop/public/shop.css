@@ -480,3 +480,17 @@ a:hover>.circ{border-color:#3a3691}
 /* реквізити ФОП на «Дякую» */
 .fop-r{margin:8px 0}.fop-l{display:block;font-size:13px;color:#666;margin-bottom:2px}.ty-key.fop-k{margin:0;border:1px solid #d9d4fb;padding:8px 8px 8px 14px;flex-wrap:nowrap}.fop-k code{font-size:17px;white-space:nowrap;word-break:normal;letter-spacing:.02em}.fop-big code{font-size:21px}.fop-n{font-size:14px;color:#444}
 @media (max-width:700px){.ty-key.fop-k .btn{width:auto;flex:none;padding:8px 12px;font-size:14px}.fop-k code{font-size:15px}.fop-big code{font-size:16px;letter-spacing:0}}
+
+/* SK розділ на телефоні (Clarity 29.12, Вадим «Перше ок»): без хлібних крихт, розділи одним рядком - 2 товари з ціною і кнопкою на першому екрані */
+@media (max-width:768px){
+ .cat-m{margin-bottom:8px}
+ .cat-m .breadcrumbs{display:none}
+ .cat-m h1{font-size:20px;line-height:1.25;margin:0 0 8px}
+ .cat-m .sibcats{flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none;margin:0 -15px;padding:0 15px}
+ .cat-m .sibcats::-webkit-scrollbar{display:none}
+ .cat-m .sibcats a{flex:none;white-space:nowrap;font-size:14px;gap:6px;background:#f4f3fc;border-radius:16px;padding:4px 10px 4px 4px}
+ .cat-m .sibcats a.on{background:#e6e3fa}
+ .cat-m .sibcats .circ,.cat-m .sibcats .circ img{width:22px;height:22px}
+ .m-promo button{white-space:nowrap}
+ .cat-m + .sorting{height:30px;margin-bottom:8px}.cat-m + .sorting .sel select{font-size:14px}
+}
