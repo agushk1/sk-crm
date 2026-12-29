@@ -179,6 +179,8 @@ const valsOf = (p, k) => {
   if (k === 'Бренд') return [p.brand].filter(Boolean);
   if (k === 'Перевірено на собі') return p.labels.includes('перевірено на собі') ? ['так'] : [];
   if (k === 'Наявність') return p.status === 'in' ? ['в наявності'] : p.status === 'preorder' ? ['під замовлення'] : [];
+  // «Для всіх» у фільтрі «Тип шкіри» окремим пунктом не показуємо: такий товар підходить під будь-який обраний тип (ТЗ ч. 5, 4.6)
+  if (k === 'Тип шкіри' && [].concat(p.attrs[k] || []).includes('Для всіх')) return ['Нормальна', 'Суха', 'Комбінована', 'Жирна', 'Чутлива'];
   return [].concat(p.attrs[k] || []).map(String);
 };
 function applyF(list, sel) { return list.filter((p) => Object.entries(sel).every(([k, vs]) => !vs.length || valsOf(p, k).some((v) => vs.includes(v)))); }
@@ -351,7 +353,7 @@ function feed(req, res, lang) {
   const site = req.site, d = site.domain;
   const abs = (u) => (u && u.startsWith('/') ? `https://${d}${u}` : u);
   const x = V.esc;
-  const items = allProducts(site, lang, true).filter((p) => p.price > 0).map((p) => { // без ціни у фід не йде (ТЗ ч. 6, розділ 1)
+  const items = allProducts(site, lang, true).filter((p) => p.price > 0 && p.status === 'in').map((p) => { // без ціни у фід не йде (ТЗ ч. 6, розділ 1); лише «В наявності» (ТЗ ч. 5, 10.3)
     const pd = J(p.pdata, {}).feed || {};
     const img = J(p.images, []);
     const st = p.status === 'in' ? 'in_stock' : p.status === 'preorder' ? 'backorder' : 'out_of_stock';
@@ -581,7 +583,9 @@ module.exports = function goods(app, C) {
           const lp = V.langPath(h, page.lang), rd = db.prepare('SELECT dst FROM redirects WHERE site=? AND src=?').get(site.id, lp); // стара адреса - одразу на нову, без 301
           return `<a href="${V.esc(rd ? rd.dst : lp)}">${txt}</a>`;
         }) : '';
-        const T = { h1, title: d.title || tpl(site, 'title', { ...prod, h1 }, page.lang), description: page.description || tpl(site, 'description', prod, page.lang) };
+        // title (ТЗ ч. 5, 4.7): з файлу як є; запасний «{тип засобу} {назва латиницею} | Girl hour», довше 60 знаків - без « | Girl hour»
+        const fbT = `${prod.name || ''}${prod.line_name ? ' ' + prod.line_name : ''}`.trim(), fbTitle = d.code ? (`${fbT} | ${site.name}`.length > 60 ? fbT : `${fbT} | ${site.name}`) : null;
+        const T = { h1, title: d.title || fbTitle || tpl(site, 'title', { ...prod, h1 }, page.lang), description: page.description || tpl(site, 'description', prod, page.lang) };
         return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, related, similar, sameBrand, brandPath: brandPage && brandPage.path, catNode, family, famKey, seoHtml, reviews: reviewsOf(site, base.sku), canMono: monoOn(site, cfgOf(site)), ...X }));
       }
       case 'category': case 'brand': {

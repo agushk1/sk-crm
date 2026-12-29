@@ -1536,3 +1536,7 @@ body.ntf-open { overflow: hidden; }
 .ntf-p em { font: 13px/1.4 inherit; font-family: inherit; font-style: normal; }
 .ty-l { min-width: 0; } .fb-r { flex-wrap: wrap; }
 .card.out .c-st { color: var(--soft); }
+.pp-ntf-n { margin: 8px 0 0; font-size: 13px; color: var(--soft); width: 100%; }
+.fb-opt { color: var(--soft); font-size: 13px; }
+.fb-tl { display: inline-block; }
+.fb textarea { margin-top: 8px; }

@@ -83,7 +83,7 @@ module.exports = function importPaks({ db, ID, D, cfg, now, CAT, find, home }) {
           const pp = lang === 'ru' ? '/ru' + p : p;
           const crumbs = [home[lang], ...trail.map((c) => ({ name: c[lang], url: lang === 'ru' ? '/ru' + c.path : c.path })), { name: `${u[9]} ${nm}`, url: pp }];
           const faq = [38, 40, 42, 44, 46].filter((k) => x[k] && x[k + 1]).map((k) => ({ q: String(x[k]), a: esc(x[k + 1]) }));
-          const seoT = x[48] ? (/girl hour/i.test(x[48]) ? String(x[48]) : `${x[48]} | Girl hour`) : '';
+          const seoT = x[48] ? String(x[48]) : ''; // SEO title з файлу як є (ТЗ ч. 5, 4.7)
           const data = {
             feed: { google_product_category: '567' }, code,
             forLine: x[12] || undefined, why: x[18] ? esc(x[18]) : undefined,
