@@ -76,7 +76,9 @@ module.exports = function importPaks({ db, ID, D, cfg, now, CAT, find, home }) {
         const p = `/${slug(`${u[9]} ${lU || tU}`)}/`;
         const chain = (find(cat) || []);
         const trail = [CAT, ...chain.map((c) => ({ path: c.path, uk: c.uk, ru: c.ru }))];
-        for (const lang of ['uk', 'ru']) {
+        if (!r[1]) db.prepare('DELETE FROM pages WHERE site=? AND path=?').run(ID, '/ru' + `/${slug(`${u[9]} ${lU || tU}`)}/`);
+        const hasRu = !!r[1]; // немає рядка RU - RU-сторінки немає (301 на UA, без hreflang ru і sitemap; ТЗ ч. 5, розділ 8)
+        for (const lang of hasRu ? ['uk', 'ru'] : ['uk']) {
           const x = lang === 'ru' ? { ...u, ...r } : u; // RU: тексти з аркуша RU; бренд, склад INCI і «Мій відгук» лишаються українськими (ТЗ 8.8)
           const nm = lang === 'ru' ? tR : tU;
           const h1 = `${u[9]} ${nm}${lU ? ' ' + lU : ''}`;
@@ -91,14 +93,14 @@ module.exports = function importPaks({ db, ID, D, cfg, now, CAT, find, home }) {
             actives: lines(x[23]).map((a) => { const i = a.indexOf(':'); return i > 0 ? { n: cap(a.slice(0, i).trim()), x: a.slice(i + 1).trim() } : { n: a, x: '' }; }),
             handy: x[24] || undefined, notes: lines(x[26]), texture: x[28] || undefined, forWhom: lines(x[29]), notFor: lines(x[30]),
             use: lines(x[33]).length ? { when: x[31] || '', step: x[32] || '', steps: lines(x[33]), how: x[67] || '' } : undefined,
-            tip: x[34] || undefined, pair: x[35] || undefined, inci: u[37] || undefined, faq, title: seoT || undefined, kit: lines(x[62]),
+            tip: x[34] || undefined, pair: x[35] || undefined, related: String(u[36] || '').split(/[\s,;]+/).filter((c) => /^\d+$/.test(c)), inci: u[37] || undefined, faq, title: seoT || undefined, kit: lines(x[62]),
             award: u[69] && yes(u[74]) ? { prize: String(u[69]), year: String(u[70] || ''), place: u[71] ? String(u[71]) : '', cat: String(x[72] || u[72] || ''), chips: String(x[73] || u[73] || '').split(/\s*;\s*/).filter(Boolean) } : undefined,
             oy: u[75] && u[76] ? { score: String(u[75]), count: String(u[76]), date: String(u[77] || '') } : undefined,
             seo: x[78] || undefined,
             attrsRu: lang === 'ru' ? { 'Тип засобу': r[52] ? [String(r[52])] : undefined, 'Формат': r[53] ? [cap(String(r[53]))] : undefined, 'Тип шкіри': list(r[55]), 'Потреба': list(r[56]), 'Актив': list(r[57]), 'Знімає макіяж і SPF': r[58], 'Без ретиноїдів': r[59], 'Країна': r[60] } : undefined,
           };
           if (data.attrsRu) for (const k of Object.keys(data.attrsRu)) if (!data.attrsRu[k] || (Array.isArray(data.attrsRu[k]) && !data.attrsRu[k].length)) delete data.attrsRu[k];
-          upPage.run({ site: ID, path: pp, lang, sku: code, title: seoT || '', description: x[49] ? String(x[49]) : '', h1, alternates: JSON.stringify({ uk: `https://${D}${p}`, ru: `https://${D}/ru${p}` }),
+          upPage.run({ site: ID, path: pp, lang, sku: code, title: seoT || '', description: x[49] ? String(x[49]) : '', h1, alternates: JSON.stringify(hasRu ? { uk: `https://${D}${p}`, ru: `https://${D}/ru${p}` } : { uk: `https://${D}${p}` }),
             breadcrumbs: JSON.stringify(crumbs), body_html: body(x[27]), data: JSON.stringify(data), published, t: now });
         }
       }

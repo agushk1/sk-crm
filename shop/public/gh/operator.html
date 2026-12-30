@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters button{border:1.5px solid #20251b;background:none;border-radius:99px;padding:5px 12px;cursor:pointer}.filters .on{background:#20251b;color:#fff}
 #login{max-width:340px;margin:80px auto}#login input{width:100%;box-sizing:border-box;margin:8px 0}.ok{color:#4e7a2c}
 </style></head><body>
-<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Відгуки про оформлення</button><button data-tab="notify">Наявність</button><button data-tab="texts">Тексти</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
+<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Відгуки про оформлення</button><button data-tab="notify">Наявність</button><button data-tab="texts">Тексти</button><button data-tab="blog">Блог</button><button data-tab="miss">Пошук без результату</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
 <main id="app"></main>
 <script>
 var app = document.getElementById('app'), ST = {}, tab = 'orders', filter = '';
@@ -127,8 +127,44 @@ function texts() {
   };
   if (TX.path) document.getElementById('txO').click();
 }
+// пошук без результату (ТЗ ч. 5, розділ 10): що шукали й не знайшли - підказка, які товари чи синоніми додати
+function miss() {
+  api('/search-miss').then(function (j) {
+    app.innerHTML = '<div class="card"><b>Пошук без результату</b><p class="muted">Запити, за якими на сайті нічого не знайшлося. «Прибрати» - коли вже додала товар або синонім.</p></div>' +
+      (j.rows.length ? '<table><tr><th>Запит</th><th>Мова</th><th>Разів</th><th>Востаннє</th><th></th></tr>' + j.rows.map(function (r) { return '<tr><td>' + esc(r.q) + '</td><td>' + esc(r.lang) + '</td><td><b>' + r.n + '</b></td><td>' + new Date(r.last_at).toLocaleString('uk-UA') + '</td><td><button class="b" data-miss="' + esc(r.q) + '">Прибрати</button></td></tr>'; }).join('') + '</table>' : '<p class="muted">Поки порожньо.</p>');
+    Array.prototype.forEach.call(app.querySelectorAll('[data-miss]'), function (b) { b.onclick = function () { api('/search-miss/del', { method: 'POST', body: { q: b.getAttribute('data-miss') } }).then(miss); }; });
+  }).catch(function () {});
+}
+// блог (ТЗ ч. 5, розділ 7): статті /blog/{адреса}/, UA і RU окремо; RU-версії немає - її адреса веде на UA
+var BL = { path: '' };
+function blog() {
+  api('/blog').then(function (j) {
+    app.innerHTML = '<div class="card"><b>Статті блогу</b> <button class="b" id="blN">Нова стаття</button><p class="muted">Рубрики: Як користуватися, Актив простими словами, Перевірено на собі, Рутини, Питання шкіри (RU: Как пользоваться, Актив простыми словами, Проверено на себе, Рутины, Вопросы кожи).</p>' +
+      (j.rows.length ? '<table><tr><th>Дата</th><th>Мова</th><th>Заголовок</th><th>Рубрика</th><th>Опубліковано</th><th></th></tr>' + j.rows.map(function (r) { return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.lang) + '</td><td><a href="' + esc(r.path) + '" target="_blank">' + esc(r.h1) + '</a></td><td>' + esc(r.rubric) + '</td><td>' + (r.published ? 'так' : 'ні') + '</td><td><button class="b" data-bl="' + esc(r.path) + '">Редагувати</button></td></tr>'; }).join('') + '</table>' : '<p class="muted">Статей поки немає.</p>') + '</div><div id="blF"></div>';
+    document.getElementById('blN').onclick = function () { blEdit({ lang: 'uk', faq: [], published: 0 }); };
+    Array.prototype.forEach.call(app.querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { api('/blog/one?path=' + encodeURIComponent(b.getAttribute('data-bl'))).then(blEdit); }; });
+  }).catch(function () {});
+}
+function blEdit(p) {
+  var f = function (k, n, v, rows, hint) { return '<div class="row" style="align-items:flex-start"><label style="width:220px">' + n + (hint ? '<br><small class="muted">' + hint + '</small>' : '') + '</label>' + (rows ? '<textarea data-bl-f="' + k + '" rows="' + rows + '" style="flex:1">' + esc(v || '') + '</textarea>' : '<input data-bl-f="' + k + '" value="' + esc(v || '') + '" style="flex:1">') + '</div>'; };
+  var faq = p.faq || [];
+  var box = document.getElementById('blF');
+  box.innerHTML = '<div class="card"><b>' + (p.path ? esc(p.path) : 'Нова стаття') + '</b>' +
+    '<div class="row"><label style="width:220px">Мова</label><select data-bl-f="lang"' + (p.path ? ' disabled' : '') + '><option value="uk"' + (p.lang !== 'ru' ? ' selected' : '') + '>UA</option><option value="ru"' + (p.lang === 'ru' ? ' selected' : '') + '>RU</option></select></div>' +
+    f('slug', 'Адреса', p.slug, 0, 'латиниця й дефіс: /blog/<b>адреса</b>/; для RU та сама') + f('h1', 'Заголовок H1', p.h1, 0, 'акцент: *слово*') + f('title', 'SEO title', p.title) + f('description', 'SEO description', p.description, 2) +
+    f('rubric', 'Рубрика', p.rubric) + f('date', 'Дата', p.date, 0, 'РРРР-ММ-ДД') + f('min', 'Хвилин читання', p.min) + f('lead', 'Лід під H1', p.lead, 2) + f('cover', 'Обкладинка', p.cover, 0, 'адреса картинки, порожньо = плашки брендів') + f('brands', 'Бренди на обкладинці', p.brands, 0, 'через кому') +
+    f('short', 'Коротко', p.short, 3, 'кожен рядок - пункт') + f('body_html', 'Текст статті', p.body_html, 14, 'HTML; кожен &lt;h2&gt; іде в зміст') + f('stepsTitle', 'Заголовок кроків', p.stepsTitle, 0, 'порожньо = «Як користуватися»') + f('steps', 'Кроки', p.steps, 4, 'кожен рядок - крок') + f('notes', 'Важливо знати', p.notes, 2) + f('checked', 'Підпис «перевірено»', p.checked) + f('products', 'Товари «Що взяти»', p.products, 0, 'коди через кому') +
+    [0, 1, 2, 3, 4].map(function (i) { var q = faq[i] || {}; return f('q' + i, 'Питання ' + (i + 1), q.q) + f('a' + i, 'Відповідь ' + (i + 1), q.a, 2); }).join('') +
+    '<div class="row"><label><input type="checkbox" data-bl-f="published"' + (p.published ? ' checked' : '') + '> Опублікувати</label></div><div class="row"><button class="b" id="blS">Зберегти</button><span id="blOk" class="ok"></span></div></div>';
+  document.getElementById('blS').onclick = function () {
+    var b = {}; box.querySelectorAll('[data-bl-f]').forEach(function (i) { b[i.dataset.blF] = i.type === 'checkbox' ? i.checked : i.value; });
+    b.faq = [0, 1, 2, 3, 4].map(function (i) { return { q: b['q' + i], a: b['a' + i] }; });
+    fetch('/admin/goods/api/blog', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }).then(function (r) { document.getElementById('blOk').textContent = r.ok ? 'Збережено: ' + r.path : (r.error || 'Помилка'); if (r.ok) setTimeout(blog, 900); });
+  };
+  box.scrollIntoView();
+}
 function confirmDel(t) { if (t.dataset.sure) return true; t.dataset.sure = 1; t.textContent = 'Точно видалити?'; return false; }
-function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, notify: notify, texts: texts, settings: settings })[tab](); }
+function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, notify: notify, texts: texts, blog: blog, miss: miss, settings: settings })[tab](); }
 document.addEventListener('click', function (e) {
   var t = e.target;
   if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); show(); }

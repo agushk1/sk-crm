@@ -423,7 +423,7 @@ function productPage(site, page, prod, x) {
     shippingDetails: { '@type': 'OfferShippingDetails', shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'UA' }, shippingRate: { '@type': 'MonetaryAmount', value: v.price >= (G.freeFrom || 2000) ? 0 : ((G.tariffs || {}).np_branch || 90), currency: 'UAH' }, deliveryTime: { '@type': 'ShippingDeliveryTime', handlingTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 4, unitCode: 'DAY' }, transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 3, unitCode: 'DAY' } } },
     hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', applicableCountry: 'UA', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 14, returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/ReturnShippingFees' } });
   const productLd = {
-    '@context': 'https://schema.org', '@type': 'Product', name: plain(page.h1), sku: prod.sku, image: imgs.map(abs), description: page.description || undefined,
+    '@context': 'https://schema.org', '@type': 'Product', name: plain(page.h1) + (prod.volume && !plain(page.h1).includes(prod.volume) ? `, ${prod.volume}` : ''), sku: prod.sku, image: imgs.map(abs), description: page.description || undefined,
     ...(prod.brand ? { brand: { '@type': 'Brand', name: prod.brand } } : {}), ...(prod.barcode ? { gtin: prod.barcode } : {}),
     ...(() => { const pv = (x.variants.length > 1 ? x.variants : [prod]).filter((v) => v.price > 0); return pv.length ? { offers: pv.length > 1 ? pv.map(offer) : offer(pv[0]) } : {}; })(),
   };
@@ -466,17 +466,23 @@ function productPage(site, page, prod, x) {
   ].filter(Boolean);
   const tabNames = { d: t(lang, 'Опис', 'Описание'), i: t(lang, 'Склад (INCI)', 'Состав (INCI)'), a: t(lang, 'Характеристики', 'Характеристики') };
   const tabKeys = [...new Set(panes.map((x) => x[0]))];
-  const recTabs = [['s', t(lang, 'Схожі засоби', 'Похожие средства'), x.similar || []], ['p', t(lang, 'З чим поєднувати', 'С чем сочетать'), x.related || []], ['b', `${t(lang, 'Ще від', 'Ещё от')} ${prod.brand || ''}`, x.sameBrand || []]].filter((r) => r[2].length || (r[0] === 'b' && prod.brand));
+  const recTabs = [['s', t(lang, 'Схожі засоби', 'Похожие средства'), x.similar || []], ['p', t(lang, 'З чим поєднувати', 'С чем сочетать'), x.related || []], ['b', `${t(lang, 'Ще від', 'Ещё от')} ${prod.brand || ''}`, x.sameBrand || []]].filter((r) => r[2].length);
   const act0 = [].concat((prod.attrs || {})['Актив'] || []).map((a) => tintFor(site, 'actives', a)).find(Boolean);
   const n0 = needs.find((n) => tintFor(site, 'needs', n));
   const need0 = n0 && tintFor(site, 'needs', n0);
   const needCfg = need0 && (site.cfg.needs || []).find((n) => n.path === need0.path);
   const actCfg = act0 && (site.cfg.actives || []).find((n) => n.path === act0.path);
-  const banners = [
-    need0 && [need0, fLabel(site, 'Потреба', n0, lang), needCfg ? tr(needCfg.sub, lang) : '', t(lang, 'Підібрати', 'Подобрать')],
-    act0 && [act0, actCfg && actCfg.h1 ? tr(actCfg.h1, lang) : `${t(lang, 'Засоби з активом', 'Средства с активом')}: ${lang === 'ru' ? act0.ru || act0.name : act0.name}`, '', t(lang, 'Дивитись', 'Смотреть')],
-    x.brandPath && [{ path: x.brandPath }, prod.brand, t(lang, 'Усі засоби бренду', 'Все средства бренда'), t(lang, 'До бренду', 'К бренду')],
-  ].filter(Boolean);
+  // банери (ТЗ ч. 5, 4.3): потреба → інакше підкатегорія; актив → інакше друга потреба, інакше розділ; бренд → інакше «Усі [категорія]».
+  // Два банери не ведуть на одну сторінку; банер лише коли на сторінці щонайменше 3 товари.
+  const cnt = x.count || (() => 99), used = new Set(), banners = [];
+  const node = (nd) => nd && [{ path: nd.path }, tr(nd, lang), '', t(lang, 'Дивитись', 'Смотреть')];
+  const n1 = needs[1] && tintFor(site, 'needs', needs[1]);
+  const add = (...cands) => { for (const b of cands) if (b && b[0] && b[0].path && !used.has(b[0].path) && cnt(b[0].path) >= 3) { used.add(b[0].path); banners.push(b); return; } };
+  add(need0 && [need0, fLabel(site, 'Потреба', n0, lang), needCfg ? tr(needCfg.sub, lang) : '', t(lang, 'Підібрати', 'Подобрать')], node(x.catNode));
+  add(act0 && [act0, actCfg && actCfg.h1 ? tr(actCfg.h1, lang) : `${t(lang, 'Засоби з активом', 'Средства с активом')}: ${lang === 'ru' ? act0.ru || act0.name : act0.name}`, '', t(lang, 'Дивитись', 'Смотреть')],
+    n1 && [n1, fLabel(site, 'Потреба', needs[1], lang), '', t(lang, 'Підібрати', 'Подобрать')], node(x.catNode), node(x.topNode));
+  add(x.brandPath && [{ path: x.brandPath }, prod.brand, t(lang, 'Усі засоби бренду', 'Все средства бренда'), t(lang, 'До бренду', 'К бренду')],
+    x.topNode && [{ path: x.topNode.path }, `${t(lang, 'Усі', 'Все')} ${tr(x.topNode, lang).toLowerCase()}`, '', t(lang, 'Дивитись', 'Смотреть')]);
   const PQ = [['Скільки чекати результату?', 'Сколько ждать результата?'], ['Можна разом із ретинолом?', 'Можно вместе с ретинолом?'], ['Чи можна влітку?', 'Можно ли летом?'], ['Це та сама формула, що раніше?', 'Это та же формула, что раньше?'], ['Як вписати в мою рутину?', 'Как вписать в мою рутину?']];
   const pFaq = faq.length ? faq : TP ? PQ.map(([u, r]) => ({ q: t(lang, u, r), a: tp('[Відповідь від «Контенту», 2–4 речення.]'), tpl: 1 })) : [];
   const gFaq = (site.cfg.productFaq || []).map((f) => ({ q: tr(f.q, lang), a: esc(tr(f.a, lang)) }));

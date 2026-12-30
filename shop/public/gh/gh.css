@@ -1540,3 +1540,6 @@ body.ntf-open { overflow: hidden; }
 .fb-opt { color: var(--soft); font-size: 13px; }
 .fb-tl { display: inline-block; }
 .fb textarea { margin-top: 8px; }
+/* ТЗ ч. 5, розділ 1: відступ під H2 «Твої сім вечорів» 20 px; телефон, шапка підбірки за активом: від тексту під H1 до карток 20 px */
+#mb-in .sec-hr { margin-bottom: 20px; }
+@media (max-width: 767px) { .ph-active .ph-g { row-gap: 20px; } .ph-active .h-cards { margin-top: 0; } }

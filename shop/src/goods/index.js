@@ -39,6 +39,8 @@ CREATE INDEX IF NOT EXISTS goods_reviews_sku ON goods_reviews(site, sku, approve
 CREATE TABLE IF NOT EXISTS goods_survey (site TEXT NOT NULL, number INTEGER NOT NULL, rating INTEGER, comment TEXT, device TEXT, lang TEXT, created_at INTEGER, updated_at INTEGER, PRIMARY KEY (site, number));`);
 // «Повідомити про наявність» (ТЗ ч. 6, 8.1): власна черга з каналом (пошта або телефон), обʼємом і галочкою новин; спільну stock_watch (лише e-mail) не чіпаємо.
 // Розсилку робимо в релізі 3; до того Хелен пише вручну за списком в адмінці (вкладка «Наявність»).
+// журнал пошуку без результату (ТЗ ч. 5, розділ 10): запит, скільки разів, коли востаннє
+db.exec(`CREATE TABLE IF NOT EXISTS goods_search_miss (site TEXT NOT NULL, q TEXT NOT NULL, lang TEXT, n INTEGER NOT NULL DEFAULT 0, last_at INTEGER, PRIMARY KEY (site, q))`);
 db.exec(`CREATE TABLE IF NOT EXISTS goods_notify (site TEXT NOT NULL, sku TEXT NOT NULL, channel TEXT NOT NULL, contact TEXT NOT NULL, volume TEXT, news INTEGER NOT NULL DEFAULT 0, lang TEXT, created_at INTEGER, notified_at INTEGER, PRIMARY KEY (site, sku, channel, contact))`);
 // форма «Чи легко було оформити замовлення?» (ТЗ ч. 6, 8.2): службові дані до відповіді
 for (const c of ['consent INTEGER', 'browser TEXT', 'screen TEXT', 'ship TEXT', 'pay TEXT', 'promo INTEGER']) addCol('goods_survey', c.split(' ')[0], c.split(' ')[1]);
@@ -494,6 +496,9 @@ module.exports = function goods(app, C) {
     if (!productRow(req.site, sku, 'uk') || !(rating >= 1 && rating <= 5) || String(b.text || '').trim().length < 3 || b.website) return res.status(400).json({ error: 'bad' });
     db.prepare('INSERT INTO goods_reviews(site,sku,lang,author,skin,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,?,0)').run(req.site.id, sku, b.lang === 'ru' ? 'ru' : 'uk', String(b.author || '').trim().slice(0, 40), SKINS.includes(b.skin) ? b.skin : '', rating, String(b.text).trim().slice(0, 1500), Date.now());
     notify(req.site, `Новий відгук на ${sku}: ${'★'.repeat(rating)}\n${String(b.text).trim().slice(0, 300)}\nМодерація: /admin/goods/#reviews`).catch(() => {});
+    // лист Хелен про новий відгук (ТЗ ч. 5, 4.4) на ту саму адресу, що й відгуки про оформлення; поки немає відправника - чернетка в журналі пошти
+    const to = (J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:survey:' + req.site.id) || {}).v, {}).email || '').trim();
+    if (to) require('../mail').send(req.site, 'review', sku, to, `Girl hour: новий відгук на товар ${sku}, ${rating} з 5`, `<p>${'★'.repeat(rating)}</p><p>${V.esc(String(b.text).trim().slice(0, 1500))}</p><p>Опублікувати чи відхилити: https://${req.site.domain}/admin/goods/#reviews</p>`).catch((e) => console.error('review mail', e.message));
     res.json({ ok: true });
   }));
   // Опитування на «Дякуємо» (правки Лени, ч. 2): одна відповідь на замовлення, оцінка зберігається одразу; без персональних даних
@@ -534,10 +539,13 @@ module.exports = function goods(app, C) {
     const lang = o.lang === 'ru' ? 'ru' : 'uk';
     res.send(V.thanksPage(req.site, { lang, path: lang === 'ru' ? '/ru/' : '/', title: `№${o.number}`, canonical: '', type: 'thanks' }, o, { SHIP_T, PAY_T, survey: db.prepare('SELECT * FROM goods_survey WHERE site=? AND number=?').get(req.site.id, o.number) }));
   }));
+  // фід Google Merchant за адресою /feed.xml (ТЗ ч. 5, 10.3): лише «В наявності» з ціною
+  app.get(['/feed.xml', '/ru/feed.xml'], only((req, res) => feed(req, res, req.path.startsWith('/ru/') ? 'ru' : 'uk')));
   app.get(['/search/', '/ru/search/'], only((req, res) => {
     const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk';
     const q = String(req.query.q || '').trim().slice(0, 80);
     const list = search(req.site, lang, q);
+    if (q.length >= 2 && !list.length) db.prepare('INSERT INTO goods_search_miss(site,q,lang,n,last_at) VALUES (?,?,?,1,?) ON CONFLICT(site,q) DO UPDATE SET n=n+1, last_at=excluded.last_at, lang=excluded.lang').run(req.site.id, q.toLowerCase(), lang, Date.now());
     res.send(V.listPage(req.site, { lang, path: req.path, type: 'search', title: q, h1: (lang === 'ru' ? 'Поиск: ' : 'Пошук: ') + q, robots: 'noindex, follow', canonical: '' }, list.slice(0, 48), { facets: [], q, total: list.length, hits: list.length ? [] : hits(req.site, lang, 4), num: 1, pages: 1, ...ctx(req.site) }));
   }));
   app.get(/.*/, only((req, res, next) => {
@@ -552,7 +560,13 @@ module.exports = function goods(app, C) {
     if (m) { p = m[1]; num = +m[2]; }
     const lang = p.startsWith('/ru/') ? 'ru' : 'uk';
     const page = pageAt(site, p);
+    // RU-сторінку показуємо лише з готовим перекладом (ТЗ ч. 5, розділ 8): немає RU-сторінки, а UA є - 301 на UA
+    if (!page && lang === 'ru' && pageAt(site, V.langPath(p, 'uk'))) return res.redirect(301, V.langPath(p, 'uk') + (req.url.slice(req.path.length) || ''));
     if (!page) return res.status(404).send(V.notFound(site, lang, hits(site, lang, 8)));
+    { // hreflang другої мови лише коли та сторінка є й опублікована (розділ 8)
+      const alt = J(page.alternates, null), o = lang === 'ru' ? 'uk' : 'ru';
+      if (alt && alt[o] && !pageAt(site, V.langPath(V.langPath(p, 'uk'), o))) { delete alt[o]; page.alternates = JSON.stringify(alt); }
+    }
     res.set('Cache-Control', 'public, max-age=60');
     const d = J(page.data, {});
     const X = ctx(site);
@@ -564,13 +578,35 @@ module.exports = function goods(app, C) {
         const variants = base.variants.length ? base.variants : [base];
         const prod = (req.query.variant && variants.find((v) => volSlug(v.volume) === String(req.query.variant))) || (req.query.v && variants.find((v) => v.sku === req.query.v)) || base;
         const mains = all.filter((x) => x.main && x.sku !== base.sku);
-        let related = (d.related || []).map((s) => mains.find((x) => x.sku === s)).filter(Boolean);
+        // рекомендації (ТЗ ч. 5, 4.3): порядок «Перевірено» → «Хіт» → решта, «Під замовлення» в кінці; поточного товару немає
+        const rk = (x) => (x.status === 'preorder' ? 10 : 0) + (x.labels.includes('перевірено на собі') ? 0 : x.labels.includes('хіт') ? 1 : 2);
+        const rsort = (l) => l.map((x, i) => [x, i]).sort((a, b2) => rk(a[0]) - rk(b2[0]) || a[1] - b2[1]).map((a) => a[0]);
+        const need1 = [].concat((base.attrs || {})['Потреба'] || [])[0];
+        let related = (d.related || []).map((s) => mains.find((x) => x.sku === String(s))).filter(Boolean);
         // «З чим поєднувати» без ручного списку: наступний крок рутини (тонер -> сироватка -> крем -> SPF)
         const steps = (site.cfg.routine || []).map((r) => r.path), si = steps.findIndex((s) => (base.category_path || '').startsWith(s));
-        if (!related.length && si >= 0 && steps[si + 1]) related = mains.filter((x) => (x.category_path || '').startsWith(steps[si + 1])).slice(0, 8);
+        if (!related.length && si >= 0) {
+          // сусідні кроки рутини з тією ж потребою; для ретинолу й кислот SPF першим
+          const near = [steps[si + 1], steps[si - 1]].filter(Boolean), spf = steps.find((s) => /spf/.test(s));
+          const acid = [].concat((base.attrs || {})['Актив'] || []).some((a) => /ретинол|кислот/i.test(a));
+          const pick = (pfx) => mains.filter((x) => (x.category_path || '').startsWith(pfx));
+          let pool = [...(acid && spf ? pick(spf) : []), ...near.flatMap(pick)];
+          const same = pool.filter((x) => !need1 || [].concat((x.attrs || {})['Потреба'] || []).includes(need1));
+          related = [...new Set([...(acid && spf ? pick(spf) : []), ...(same.length >= 2 ? same : pool)])];
+        }
+        if (related.length < 2) related = [];
         const catNode = tree(site)[V.langPath(base.category_path || '', 'uk')];
-        const similar = mains.filter((x) => x.category_path === base.category_path).slice(0, 8);
-        const sameBrand = mains.filter((x) => base.brand && (x.brand || '').toLowerCase() === base.brand.toLowerCase()).slice(0, 8);
+        const sameCat = mains.filter((x) => x.category_path === base.category_path);
+        let similar = sameCat.filter((x) => need1 && [].concat((x.attrs || {})['Потреба'] || [])[0] === need1);
+        if (similar.length < 4) similar = [...similar, ...sameCat.filter((x) => !similar.includes(x))];
+        similar = rsort(similar).slice(0, 8); related = rsort(related).slice(0, 8);
+        let sameBrand = rsort(mains.filter((x) => base.brand && (x.brand || '').toLowerCase() === base.brand.toLowerCase())).slice(0, 8);
+        if (sameBrand.length < 2) sameBrand = [];
+        // банери: скільки товарів на сторінці (банер лише коли їх щонайменше 3); верхній розділ товару для «Усі [категорія]»
+        const cntCache = {};
+        const count = (p0) => { if (cntCache[p0] != null) return cntCache[p0]; const pg = pageAt(site, V.langPath(p0, page.lang)) || { path: p0, data: '{}' }; return (cntCache[p0] = productsFor(site, pg, page.lang).length); };
+        const T0 = tree(site); let topNode = T0[V.langPath(base.category_path || '', 'uk')];
+        while (topNode && topNode.parent && T0[topNode.parent] && !T0[topNode.parent].hub) topNode = T0[topNode.parent];
         // аромат / відтінок (п. 5.6): окремі товари зі своїми сторінками; плашки ведуть на «сестер» - той самий бренд, розділ і назва
         const famKey = ['Аромат', 'Відтінок'].find((k) => (base.attrs || {})[k]);
         const family = famKey ? all.filter((x) => x.main && x.brand === base.brand && x.category_path === base.category_path && x.name_uk === base.name_uk && (x.attrs || {})[famKey]) : [];
@@ -586,7 +622,7 @@ module.exports = function goods(app, C) {
         // title (ТЗ ч. 5, 4.7): з файлу як є; запасний «{тип засобу} {назва латиницею} | Girl hour», довше 60 знаків - без « | Girl hour»
         const fbT = `${prod.name || ''}${prod.line_name ? ' ' + prod.line_name : ''}`.trim(), fbTitle = d.code ? (`${fbT} | ${site.name}`.length > 60 ? fbT : `${fbT} | ${site.name}`) : null;
         const T = { h1, title: d.title || fbTitle || tpl(site, 'title', { ...prod, h1 }, page.lang), description: page.description || tpl(site, 'description', prod, page.lang) };
-        return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, related, similar, sameBrand, brandPath: brandPage && brandPage.path, catNode, family, famKey, seoHtml, reviews: reviewsOf(site, base.sku), canMono: monoOn(site, cfgOf(site)), ...X }));
+        return res.send(V.productPage(site, { ...page, h1: T.h1, title: T.title, description: T.description, canonical: `https://${site.domain}${page.path}` }, prod, { variants, related, similar, sameBrand, brandPath: brandPage && brandPage.path, catNode, family, famKey, seoHtml, count, topNode, reviews: reviewsOf(site, base.sku), canMono: monoOn(site, cfgOf(site)), ...X }));
       }
       case 'category': case 'brand': {
         const sel = parseF(req.query.f);
@@ -618,7 +654,9 @@ module.exports = function goods(app, C) {
         const pages = Math.max(1, Math.ceil(list.length / per));
         if (num > pages) return res.status(404).send(V.notFound(site, lang, hits(site, lang, 8)));
         const filtered = Object.keys(sel).length || pr || sort || line;
-        let pv = num > 1 ? { ...page, canonical: `https://${site.domain}${page.path}filter/page=${num}/`, path: `${page.path}filter/page=${num}/`, body_html: '' } : page;
+        // сторінки 2+: canonical на себе, title «… · сторінка N» (ТЗ ч. 5, розділ 10); порожня категорія - noindex
+        let pv = num > 1 ? { ...page, title: `${page.title || page.h1} · ${lang === 'ru' ? 'страница' : 'сторінка'} ${num}`, canonical: `https://${site.domain}${page.path}filter/page=${num}/`, path: `${page.path}filter/page=${num}/`, body_html: '' } : page;
+        if (!list.length && !filtered) pv = { ...pv, robots: 'noindex, follow' };
         if (filtered) pv = { ...pv, robots: 'noindex, follow', canonical: `https://${site.domain}${page.path}` };
         return res.send(V.listPage(site, pv, list.slice((num - 1) * per, num * per), { facets: fac, sel, price: pr ? pr[0] : '', sort, num, pages, base: page.path, total: list.length, intro: num > 1 ? '' : d.intro, all, line: line ? line.name : '', ...X }));
       }
@@ -770,6 +808,46 @@ module.exports = function goods(app, C) {
     res.json({ rows, counts: Object.values(by).sort((a, b) => b.n - a.n) });
   });
   r.post('/api/notify/done', (req, res) => { const sku = String((req.body || {}).sku || ''); db.prepare('UPDATE goods_notify SET notified_at=? WHERE site=? AND sku=? AND notified_at IS NULL').run(Date.now(), req.site.id, sku); res.json({ ok: true }); });
+  r.get('/api/search-miss', (req, res) => res.json({ rows: db.prepare('SELECT q, lang, n, last_at FROM goods_search_miss WHERE site=? ORDER BY n DESC, last_at DESC LIMIT 500').all(req.site.id) }));
+  r.post('/api/search-miss/del', (req, res) => { db.prepare('DELETE FROM goods_search_miss WHERE site=? AND q=?').run(req.site.id, String((req.body || {}).q || '')); res.json({ ok: true }); });
+  // блог (ТЗ ч. 5, розділ 7): статті /blog/{slug}/ і /ru/blog/{slug}/; редактор - вкладка «Блог»
+  const artPath = (slug, lang) => `${lang === 'ru' ? '/ru' : ''}/blog/${slug}/`;
+  const BL_DATA = ['rubric', 'date', 'min', 'lead', 'cover', 'checked', 'notes', 'stepsTitle'];
+  r.get('/api/blog', (req, res) => {
+    const rows = db.prepare(`SELECT path, lang, h1, published, data, updated_at FROM pages WHERE site=? AND type='article' ORDER BY json_extract(data,'$.date') DESC, path`).all(req.site.id);
+    res.json({ rows: rows.map((x) => { const d = J(x.data, {}); return { path: x.path, lang: x.lang, h1: x.h1, published: x.published, rubric: d.rubric || '', date: d.date || '' }; }) });
+  });
+  r.get('/api/blog/one', (req, res) => {
+    const pg = db.prepare(`SELECT * FROM pages WHERE site=? AND type='article' AND path=?`).get(req.site.id, String(req.query.path || ''));
+    if (!pg) return res.status(404).json({ error: 'not found' });
+    const d = J(pg.data, {});
+    res.json({ path: pg.path, lang: pg.lang, slug: pg.path.replace(/^\/ru/, '').split('/')[2], h1: pg.h1, title: pg.title || '', description: pg.description || '', body_html: pg.body_html || '', published: pg.published, ...Object.fromEntries(BL_DATA.map((k) => [k, d[k] || ''])),
+      products: (d.products || []).join(', '), brands: (d.brands || []).join(', '), short: (d.short || []).join('\n'), steps: (d.steps || []).join('\n'), faq: d.faq || [] });
+  });
+  r.put('/api/blog', (req, res) => {
+    const b = req.body || {}, lang = b.lang === 'ru' ? 'ru' : 'uk', slug = String(b.slug || '').trim().toLowerCase();
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || !String(b.h1 || '').trim()) return res.status(400).json({ error: 'Потрібні адреса (латиниця, цифри, дефіс) і заголовок H1' });
+    const p = artPath(slug, lang), old = db.prepare('SELECT * FROM pages WHERE site=? AND path=?').get(req.site.id, p);
+    if (old && old.type !== 'article') return res.status(409).json({ error: 'Ця адреса вже зайнята іншою сторінкою' });
+    const list = (v, re) => String(v || '').split(re).map((x) => x.trim()).filter(Boolean);
+    const d = J(old && old.data, {});
+    for (const k of BL_DATA) { const v = s1(b[k], k === 'lead' || k === 'notes' ? 2000 : 300).trim(); if (v) d[k] = k === 'min' ? +v || v : v; else delete d[k]; }
+    d.products = list(b.products, /[\s,;]+/).slice(0, 12); d.brands = list(b.brands, /,/).slice(0, 6);
+    d.short = list(b.short, /\n/).slice(0, 6); d.steps = list(b.steps, /\n/).slice(0, 12);
+    d.faq = (Array.isArray(b.faq) ? b.faq : []).map((f) => ({ q: s1(f && f.q, 300).trim(), a: s1(f && f.a, 2000).trim() })).filter((f) => f.q && f.a).slice(0, 8);
+    const D = req.site.domain, pub = b.published ? 1 : 0, other = artPath(slug, lang === 'ru' ? 'uk' : 'ru');
+    const hasOther = !!db.prepare('SELECT 1 FROM pages WHERE site=? AND path=? AND published=1').get(req.site.id, other);
+    // hreflang лише коли є обидві мови (розділ 8)
+    const alt = (u, r2) => JSON.stringify(u && r2 ? { uk: `https://${D}${artPath(slug, 'uk')}`, ru: `https://${D}${artPath(slug, 'ru')}` } : u ? { uk: `https://${D}${artPath(slug, 'uk')}` } : { ru: `https://${D}${artPath(slug, 'ru')}` });
+    const crumbs = JSON.stringify(lang === 'ru' ? [{ name: 'Главная', url: '/ru/' }, { name: 'Блог', url: '/ru/blog/' }, { name: s1(b.h1, 200).replace(/\*/g, ''), url: p }] : [{ name: 'Головна', url: '/' }, { name: 'Блог', url: '/blog/' }, { name: s1(b.h1, 200).replace(/\*/g, ''), url: p }]);
+    const row = { site: req.site.id, path: p, lang, h1: s1(b.h1, 200).trim(), title: s1(b.title, 200).trim() || null, description: s1(b.description, 400).trim() || null, body_html: s1(b.body_html, 100000), data: JSON.stringify(d), published: pub, alternates: alt(lang === 'uk' ? pub : hasOther, lang === 'ru' ? pub : hasOther), breadcrumbs: crumbs, now: Date.now() };
+    if (old) db.prepare('UPDATE pages SET h1=@h1, title=@title, description=@description, body_html=@body_html, data=@data, published=@published, in_sitemap=@published, alternates=@alternates, breadcrumbs=@breadcrumbs, updated_at=@now WHERE site=@site AND path=@path').run(row);
+    else db.prepare(`INSERT INTO pages(site,path,lang,type,h1,title,description,body_html,data,published,in_sitemap,alternates,breadcrumbs,sort,updated_at) VALUES (@site,@path,@lang,'article',@h1,@title,@description,@body_html,@data,@published,@published,@alternates,@breadcrumbs,0,@now)`).run(row);
+    // друга мова: оновити її hreflang
+    const o = db.prepare('SELECT published FROM pages WHERE site=? AND path=?').get(req.site.id, other);
+    if (o) { const uk = lang === 'uk' ? pub : o.published, ru = lang === 'ru' ? pub : o.published; db.prepare('UPDATE pages SET alternates=? WHERE site=? AND path=?').run(alt(uk, ru), req.site.id, other); }
+    res.json({ ok: true, path: p });
+  });
   r.get('/api/survey', (req, res) => {
     const rows = surveyRows(req), rated = rows.filter((r2) => r2.rating), avg = rated.length ? Math.round(rated.reduce((x, r2) => x + r2.rating, 0) / rated.length * 100) / 100 : null;
     res.json({ rows, avg, email: (J((db.prepare('SELECT v FROM kv WHERE k=?').get('goods:survey:' + req.site.id) || {}).v, {}).email || '') });
