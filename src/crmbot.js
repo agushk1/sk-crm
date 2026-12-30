@@ -58,7 +58,7 @@ async function offerDraft(draftId) {
 // Відправка тексту клієнту одним повідомленням; лише команди (cmd/slmgr/ospp/reg/DISM) - окремими, щоб їх легко копіювати.
 // Пауза 2,5 с між повідомленнями (Вадим 21.12: «5 повідомлень за 3 секунди» - не можна)
 const CMD = /^(cd |cscript |slmgr |reg |dism |DISM |sfc |powershell |irm |winget |msiexec )/i;
-async function sendParts(convId, text, who) {
+async function sendParts(convId, text, who, opt = {}) {
   const c = db.prepare('SELECT channel FROM conversations WHERE id=?').get(convId);
   let parts = [text];
   if (c && c.channel !== 'email') {
@@ -70,7 +70,8 @@ async function sendParts(convId, text, who) {
     if (buf.join('\n').trim()) parts.push(buf.join('\n').trim());
   }
   for (let i = 0; i < parts.length; i++) {
-    if (i) await new Promise(r => setTimeout(r, 2500));
+    // автовідповідь - пауза як на набір (~16 знаків/с, 2-15 с), інакше 2,5 с
+    if (i) await new Promise(r => setTimeout(r, opt.human ? Math.min(15e3, 2e3 + parts[i].length * 60) : 2500));
     await hub.send(convId, parts[i], who);
   }
 }

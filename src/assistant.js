@@ -110,12 +110,27 @@ function linkOrders(cl, rows) {
 }
 
 // «Веде Claude»: відповідь іде клієнту одразу, Вадиму - копія в бот
+// Людський темп (Вадим 30.12): перша відповідь до 3 хв (не миттєво, залежно від довжини), між повідомленнями - пауза за довжиною.
+// Коди підтвердження - без затримки (живуть ~10 хв).
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function humanWait(conv, body) {
+  if (/(код|code|cid|підтвердження)/i.test(body) && /\b\d{4,8}\b/.test(body)) return true;
+  const lastIn = db.prepare(`SELECT id, ts FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(conv.id);
+  if (!lastIn) return true;
+  const target = Math.min(170e3, 50e3 + body.length * 250 + Math.random() * 30e3);
+  const wait = target - (Date.now() - lastIn.ts);
+  if (wait > 0) await sleep(wait);
+  // Поки чекали: хтось уже відповів або клієнт дописав (на нове повідомлення буде нова відповідь) - не надсилати цю
+  const last = db.prepare('SELECT id, direction FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 1').get(conv.id);
+  return last && last.direction === 'in' && last.id === lastIn.id;
+}
 async function autoSend(conv, text, finished) {
   const bot = require('./crmbot');
   const note = (text.split(/\n*ДЛЯ ВАДИМА:/)[1] || '').trim();
   const body = clientPart(text);
+  if (body && body !== '-' && !(await humanWait(conv, body))) return;
   if (body && body !== '-') {
-    try { await bot.sendParts(conv.id, body, 'Claude (веде сам)'); }
+    try { await bot.sendParts(conv.id, body, 'Claude (веде сам)', { human: true }); }
     catch (e) { await bot.notify(`${bot.head(conv.id)}\n\nClaude не зміг надіслати: ${e.message}\nТекст:\n${body}`); return; }
   } else db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0)), alerted_at=NULL, unread=0 WHERE id=?').run(conv.id);
   if (finished) db.prepare('UPDATE conversations SET autopilot=0 WHERE id=?').run(conv.id);
@@ -147,7 +162,8 @@ async function draft(convId, opt = {}) {
   const system = 'Ти - Роман, живий консультант підтримки інтернет-магазину ліцензійних ключів Smart Keys (smart-keys.com.ua, buykey.com.ua). ' +
     'Готуєш чернетку відповіді; власник Вадим натисне «Надіслати» і вона піде клієнту як є. Тому пиши так, як написав би досвідчений Вадим: ' +
     'коротко, по-людськи, з готовим рішенням, а не з розпитуванням. Поверни ЛИШЕ текст для клієнта, без лапок і пояснень.\n' +
-    'ТОН (Вадим 30.12: «не прям френдлі»): тепло, живо, як уважний продавець, який радий клієнту, а не інструкція. Клієнт уже купував у нас - подякуй, що повернувся. ' +
+    'ТОН (Вадим 30.12: «не прям френдлі»): тепло, живо, як уважний продавець, який радий клієнту, а не інструкція. Не пиши «дякуємо, що знову до нас/завітали». ' +
+    'Клієнт уже купував у нас (рядок «Покупки») понад 7 днів тому, і в розмові НЕМАЄ скарги, повернення чи проблеми - один раз за розмову, мимохідь, спитай, як працює попередня покупка (напр. «До речі, як там Office, все працює?»), щоб людина бачила, що ми її пам\'ятаємо. Не питай повторно і не питай, якщо клієнт прийшов з проблемою. ' +
     'Хоче купити - ОДРАЗУ в першій відповіді дай пряме посилання на потрібний товар і ціну з блоку «Товари на сайті» (не головну сторінку, не «знайдіть на сайті»). ' +
     '«Якщо щось буде незрозуміло - пишіть» - не частіше одного разу за розмову. Побажання гарного дня/вечора - лише коли розмова справді завершується (подякував, все працює, попрощався), не посеред розмови. ' +
     'На «ок, зараз оформлю» - коротко й тепло, напр.: «Чудово, чекаю». Строк видачі («за кілька хвилин», «одразу») НЕ обіцяй, якщо блок «Наявність» не підтверджує, що товар є і видається автоматично - тоді просто «після оплати надішлемо на пошту». Товар позначено в «Наявності» як закінчений - ПЕРЕДАТИ ВАДИМУ.\n' +
