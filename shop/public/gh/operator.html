@@ -137,6 +137,7 @@ function imp() {
   document.getElementById('impC').onclick = function () {
     var f = document.getElementById('impF').files[0], m = document.getElementById('impM');
     if (!f) { m.textContent = 'Обери файл'; return; }
+    if (f.size > 5 * 1024 * 1024) { m.textContent = 'Файл більший за 5 МБ: розбий його на кілька або прибери зайві аркуші й картинки'; return; }
     m.textContent = 'Перевіряю…';
     fetch('/admin/goods/api/import/check?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).then(function (r) { return r.json(); }).then(function (j) {
       m.textContent = '';

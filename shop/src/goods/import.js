@@ -368,10 +368,11 @@ function applySets(site, rep) {
 // ---------- маршрути адмінки ----------
 module.exports = function mountImport(r) {
   db.exec('CREATE TABLE IF NOT EXISTS goods_rows (site TEXT NOT NULL, code TEXT NOT NULL, lang TEXT NOT NULL, row TEXT, updated_at INTEGER, PRIMARY KEY (site, code, lang))');
-  const raw = express.raw({ type: () => true, limit: '20mb' });
+  const raw0 = express.raw({ type: () => true, limit: '5mb' });
+  const raw = (req, res, next) => raw0(req, res, (e) => (e ? res.status(413).json({ error: 'Файл більший за 5 МБ' }) : next())); // XLSX на 200 карток - сотні КБ; більше 5 МБ не приймаємо (розбір синхронний)
   r.post('/api/import/check', raw, (req, res) => {
     let book;
-    try { book = readXlsx(req.body); } catch (e) { return res.status(400).json({ error: 'Не вдалося прочитати файл: потрібен XLSX (Excel або Google Таблиці → Завантажити → .xlsx)' }); }
+    try { book = readXlsx(req.body); } catch (e) { if (/^Заб|^Зав/.test(e.message)) return res.status(400).json({ error: e.message }); return res.status(400).json({ error: 'Не вдалося прочитати файл: потрібен XLSX (Excel або Google Таблиці → Завантажити → .xlsx)' }); }
     const cards = findSheet(book, ['Код', 'Мова']) || findSheet(book, ['Код', 'Ціна, ₴']) || findSheet(book, ['Код', 'Наявність']), pages = findSheet(book, ['URL', 'H1']), sets = findSheet(book, ['Код набору']);
     if (!cards && !pages && !sets) return res.status(400).json({ error: 'У файлі немає аркуша з колонкою «Код» (картки) чи «URL» (сторінки)' });
     const reps = [];

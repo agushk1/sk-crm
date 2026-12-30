@@ -413,7 +413,8 @@ function feed(req, res, lang) {
   const site = req.site, d = site.domain;
   const abs = (u) => (u && u.startsWith('/') ? `https://${d}${u}` : u);
   const x = V.esc;
-  const items = allProducts(site, lang, true).filter((p) => p.price > 0 && p.status === 'in').map((p) => { // без ціни у фід не йде (ТЗ ч. 6, розділ 1); лише «В наявності» (ТЗ ч. 5, 10.3)
+  // демо-товари тестової копії (артикул demo-…) у фід не йдуть: ТЗ ч. 5, 10.2 - перед переїздом їх видаляємо, у Merchant їм не місце
+  const items = allProducts(site, lang, true).filter((p) => p.price > 0 && p.status === 'in' && !/^demo-/i.test(p.sku)).map((p) => { // без ціни у фід не йде (ТЗ ч. 6, розділ 1); лише «В наявності» (ТЗ ч. 5, 10.3)
     const pd = J(p.pdata, {}).feed || {};
     const img = J(p.images, []);
     const st = p.status === 'in' ? 'in_stock' : p.status === 'preorder' ? 'backorder' : 'out_of_stock';
