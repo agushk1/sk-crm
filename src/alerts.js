@@ -31,7 +31,10 @@ async function tick() {
   // чернетки для всіх, хто чекає >2 хв без чернетки (таймер міг загубитися при перезапуску)
   for (const c of waiting(2 * 60e3, 6)) if (!c.autopilot && drafting.size < 2) ensureDraft(c);
   // Чати, передані гілці підтримки (handoff), перші 30 хв у зведення Вадиму не йдуть
-  const rows = waiting(minutes * 60e3).filter(c => !db.prepare(`SELECT 1 FROM auto_log WHERE conv_id=? AND kind='handoff' AND ts>?`).get(c.id, Date.now() - 30 * 60e3));
+  // (підтримка опитує чергу кожні 3 хв удень і раз на годину вночі 23-07 Києва - тоді чекаємо 70 хв)
+  const h = Number(new Date().toLocaleString('en-US', { timeZone: 'Europe/Kyiv', hour: 'numeric', hour12: false })) % 24;
+  const hold = (h >= 23 || h < 7 ? 70 : 30) * 60e3;
+  const rows = waiting(minutes * 60e3).filter(c => !db.prepare(`SELECT 1 FROM auto_log WHERE conv_id=? AND kind='handoff' AND ts>?`).get(c.id, Date.now() - hold));
   if (!rows.length) return;
   const last = Number((db.prepare('SELECT value FROM settings WHERE key=?').get(KEY) || {}).value || 0);
   const fresh = rows.some(c => !c.alerted_at || c.alerted_at < c.last_in_at); // новий чекаючий - не чекати повтору
