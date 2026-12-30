@@ -109,7 +109,14 @@ async function startTelegram(existing) {
   };
 
   // Підтягнути останні діалоги при старті і далі кожні 5 хв (страховка, якщо подію нового повідомлення пропущено)
-  await sync(50, 20, true);
+  // Сторож зв'язку (30.12: після перезавантаження сервера мережа ще не піднялась, GramJS завис - Telegram мовчав годинами).
+  // 3 невдалі перевірки поспіль (кожні 2 хв) - вихід процесу, systemd перезапускає CRM і Telegram підключається наново.
+  let fails = 0;
+  setInterval(async () => {
+    try { await Promise.race([client.getMe(), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 30e3))]); fails = 0; }
+    catch (e) { console.error('[telegram] перевірка зв\'язку:', e.message); if (++fails >= 3) { console.error('[telegram] немає зв\'язку - перезапуск'); process.exit(1); } }
+  }, 2 * 60e3);
+  await sync(50, 20, true).catch(e => console.error('[telegram] стартова звірка', e.message));
   setInterval(() => sync(30, 10, false).catch(e => console.error('[telegram] sync', e.message)), 5 * 60e3);
   async function sync(nd, nm, startup) {
   const dialogs = await client.getDialogs({ limit: nd });

@@ -418,6 +418,10 @@ app.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`CRM на п
   for (const [n, f] of [['telegram', './channels/telegram'], ['whatsapp', './channels/whatsapp'], ['email', './channels/email']]) {
     Promise.resolve().then(() => require(f)()).catch(e => console.error(`[${n}] помилка запуску:`, e.message));
   }
+  // Telegram налаштовано, але за 4 хв не підключився (мережа після перезавантаження, завислий connect) - перезапуск процесу
+  setTimeout(() => {
+    if (require('./config').get('TG_SESSION') && !hub.channels.telegram) { console.error('[telegram] не підключився за 4 хв - перезапуск'); process.exit(1); }
+  }, 4 * 60e3);
   require('./alerts').start();
   try { console.log('[clients] дублікатів зведено:', require('./clients').dedupe()); } catch (e) { console.error('[clients]', e.message); }
   require('./clients').startEnrich();
