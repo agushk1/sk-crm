@@ -216,8 +216,11 @@ function autoAllowed(conv, msgs) {
   if (!String(cfg.get('AUTO_CHANNELS') || 'telegram,whatsapp,viber').split(',').includes(conv.channel)) return false;
   if (String(conv.external_id).startsWith('-')) return false;
   if (String(cfg.get('AUTO_EXCLUDE') || '').split(',').map(x => x.trim()).includes(String(conv.id))) return false;
-  const manual = msgs.some(m => m.direction === 'out' && /^телефон\//.test(m.author || '') && !/^Вітаю!\s*Це Роман/.test(m.text || '') && m.ts > Date.now() - 20 * 60e3);
-  return !manual;
+  // Людина/гілка підтримки щойно писала сама (телефон, Telegram Web, «погоджено Вадимом») - 20 хв не втручатися
+  const manual = msgs.some(m => m.direction === 'out' && /^(телефон\/|Claude \(погоджено)/.test(m.author || '') && !/^Вітаю!\s*Це Роман/.test(m.text || '') && m.ts > Date.now() - 20 * 60e3);
+  // Розмову вже передали Вадиму - 6 год її веде людина
+  const handed = db.prepare(`SELECT 1 FROM auto_log WHERE conv_id=? AND kind='handoff' AND ts>?`).get(conv.id, Date.now() - 6 * 3600e3);
+  return !manual && !handed;
 }
 function autoLog(convId, kind, reason, text) {
   try { db.prepare('INSERT INTO auto_log (conv_id,ts,kind,reason,text) VALUES (?,?,?,?,?)').run(convId, Date.now(), kind, reason || null, text || null); } catch (e) { console.error('[auto]', e.message); }
