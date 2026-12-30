@@ -15,6 +15,9 @@ const domain = args.find((a) => !a.startsWith('--')) || 'girlhour.com.ua';
 const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'sites', ID + '.json'), 'utf8'));
 // дані Лени (girlhour-dani-reliz1-chastyna4.xlsx, 23.12): шапки брендів, лінійки з кодами, описи підкатегорій, маска-бар
 const R1 = JSON.parse(fs.readFileSync(path.join(__dirname, 'gh-data', 'reliz1.json'), 'utf8'));
+// дані до релізу 2 (girlhour-dani-reliz2.xlsx, 24.12): аркуш «Маска-бар» замінює аркуш частини 4; довідники, синоніми, колонки імпорту
+const R2 = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'gh-data', 'reliz2.json'), 'utf8')); } catch { return {}; } })();
+if ((R2.maskBar || []).length) R1.maskBar = R2.maskBar;
 const now = Date.now();
 
 const site = db.prepare('SELECT * FROM sites WHERE id=?').get(ID);
@@ -365,6 +368,8 @@ const MB = {
 // Набір у кошику = товар maskbar-1..4 (ціна в адмінці, «Залишки й ціни»). RU-тексти варіантів прийдуть у релізі 2: поки задачі вечорів RU лише в «Для всех».
 const mbVariants = (lang) => (R1.maskBar || []).map((v, i) => ({ sku: `maskbar-${i + 1}`, name: lang === 'ru' ? MB.ru.types[i] || v.name : v.name, for: v.for, often: v.often, warn: v.warn,
   nights: v.nights.map((n, j) => ({ ...n, task: lang === 'ru' && i === 0 ? (MB.ru.nights[j] || [])[0] || n.task : n.task })) }));
+// «Набори й рутини» (ТЗ ч. 5, 6.1): сторінка схована, поки в адмінці не ввімкнено «показувати набори»; опис і 3 плашки - з дошки, тексти ще не надійшли
+page('/nabory/', 'category', { uk: 'Набори й рутини', ru: 'Наборы и рутины' }, { h1: S('Набори й *рутини*', 'Наборы и *рутины*'), noindex: true });
 page(MASKBAR, 'maskbar', { uk: 'Маска-бар', ru: 'Маска-бар' }, { trail: [{ path: '/oblychchia/masky/', uk: 'Маски', ru: 'Маски' }], h1: S('Маска-*бар*', 'Маска-*бар*'), noindex: !(cfg.maskBar || {}).on,
   title: S('Маска-бар: 7 масок на 7 вечорів | Girl hour', 'Маска-бар: 7 масок на 7 вечеров | Girl hour'), data: (lang) => ({ ...MB[lang], variants: mbVariants(lang) }) });
 // товари-набори маска-бару: без своєї сторінки, ціна 0 = ще немає (кнопка неактивна), поки Лена не внесе ціну в адмінці (INSERT OR IGNORE: ціну не перезаписуємо)

@@ -185,6 +185,8 @@
   // липка панель товару: зʼявляється, коли основна кнопка зникла з виду
   var sb = $('[data-sticky]'), mainBuy = $('.pp-buy .btn') || $('.pp-watch');
   if (sb && mainBuy && window.IntersectionObserver) new IntersectionObserver(function (es) { sb.classList.toggle('on', !es[0].isIntersecting && es[0].boundingClientRect.top < 0); }).observe(mainBuy);
+  // GA4 view_item_list (ТЗ ч. 5, 10.4): сітка товарів на сторінці розділу, потреби, бренду, пошуку
+  (function () { var g = $('.grid'); if (!g || window.SHOP_PRODUCT) return; var its = $$('[data-add], [data-notify]', g).slice(0, 24).map(function (b, i) { return { item_id: b.getAttribute('data-add') || b.getAttribute('data-notify'), item_name: b.getAttribute('data-name') || '', price: +b.getAttribute('data-price') || undefined, index: i }; }); if (its.length) ev('view_item_list', { item_list_name: (document.querySelector('h1') || {}).textContent || '', items: its }); })();
   if (window.SHOP_PRODUCT) { var P = window.SHOP_PRODUCT; ev('view_item', { currency: 'UAH', value: P.price, items: [{ item_id: P.sku, item_name: P.name, price: P.price }] }); px('ViewContent', { content_ids: [P.sku], content_type: 'product', value: P.price, currency: 'UAH' }); }
 
   // ---------- кошик і оформлення ----------
@@ -275,6 +277,8 @@
     // поштомат + оплата при отриманні: як платити в поштоматі (п. 6.1)
     function locNote() { var n = $('[data-loc-note]'), m = form.querySelector('[name=method]:checked'), p = form.querySelector('[name=pay]:checked'); if (n) n.hidden = !(m && m.value === 'np_postomat' && p && p.value === 'cod'); }
     $$('[name=method]', form).forEach(function (r) { r.addEventListener('change', methodUpd); });
+    // GA4 add_shipping_info (ТЗ ч. 5, 10.4): спосіб доставки обрано
+    $$('[name=method]', form).forEach(function (r) { r.addEventListener('change', function () { var c = cart(); ev('add_shipping_info', { currency: 'UAH', shipping_tier: r.value, items: c.map(function (i) { return { item_id: i.sku, quantity: i.qty }; }) }); }); });
     $$('[name=pay]', form).forEach(function (r) { r.addEventListener('change', function () { locNote(); drawCart(); }); });
     var oth = $('[data-other]'), rcp = $('[data-rcp]');
     oth.addEventListener('change', function () { rcp.hidden = !oth.checked; });

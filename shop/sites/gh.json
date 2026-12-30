@@ -1085,6 +1085,7 @@
       }
     }
   ],
+  "robots": "User-agent: *\nDisallow: /*?*f=\nDisallow: /*?*price=\nDisallow: /*?*sort=\nDisallow: /cart/\nDisallow: /ru/cart/\nDisallow: /checkout/\nDisallow: /ru/checkout/\nDisallow: /order/\nDisallow: /search/\nDisallow: /ru/search/\nDisallow: /api/\n",
   "synonyms": {
     "скін": "skin1004",
     "скин": "skin1004",

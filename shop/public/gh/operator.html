@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters button{border:1.5px solid #20251b;background:none;border-radius:99px;padding:5px 12px;cursor:pointer}.filters .on{background:#20251b;color:#fff}
 #login{max-width:340px;margin:80px auto}#login input{width:100%;box-sizing:border-box;margin:8px 0}.ok{color:#4e7a2c}
 </style></head><body>
-<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Відгуки про оформлення</button><button data-tab="notify">Наявність</button><button data-tab="texts">Тексти</button><button data-tab="blog">Блог</button><button data-tab="miss">Пошук без результату</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
+<header><b>Girl hour · оператор</b><button data-tab="orders" class="on">Замовлення</button><button data-tab="stock">Залишки й ціни</button><button data-tab="promo">Промокоди</button><button data-tab="subs">Розсилка</button><button data-tab="reviews">Відгуки</button><button data-tab="survey">Відгуки про оформлення</button><button data-tab="notify">Наявність</button><button data-tab="imp">Імпорт</button><button data-tab="photos">Фото</button><button data-tab="texts">Тексти</button><button data-tab="blog">Блог</button><button data-tab="miss">Пошук без результату</button><button data-tab="settings">Налаштування</button><a href="/admin/" style="color:#bcce93">Товари й сторінки</a></header>
 <main id="app"></main>
 <script>
 var app = document.getElementById('app'), ST = {}, tab = 'orders', filter = '';
@@ -34,7 +34,7 @@ function orders() {
         var s = o.ship || {}, x = o.extra || {};
         return '<div class="card" id="o' + o.number + '"><div class="o-h"><b>№' + o.number + '</b><span class="tag st-' + o.status + '">' + esc(ST[o.status] || o.status) + '</span><span class="muted">' + new Date(o.created_at).toLocaleString('uk-UA') + '</span><b style="margin-left:auto">' + o.amount + ' ₴</b><span>' + (o.pay === 'mono' ? 'карткою' : 'при отриманні') + '</span></div>' +
           '<p>' + esc(o.name) + ' · <a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a>' + (o.email ? ' · ' + esc(o.email) : '') + (x.noCall ? ' · <b>не дзвонити</b>' : '') + '<br>' + esc(M[s.method] || s.method) + (s.city ? ': ' + esc(s.city) + ', ' + esc(s.wh || s.address || '') : '') + (s.cost === 0 ? ' · доставка безкоштовна' : '') + '</p>' +
-          '<ul>' + o.items.map(function (i) { return '<li>' + esc(i.title) + ' × ' + i.qty + (i.gift ? ' (подарунок)' : ' · ' + i.price + ' ₴') + ' <span class="muted">' + esc(i.article) + '</span></li>'; }).join('') + '</ul>' +
+          '<ul>' + o.items.map(function (i) { return '<li>' + esc(i.title) + (i.volume && i.kit ? ' · ' + esc(i.volume) : '') + ' × ' + i.qty + (i.gift ? ' (подарунок)' : ' · ' + i.price + ' ₴') + ' <span class="muted">' + esc(i.article) + '</span>' + (i.kit ? '<br><small class="muted">Склад набору: ' + i.kit.map(esc).join(' · ') + '</small>' : '') + '</li>'; }).join('') + '</ul>' +
           (o.discount ? '<p class="muted">Знижка ' + o.discount + ' ₴ ' + esc(o.promo || '') + '</p>' : '') + (x.skin ? '<p>Пробники: <b>' + esc(x.skin) + '</b></p>' : '') + (o.comment ? '<p>💬 ' + esc(o.comment) + '</p>' : '') +
           '<div class="row"><select data-st="' + o.number + '">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (k === o.status ? ' selected' : '') + '>' + ST[k] + '</option>'; }).join('') + '</select>' +
           '<input placeholder="ТТН" value="' + esc(o.ttn || '') + '" data-ttn="' + o.number + '"><button class="b" data-save="' + o.number + '">Зберегти</button>' + (o.ttn ? '<button class="b" data-track="' + o.number + '">Статус НП</button><span class="muted" id="t' + o.number + '">' + esc(o.ship_status || '') + '</span>' : '') + '</div></div>';
@@ -50,12 +50,15 @@ function stock() {
 }
 function settings() {
   api('/settings').then(function (s) {
-    var L = s.legal || {}, LF = [['fop', 'ФОП (ПІБ)'], ['ipn', 'ІПН'], ['address', 'Адреса для звернень'], ['email', 'E-mail'], ['city', 'Місто'], ['date', 'Дата редакції оферти й політики'], ['telegram', 'Telegram (посилання)']];
+    var L = s.legal || {}, LF = [['fop', 'ФОП (ПІБ)'], ['ipn', 'РНОКПП (ІПН)'], ['address', 'Адреса для звернень'], ['email', 'E-mail'], ['city', 'Місто'], ['date', 'Дата редакції оферти й політики'], ['telegram', 'Telegram (посилання)']];
     app.innerHTML = '<div class="card"><b>Реквізити</b><p class="muted">Стоять у футері, на «Контактах», в оферті й політиці. До публічного запуску обовʼязково заповнити.</p>' + LF.map(function (f) { return '<div class="row"><label style="width:240px">' + f[1] + '</label><input data-lg="' + f[0] + '" value="' + esc(L[f[0]] || '') + '" style="flex:1"></div>'; }).join('') + '<div class="row"><button class="b" id="lgS">Зберегти</button></div></div>' + '<div class="card"><b>Нова Пошта</b><p class="muted">Ключ API з кабінету НП (Налаштування → Безпека). Потрібен для статусів ТТН. ' + (s.npKey ? '<span class="ok">Ключ збережено.</span>' : 'Ключа ще немає.') + '</p><div class="row"><input id="np" placeholder="Новий ключ" style="flex:1"><button class="b" id="npS">Зберегти</button></div></div>' +
       '<div class="card"><b>Сповіщення в Telegram</b><p class="muted">Токен бота від @BotFather і ID чату, куди слати нові замовлення. ' + (s.tg.token ? '<span class="ok">Бот підключено.</span>' : '') + '</p><div class="row"><input id="tgT" placeholder="Токен бота" style="flex:1"><input id="tgC" placeholder="ID чату" value="' + esc(s.tg.chat) + '"><button class="b" id="tgS">Зберегти</button></div></div>' +
-      '<div class="card"><b>Маска-бар</b><p class="muted">Сторінка, блок на головній і пункти в меню. Ціни 4 наборів - у «Залишки й ціни» (артикули maskbar-1…4); без ціни кнопка «Додати в кошик» неактивна.</p><div class="row"><label><input type="checkbox" id="mbS"' + (s.maskBarShow ? ' checked' : '') + '> Показувати маска-бар на сайті</label></div></div>' +
+      '<div class="card"><b>Маска-бар</b><p class="muted">Сторінка, блок на головній і пункти в меню. Ціни 4 наборів - у «Залишки й ціни» (артикули maskbar-1…4); без ціни кнопка «Додати в кошик» неактивна.</p><div class="row"><label><input type="checkbox" id="mbS"' + (s.maskBarShow ? ' checked' : '') + '> Показувати маска-бар на сайті</label></div><p class="muted" style="margin-top:12px">Склад наборів: маска вечора - за кодом товару. Ціна «окремо» рахується сама із цін масок.</p><div id="mbC"></div></div>' +
+      '<div class="card"><b>Набори й рутини</b><p class="muted">Сторінка /nabory/, сторінки наборів, блок «Є в наборі» на товарі, набір на сторінці потреби, блок на головній і пункт у меню. Набори вносяться імпортом (аркуш «Набори»).</p><div class="row"><label><input type="checkbox" id="stS"' + (s.setsShow ? ' checked' : '') + '> Показувати набори</label></div></div>' +
       '<div class="card"><b>Оплата карткою</b><p class="muted">' + (s.mono ? '<span class="ok">MonoPay підключено, на сайті є «Карткою онлайн».</span>' : 'Токен MonoPay додається в адмінці (вкладка «Оплата»). Поки його немає, на сайті лише оплата при отриманні.') + '</p></div>';
     document.getElementById('lgS').onclick = function () { var b = {}; document.querySelectorAll('[data-lg]').forEach(function (i) { b[i.dataset.lg] = i.value; }); api('/settings', { method: 'PUT', body: { legal: b } }).then(settings); };
+    document.getElementById('stS').onchange = function () { api('/settings', { method: 'PUT', body: { setsShow: this.checked } }).then(settings); };
+    mbComp();
     document.getElementById('mbS').onchange = function () { api('/settings', { method: 'PUT', body: { maskBarShow: this.checked } }).then(settings); };
     document.getElementById('npS').onclick = function () { api('/settings', { method: 'PUT', body: { npKey: document.getElementById('np').value } }).then(settings); };
     document.getElementById('tgS').onclick = function () { api('/settings', { method: 'PUT', body: { tg: { token: document.getElementById('tgT').value, chat: document.getElementById('tgC').value } } }).then(settings); };
@@ -127,6 +130,85 @@ function texts() {
   };
   if (TX.path) document.getElementById('txO').click();
 }
+// імпорт (ТЗ ч. 5, розділ 2): файл → перевірка і звіт → «Застосувати» → можна відкотити останній
+var ST_IMP = { new: 'новий', changed: 'змінено', same: 'без змін', error: 'помилка' };
+function imp() {
+  app.innerHTML = '<div class="card"><b>Імпорт карток і сторінок</b><p class="muted">Файл XLSX за шаблоном (аркуш карток з колонкою «Код», аркуш сторінок з колонкою «URL»). Спершу сайт перевіряє файл і показує звіт, записує лише після «Застосувати». Файл лише з колонками «Код», «Ціна, ₴», «Наявність» міняє тільки ціни й наявність. Фото спершу завантаж у вкладці «Фото».</p><div class="row"><input type="file" id="impF" accept=".xlsx"><button class="b" id="impC">Перевірити</button><span id="impM" class="muted"></span></div></div><div id="impR"></div><div id="impH"></div>';
+  document.getElementById('impC').onclick = function () {
+    var f = document.getElementById('impF').files[0], m = document.getElementById('impM');
+    if (!f) { m.textContent = 'Обери файл'; return; }
+    m.textContent = 'Перевіряю…';
+    fetch('/admin/goods/api/import/check?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).then(function (r) { return r.json(); }).then(function (j) {
+      m.textContent = '';
+      if (j.error) { m.textContent = j.error; return; }
+      document.getElementById('impR').innerHTML = j.reports.map(function (r) {
+        var c = r.counts, ok = c.new + c.changed + c.same;
+        return '<div class="card"><b>' + (r.kind === 'pages' ? 'Сторінки' : r.kind === 'prices' ? 'Ціни й наявність' : 'Картки') + ' · аркуш «' + esc(r.sheet) + '»</b>' +
+          '<p>Нових: <b>' + c.new + '</b> · змінених: <b>' + c.changed + '</b> · без змін: ' + c.same + ' · з помилками: <b style="color:#c73a6c">' + c.error + '</b> (їх не запишемо)</p>' +
+          ((r.missing || []).length ? '<p class="muted">У файлі немає обовʼязкових колонок: ' + r.missing.map(esc).join(', ') + '. Ці поля не зміняться.</p>' : '') +
+          ((r.unknown || []).length ? '<p class="muted">Колонки, яких сайт не знає (пропускаємо): ' + r.unknown.map(esc).join(', ') + '</p>' : '') +
+          '<table><tr><th>Рядок</th><th>Код / URL</th><th>Мова</th><th>Назва</th><th>Стан</th><th>Що не так</th></tr>' + r.rows.map(function (x) {
+            return '<tr><td>' + x.line + '</td><td>' + esc(x.code) + '</td><td>' + esc(x.lang || '') + '</td><td>' + esc(x.name || '') + '</td><td>' + (ST_IMP[x.status] || '') + '</td><td>' + x.errors.map(function (e) { return '<div style="color:#c73a6c">' + esc(e) + '</div>'; }).join('') + x.warnings.map(function (e) { return '<div class="muted">' + esc(e) + '</div>'; }).join('') + '</td></tr>';
+          }).join('') + '</table>' +
+          (ok ? '<div class="row"><button class="b" data-imp-apply="' + r.id + '">Застосувати (' + (c.new + c.changed + c.same) + ')</button><span class="ok" data-imp-ok="' + r.id + '"></span></div>' : '') + '</div>';
+      }).join('');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-imp-apply]'), function (b) { b.onclick = function () {
+        b.disabled = true; var id = b.getAttribute('data-imp-apply');
+        api('/import/' + id + '/apply', { method: 'POST' }).then(function (r) { document.querySelector('[data-imp-ok="' + id + '"]').textContent = r.ok ? 'Записано: ' + r.written + (r.skipped ? ', пропущено з помилками: ' + r.skipped : '') : (r.error || 'Помилка'); impHist(); });
+      }; });
+    });
+  };
+  impHist();
+}
+function impHist() {
+  api('/import').then(function (j) {
+    document.getElementById('impH').innerHTML = j.rows.length ? '<div class="card"><b>Застосовані файли</b><table><tr><th>Коли</th><th>Файл</th><th>Що</th><th></th></tr>' + j.rows.map(function (x) {
+      return '<tr><td>' + new Date(x.applied_at).toLocaleString('uk-UA') + '</td><td>' + esc(x.file) + '</td><td>' + (x.kind === 'pages' ? 'сторінки' : x.kind === 'prices' ? 'ціни' : 'картки') + '</td><td>' + (x.rolled_at ? 'відкочено' : x.canRollback ? '<button class="b" data-imp-rb="' + x.id + '">Відкотити</button>' : '') + '</td></tr>';
+    }).join('') + '</table><p class="muted">Відкотити можна останній застосований файл: усе, що він змінив, повернеться як було до нього.</p></div>' : '';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-imp-rb]'), function (b) { b.onclick = function () { if (!confirmDel(b)) return; api('/import/' + b.getAttribute('data-imp-rb') + '/rollback', { method: 'POST' }).then(impHist); }; });
+  });
+}
+// фото (розділ 3): JPEG від 1200×1200 → у браузері WebP 1200 і 600 px, до 300 КБ; імʼя як у колонці «Фото» (295-1-packshot.jpg)
+function photos() {
+  app.innerHTML = '<div class="card"><b>Фото товарів</b><p class="muted">Обери одразу кілька файлів. Імʼя файлу - як у колонці «Фото» таблиці: {код}-{номер}-{кадр}.jpg, наприклад 295-1-packshot.jpg. Сайт сам зменшить фото й збереже у WebP до 300 КБ. Фото з тим самим імʼям замінить старе.</p><div class="row"><input type="file" id="phF" accept="image/jpeg,image/png,image/webp" multiple><button class="b" id="phU">Завантажити</button></div><div id="phLog" class="muted"></div></div><div id="phL"></div>';
+  document.getElementById('phU').onclick = function () {
+    var fs = Array.prototype.slice.call(document.getElementById('phF').files), log = document.getElementById('phLog');
+    if (!fs.length) { log.textContent = 'Обери файли'; return; }
+    log.innerHTML = '';
+    (function next(i) {
+      if (i >= fs.length) { log.innerHTML += '<div>Готово.</div>'; phList(); return; }
+      var f = fs[i], line = document.createElement('div'); line.textContent = f.name + ': стискаю…'; log.appendChild(line);
+      phConvert(f).then(function (out) {
+        if (out.small) line.textContent = f.name + ': фото менше за 1200×1200 (' + out.w + '×' + out.h + '), завантажую як є';
+        var q = function (b, w) { return fetch('/admin/goods/api/photo?name=' + encodeURIComponent(f.name) + '&w=' + w + '&pw=' + out.w + '&ph=' + out.h, { method: 'POST', headers: { 'Content-Type': b.type }, body: b }).then(function (r) { return r.json(); }); };
+        return q(out.big, 1200).then(function (r) { if (r.error) throw new Error(r.error); return q(out.small600, 600); }).then(function () { line.textContent = f.name + ': ✓ ' + Math.round(out.big.size / 1024) + ' КБ' + (out.big.type === 'image/webp' ? ' WebP' : ' JPEG (браузер не вміє WebP)') + (out.small ? ' · менше за 1200 px' : ''); });
+      }).catch(function (e) { line.textContent = f.name + ': помилка, ' + e.message; }).then(function () { next(i + 1); });
+    })(0);
+  };
+  phList();
+}
+function phConvert(file) {
+  return new Promise(function (res, rej) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var enc = function (size, max) {
+        var s = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        return new Promise(function (ok) { (function tryQ(qv) { c.toBlob(function (b) { if (b.type === 'image/webp' && b.size > max && qv > 0.4) return tryQ(qv - 0.1); if (b.type !== 'image/webp') return c.toBlob(function (j) { ok(j); }, 'image/jpeg', 0.82); ok(b); }, 'image/webp', qv); })(0.85); });
+      };
+      Promise.all([enc(1200, 300 * 1024), enc(600, 120 * 1024)]).then(function (b) { res({ big: b[0], small600: b[1], w: img.width, h: img.height, small: img.width < 1200 || img.height < 1200 }); });
+    };
+    img.onerror = function () { rej(new Error('не вдалося відкрити файл')); };
+    img.src = url;
+  });
+}
+function phList() {
+  api('/photos').then(function (j) {
+    document.getElementById('phL').innerHTML = j.rows.length ? '<div class="card"><b>Завантажені фото: ' + j.rows.length + '</b><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">' + j.rows.map(function (x) { return '<figure style="margin:0;width:120px;font-size:12px"><img src="' + esc(x.url_s || x.url) + '" alt="" width="120" height="120" style="object-fit:contain;background:#fff;border-radius:8px"><figcaption>' + esc(x.name) + '<br><span class="muted">' + Math.round((x.bytes || 0) / 1024) + ' КБ</span></figcaption></figure>'; }).join('') + '</div></div>' : '';
+  });
+}
 // пошук без результату (ТЗ ч. 5, розділ 10): що шукали й не знайшли - підказка, які товари чи синоніми додати
 function miss() {
   api('/search-miss').then(function (j) {
@@ -163,8 +245,27 @@ function blEdit(p) {
   };
   box.scrollIntoView();
 }
+// склад маска-бару: 4 варіанти × 7 вечорів (задача, код товару, формат), «для кого», «як часто», «важливо знати»
+function mbComp() {
+  var box = document.getElementById('mbC'); if (!box) return;
+  api('/maskbar').then(function (j) {
+    box.innerHTML = j.variants.map(function (v, i) {
+      return '<details' + (i ? '' : ' open') + ' style="margin:8px 0"><summary><b>' + esc(v.name) + '</b></summary>' +
+        '<div class="row"><label style="width:140px">Для кого</label><input data-mb="' + i + ':for" value="' + esc(v.for) + '" style="flex:1"></div>' +
+        '<div class="row"><label style="width:140px">Як часто</label><input data-mb="' + i + ':often" value="' + esc(v.often) + '" style="flex:1"></div>' +
+        '<div class="row"><label style="width:140px">Важливо знати</label><input data-mb="' + i + ':warn" value="' + esc(v.warn) + '" style="flex:1"></div>' +
+        '<table><tr><th>Вечір</th><th>Задача</th><th>Код товару</th><th>Формат</th><th>Маска</th></tr>' + v.nights.map(function (n, k) { return '<tr><td>' + (k + 1) + '</td><td><input data-mbn="' + i + ':' + k + ':task" value="' + esc(n.task) + '"></td><td><input data-mbn="' + i + ':' + k + ':code" value="' + esc(n.code) + '" size="6"></td><td><input data-mbn="' + i + ':' + k + ':format" value="' + esc(n.format) + '"></td><td class="muted">' + esc([n.brand, n.name].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('') + '</table></details>';
+    }).join('') + '<div class="row"><button class="b" id="mbCS">Зберегти склад</button><span id="mbCOk" class="ok"></span></div>';
+    document.getElementById('mbCS').onclick = function () {
+      var vs = j.variants.map(function (v) { return { for: v.for, often: v.often, warn: v.warn, nights: v.nights.map(function (n) { return { task: n.task, code: n.code, format: n.format }; }) }; });
+      box.querySelectorAll('[data-mb]').forEach(function (x) { var a = x.dataset.mb.split(':'); vs[+a[0]][a[1]] = x.value; });
+      box.querySelectorAll('[data-mbn]').forEach(function (x) { var a = x.dataset.mbn.split(':'); vs[+a[0]].nights[+a[1]][a[2]] = x.value; });
+      fetch('/admin/goods/api/maskbar', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ variants: vs }) }).then(function (r) { return r.json(); }).then(function (r) { document.getElementById('mbCOk').textContent = r.ok ? 'Збережено' + ((r.noCard || []).length ? '. Карток ще немає: ' + r.noCard.join(', ') + ' (фото й ціна «окремо» зʼявляться після імпорту)' : '') : (r.error || 'Помилка'); if (r.ok) setTimeout(mbComp, 800); });
+    };
+  });
+}
 function confirmDel(t) { if (t.dataset.sure) return true; t.dataset.sure = 1; t.textContent = 'Точно видалити?'; return false; }
-function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, notify: notify, texts: texts, blog: blog, miss: miss, settings: settings })[tab](); }
+function show() { ({ orders: orders, stock: stock, promo: promo, subs: subs, reviews: reviews, survey: survey, notify: notify, imp: imp, photos: photos, texts: texts, blog: blog, miss: miss, settings: settings })[tab](); }
 document.addEventListener('click', function (e) {
   var t = e.target;
   if (t.dataset.tab) { tab = t.dataset.tab; document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); show(); }
