@@ -58,6 +58,7 @@ async function offerDraft(draftId) {
 // Відправка тексту клієнту одним повідомленням; лише команди (cmd/slmgr/ospp/reg/DISM) - окремими, щоб їх легко копіювати.
 // Пауза 2,5 с між повідомленнями (Вадим 21.12: «5 повідомлень за 3 секунди» - не можна)
 const CMD = /^(cd |cscript |slmgr |reg |dism |DISM |sfc |powershell |irm |winget |msiexec )/i;
+const typingMs = t => Math.min(60e3, Math.max(3e3, String(t).length / 4.5 * 1000 * (0.8 + Math.random() * 0.4)));
 async function sendParts(convId, text, who, opt = {}) {
   const c = db.prepare('SELECT channel FROM conversations WHERE id=?').get(convId);
   let parts = [text];
@@ -70,8 +71,10 @@ async function sendParts(convId, text, who, opt = {}) {
     if (buf.join('\n').trim()) parts.push(buf.join('\n').trim());
   }
   for (let i = 0; i < parts.length; i++) {
-    // автовідповідь - пауза як на набір (~16 знаків/с, 2-15 с), інакше 2,5 с
-    if (i) await new Promise(r => setTimeout(r, opt.human ? Math.min(15e3, 2e3 + parts[i].length * 60) : 2500));
+    // автовідповідь (Вадим 30.12: «ніби людина це пише») - «друкує...» стільки, скільки людина набирала б цей текст:
+    // ~4,5 знака/с ±20%, 3-60 с; першу частину вже «набрано» під час очікування першої відповіді. Інакше пауза 2,5 с.
+    if (opt.human && i) await hub.typeFor(convId, typingMs(parts[i]));
+    else if (i) await new Promise(r => setTimeout(r, 2500));
     await hub.send(convId, parts[i], who);
   }
 }
@@ -144,4 +147,4 @@ function start() {
   state.running = true; poll(); console.log('[bot] запущено');
 }
 const status = () => ({ ...state, token: !!TOKEN(), admins: ADMINS().length });
-module.exports = { start, notify, offerDraft, status, sendParts, head };
+module.exports = { start, notify, offerDraft, status, sendParts, head, typingMs, CMD };

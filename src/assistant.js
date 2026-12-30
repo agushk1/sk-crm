@@ -117,9 +117,14 @@ async function humanWait(conv, body) {
   if (/(код|code|cid|підтвердження)/i.test(body) && /\b\d{4,8}\b/.test(body)) return true;
   const lastIn = db.prepare(`SELECT id, ts FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(conv.id);
   if (!lastIn) return true;
-  const target = Math.min(170e3, 50e3 + body.length * 250 + Math.random() * 30e3);
+  // ~20-40 с «прочитати й подумати» + час набору першого повідомлення (останні його секунди - з «друкує...»), разом не більше 2:50
+  const lines = body.split('\n'), k = lines.findIndex(l => require('./crmbot').CMD.test(l.trim()));
+  const first = (k > 0 ? lines.slice(0, k) : lines).join('\n');
+  const typing = require('./crmbot').typingMs(first);
+  const target = Math.min(170e3, 20e3 + Math.random() * 20e3 + typing);
   const wait = target - (Date.now() - lastIn.ts);
-  if (wait > 0) await sleep(wait);
+  if (wait > typing) await sleep(wait - typing);
+  if (wait > 0) await hub.typeFor(conv.id, Math.min(wait, typing));
   // Поки чекали: хтось уже відповів або клієнт дописав (на нове повідомлення буде нова відповідь) - не надсилати цю
   const last = db.prepare('SELECT id, direction FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 1').get(conv.id);
   return last && last.direction === 'in' && last.id === lastIn.id;

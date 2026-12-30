@@ -83,4 +83,15 @@ async function send(convId, text, author, opts = {}) {
   ingest(conv.channel, conv.external_id, null, { direction: 'out', text, externalId: extId || ('local-' + now()), author });
 }
 
-module.exports = { bus, channels, ingest, send, getConv, findOrCreateClient, normPhone, normEmail };
+// Показати «друкує...» на ms мілісекунд (якщо канал уміє), потім повернутись
+async function typeFor(convId, ms) {
+  const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
+  const ch = conv && channels[conv.channel];
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (ch && ch.typing) await ch.typing(conv).catch(() => {});
+    await new Promise(r => setTimeout(r, Math.min(4500, Math.max(0, end - Date.now()))));
+  }
+}
+
+module.exports = { typeFor, bus, channels, ingest, send, getConv, findOrCreateClient, normPhone, normEmail };
