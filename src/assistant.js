@@ -22,7 +22,7 @@ function context(convId) {
   const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
   const cl = conv.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(conv.client_id) : null;
   const orders = cl ? db.prepare('SELECT shop,number,product,amount,status,created_at FROM orders WHERE client_id=? ORDER BY created_at DESC LIMIT 15').all(cl.id) : [];
-  const msgs = db.prepare('SELECT direction,text,ts FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 30').all(convId).reverse();
+  const msgs = db.prepare('SELECT direction,text,ts,author FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 30').all(convId).reverse();
   return { conv, cl, orders, msgs };
 }
 
@@ -158,13 +158,18 @@ async function draft(convId, opt = {}) {
     (keys.length ? 'Актуальні СПІЛЬНІ ключі для заміни, коли старий вичерпав ліміт або заблокований (давати одразу, без питань): ' + keys.join('; ') + '\n' : '') +
     (cfg.get('STOCK_NOTE') ? 'Наявність зараз: ' + cfg.get('STOCK_NOTE') + '\n' : '') +
     '\n' + knowledge();
+  const autoAll = !conv.autopilot && (opt.dry ? !!opt.auto : autoAllowed(conv, msgs));
+  const handoff = autoAll ? 'РЕЖИМ АВТОВІДПОВІДІ (Вадим 30.12): твій текст піде клієнту ОДРАЗУ, без перегляду. ' +
+    'ПЕРЕДАЙ Вадиму (першим рядком напиши «ПЕРЕДАТИ: <причина кількома словами>», далі звичайну чернетку), якщо: клієнт просить повернення грошей або надсилає номер картки; потрібна закупка чи товару немає в наявності; опт, знижка, торг, ціна не з сайту; скарга, конфлікт, клієнт злий; підписка/спільний акаунт перестав працювати; ти не впевнений у фактах або потрібна дія, яку може зробити лише Вадим (видати новий ключ, якого немає в блоці спільних ключів). ' +
+    'Інакше (активація, де ключ, як встановити, ціни з сайту, коди, подяки, звичайні питання) - відповідай сам. ' +
+    'ФОРМА: одна коротка відповідь (2-3 речення) на останнє повідомлення клієнта і ЛИШЕ ОДИН наступний крок. Не давай кілька варіантів наперед, не повторюй уже сказане. Команда - окремим рядком.\n' : '';
   const auto = conv.autopilot && !opt.dry ? 'РЕЖИМ «ВЕДЕ CLAUDE»: Вадим доручив тобі вести цю розмову самому - твій текст піде клієнту ОДРАЗУ, без перегляду. Веди клієнта до результату максимально швидко: конкретні кроки, команди, рішення. ' +
     'Не обіцяй того, що може зробити лише Вадим (новий ключ, якого немає в блоці спільних ключів, повернення, знижку, ціну, якої не знаєш) - напиши клієнту «Зараз перевірю і повернуся», а в «ДЛЯ ВАДИМА» - яка дія потрібна. ' +
     'ФОРМА: одна коротка відповідь (2-3 речення) на останнє повідомлення клієнта і ЛИШЕ ОДИН наступний крок, потім чекай його відповіді. Не давай кілька варіантів чи запасних планів наперед, не повторюй уже сказане, не пиши «я тут», «не хвилюйтеся». Команда - окремим рядком. ' +
     'Якщо за 2-3 спроби крок не виходить або клієнт розгубився - не ганяй його далі: напиши, що зараз підготуєш простіший варіант, і в «ДЛЯ ВАДИМА» опиши ситуацію. ' +
     'Коли клієнт підтвердив, що все працює, і питань більше немає - коротко подякуй і побажай гарного та тихого дня, а окремим рядком «ГОТОВО».\n' : '';
   const grp = String(conv.external_id).startsWith('-') ? 'УВАГА: це робоча група Telegram з маркетологом Дімою (Google Ads), а не клієнт. Відповідай коротко від Романа, фактами й цифрами, без підпису; змін у рекламі, бюджетів і стратегій не погоджуй - рішення за Вадимом. Рядок ВІДГУК тут не додавай.\n' : '';
-  const user = auto + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
+  const user = auto + handoff + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
   let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
   const dm = text.match(/\n?ДАНІ:\s*([^\n]*)/);
   if (dm) {
@@ -178,12 +183,22 @@ async function draft(convId, opt = {}) {
     }
   }
   text = text.replace(/\n*ВІДГУК:\s*$/, '').trim();
-  if (opt.dry) return text;
+  const pm = autoAll && text.match(/^\s*ПЕРЕДАТИ:?\s*([^\n]*)\n*/);
+  if (pm) text = text.slice(pm[0].length).trim();
+  if (opt.dry) return autoAll ? (pm ? `[ПЕРЕДАТИ: ${pm[1]}]\n` : '[АВТО]\n') + text : text;
   const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);
   if (rv) { text = text.slice(0, rv.index).trim(); await review(convId, rv[1].trim()).catch(e => console.error('[review]', e.message)); }
   const finished = /(^|\n)\s*ГОТОВО\s*$/.test(text);
   text = text.replace(/\n?\s*ГОТОВО\s*$/, '').trim();
   if (conv.autopilot && !opt.dry) return autoSend(conv, text, finished);
+  if (autoAll && !pm) {
+    // Поки думали, хтось уже відповів - не дублювати
+    const last = db.prepare('SELECT direction FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 1').get(convId);
+    if (last && last.direction !== 'in') return;
+    autoLog(convId, 'auto', '', clientPart(text));
+    return autoSend(conv, text, false);
+  }
+  if (autoAll && pm) autoLog(convId, 'handoff', pm[1], clientPart(text));
   // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
   if (!text || text === '-') { db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0)), alerted_at=NULL, unread=0 WHERE id=?').run(convId); hub.bus.emit('update', { convId }); return; }
   const lastIn = db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId);
@@ -191,6 +206,21 @@ async function draft(convId, opt = {}) {
   const r = db.prepare('INSERT INTO drafts (conv_id,text,created_at,for_msg_id) VALUES (?,?,?,?)').run(convId, text, Date.now(), lastIn?.id);
   hub.bus.emit('update', { convId });
   await require('./crmbot').offerDraft(r.lastInsertRowid);
+  if (autoAll && pm) await require('./crmbot').notify(`🙋 Потрібен ти: ${require('./crmbot').head(convId)}\nПричина: ${pm[1] || 'не впевнений'}. Чернетка вище.`).catch(() => {});
+}
+
+// Автовідповідь для всіх (cfg AUTO_REPLY=1): канали AUTO_CHANNELS, крім груп, AUTO_EXCLUDE (id розмов через кому)
+// і розмов, де за останні 20 хв писали вручну з телефону (Вадим веде сам)
+function autoAllowed(conv, msgs) {
+  if (cfg.get('AUTO_REPLY') !== '1' || conv.ignored) return false;
+  if (!String(cfg.get('AUTO_CHANNELS') || 'telegram,whatsapp,viber').split(',').includes(conv.channel)) return false;
+  if (String(conv.external_id).startsWith('-')) return false;
+  if (String(cfg.get('AUTO_EXCLUDE') || '').split(',').map(x => x.trim()).includes(String(conv.id))) return false;
+  const manual = msgs.some(m => m.direction === 'out' && /^телефон\//.test(m.author || '') && !/^Вітаю!\s*Це Роман/.test(m.text || '') && m.ts > Date.now() - 20 * 60e3);
+  return !manual;
+}
+function autoLog(convId, kind, reason, text) {
+  try { db.prepare('INSERT INTO auto_log (conv_id,ts,kind,reason,text) VALUES (?,?,?,?,?)').run(convId, Date.now(), kind, reason || null, text || null); } catch (e) { console.error('[auto]', e.message); }
 }
 
 function start() {
@@ -202,7 +232,7 @@ function start() {
     if (!live) return;
     clearTimeout(timers.get(convId));
     const ch = (db.prepare('SELECT channel FROM conversations WHERE id=?').get(convId) || {}).channel;
-    const ap = (db.prepare('SELECT autopilot FROM conversations WHERE id=?').get(convId) || {}).autopilot;
+    const ap = (db.prepare('SELECT autopilot FROM conversations WHERE id=?').get(convId) || {}).autopilot || (cfg.get('AUTO_REPLY') === '1' && ch !== 'email');
     timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? (ap ? 60 : 150) : ap ? 30 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
   });
   hub.bus.on('outgoing', ({ convId, live }) => { if (live) clearTimeout(timers.get(convId)); });

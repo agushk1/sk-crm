@@ -57,6 +57,8 @@ const MIGRATIONS = [
     .map(c => `ALTER TABLE orders ADD COLUMN ${c};`).join('\n') + '\nCREATE INDEX IF NOT EXISTS orders_created ON orders(created_at);',
   // 3: «Веде Claude» - Claude сам відповідає клієнту в цій розмові
   `ALTER TABLE conversations ADD COLUMN autopilot INTEGER DEFAULT 0;`,
+  // 4: журнал автовідповідей (Вадим 30.12 увімкнув для всіх нових повідомлень; звіт щодня)
+  `CREATE TABLE auto_log (id INTEGER PRIMARY KEY, conv_id INTEGER, ts INTEGER, kind TEXT, reason TEXT, text TEXT);`,
 ];
 
 db.exec('CREATE TABLE IF NOT EXISTS _migrations (n INTEGER PRIMARY KEY)');

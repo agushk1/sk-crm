@@ -106,7 +106,9 @@ app.get('/api/agent/drafts', agentKey, (req, res) => {
     after: db.prepare("SELECT direction,text,ts,author FROM messages WHERE conv_id=? AND ts>? ORDER BY ts LIMIT 6").all(d.conv_id, d.created_at) })));
 });
 // Пробна чернетка без збереження і без бота (перевірка якості)
-app.post('/api/agent/try-draft/:id', agentKey, async (req, res) => { try { res.json({ text: await require('./assistant').draft(Number(req.params.id), { dry: true }) }); } catch (e) { res.status(500).json({ error: e.message }); } });
+// Журнал автовідповідей для щоденного звіту: auto - відповіла сама, handoff - передала Вадиму
+app.get('/api/agent/auto-log', agentKey, (req, res) => res.json(db.prepare(`SELECT a.*, c.channel, c.title FROM auto_log a LEFT JOIN conversations c ON c.id=a.conv_id WHERE a.ts>=? ORDER BY a.ts`).all(Number(req.query.since) || Date.now() - 864e5)));
+app.post('/api/agent/try-draft/:id', agentKey, async (req, res) => { try { res.json({ text: await require('./assistant').draft(Number(req.params.id), { dry: true, auto: req.query.auto === '1' }) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 // Чернетка від Claude -> Вадиму в бот з кнопками «Надіслати / Змінити / Пропустити»
 app.post('/api/agent/draft', agentKey, async (req, res) => {
   const { conv_id, text } = req.body || {}; if (!conv_id || !text) return res.status(400).json({ error: 'conv_id, text' });
