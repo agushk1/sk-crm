@@ -108,6 +108,10 @@ app.get('/api/agent/drafts', agentKey, (req, res) => {
 // Пробна чернетка без збереження і без бота (перевірка якості)
 // Журнал автовідповідей для щоденного звіту: auto - відповіла сама, handoff - передала Вадиму
 app.get('/api/agent/auto-log', agentKey, (req, res) => res.json(db.prepare(`SELECT a.*, c.channel, c.title FROM auto_log a LEFT JOIN conversations c ON c.id=a.conv_id WHERE a.ts>=? ORDER BY a.ts`).all(Number(req.query.since) || Date.now() - 864e5)));
+// Передані підтримці (Claude) і ще без відповіді: чернетка, причина, скільки чекає
+app.get('/api/agent/handoffs', agentKey, (req, res) => res.json(db.prepare(`SELECT a.conv_id, a.ts, a.reason, a.text AS draft, c.channel, c.title, c.last_text, c.last_in_at
+  FROM auto_log a JOIN conversations c ON c.id=a.conv_id WHERE a.kind='handoff' AND a.ts>? AND c.last_in_at > IFNULL(c.last_out_at,0)
+  AND a.id=(SELECT MAX(id) FROM auto_log WHERE conv_id=a.conv_id AND kind='handoff') ORDER BY a.ts`).all(Date.now() - 12 * 3600e3)));
 app.post('/api/agent/try-draft/:id', agentKey, async (req, res) => { try { res.json({ text: await require('./assistant').draft(Number(req.params.id), { dry: true, auto: req.query.auto === '1' }) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 // Чернетка від Claude -> Вадиму в бот з кнопками «Надіслати / Змінити / Пропустити»
 app.post('/api/agent/draft', agentKey, async (req, res) => {

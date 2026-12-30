@@ -160,7 +160,8 @@ async function draft(convId, opt = {}) {
     '\n' + knowledge();
   const autoAll = !conv.autopilot && (opt.dry ? !!opt.auto : autoAllowed(conv, msgs));
   const handoff = autoAll ? 'РЕЖИМ АВТОВІДПОВІДІ (Вадим 30.12): твій текст піде клієнту ОДРАЗУ, без перегляду. ' +
-    'ПЕРЕДАЙ Вадиму (першим рядком напиши «ПЕРЕДАТИ: <причина кількома словами>», далі звичайну чернетку), якщо: клієнт просить повернення грошей або надсилає номер картки; потрібна закупка чи товару немає в наявності; опт, знижка, торг, ціна не з сайту; скарга, конфлікт, клієнт злий; підписка/спільний акаунт перестав працювати; ти не впевнений у фактах або потрібна дія, яку може зробити лише Вадим (видати новий ключ, якого немає в блоці спільних ключів). ' +
+    'ПЕРЕДАЙ ВАДИМУ (першим рядком «ПЕРЕДАТИ ВАДИМУ: <причина кількома словами>», далі звичайна чернетка) лише те, що вирішує тільки він: повернення грошей або номер картки; закупка, товару немає в наявності; опт, знижка, торг, ціна не з сайту. ' +
+    'ПЕРЕДАЙ ПІДТРИМЦІ (першим рядком «ПЕРЕДАТИ: <причина>», далі чернетка) - складне чи нестандартне, де треба перевірити замовлення, видати чи замінити ключ, якого немає в блоці спільних ключів, розібрати незвичну помилку; скарга, конфлікт, клієнт злий; підписка/спільний акаунт перестав працювати; ти не впевнений у фактах. ' +
     'Інакше (активація, де ключ, як встановити, ціни з сайту, коди, подяки, звичайні питання) - відповідай сам. ' +
     'ФОРМА: одна коротка відповідь (2-3 речення) на останнє повідомлення клієнта і ЛИШЕ ОДИН наступний крок. Не давай кілька варіантів наперед, не повторюй уже сказане. Команда - окремим рядком.\n' : '';
   const auto = conv.autopilot && !opt.dry ? 'РЕЖИМ «ВЕДЕ CLAUDE»: Вадим доручив тобі вести цю розмову самому - твій текст піде клієнту ОДРАЗУ, без перегляду. Веди клієнта до результату максимально швидко: конкретні кроки, команди, рішення. ' +
@@ -183,9 +184,9 @@ async function draft(convId, opt = {}) {
     }
   }
   text = text.replace(/\n*ВІДГУК:\s*$/, '').trim();
-  const pm = autoAll && text.match(/^\s*ПЕРЕДАТИ:?\s*([^\n]*)\n*/);
-  if (pm) text = text.slice(pm[0].length).trim();
-  if (opt.dry) return autoAll ? (pm ? `[ПЕРЕДАТИ: ${pm[1]}]\n` : '[АВТО]\n') + text : text;
+  const pm = autoAll && text.match(/^\s*ПЕРЕДАТИ(\s+ВАДИМУ)?:?\s*([^\n]*)\n*/);
+  if (pm) { text = text.slice(pm[0].length).trim(); pm.vadym = !!pm[1]; pm.reason = pm[2]; }
+  if (opt.dry) return autoAll ? (pm ? `[ПЕРЕДАТИ ${pm.vadym ? 'ВАДИМУ' : 'ПІДТРИМЦІ'}: ${pm.reason}]\n` : '[АВТО]\n') + text : text;
   const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);
   if (rv) { text = text.slice(0, rv.index).trim(); await review(convId, rv[1].trim()).catch(e => console.error('[review]', e.message)); }
   const finished = /(^|\n)\s*ГОТОВО\s*$/.test(text);
@@ -198,15 +199,18 @@ async function draft(convId, opt = {}) {
     autoLog(convId, 'auto', '', clientPart(text));
     return autoSend(conv, text, false);
   }
-  if (autoAll && pm) autoLog(convId, 'handoff', pm[1], clientPart(text));
+  if (autoAll && pm) autoLog(convId, pm.vadym ? 'handoff_vadym' : 'handoff', pm.reason, clientPart(text));
   // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
   if (!text || text === '-') { db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0)), alerted_at=NULL, unread=0 WHERE id=?').run(convId); hub.bus.emit('update', { convId }); return; }
   const lastIn = db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId);
   db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(convId);
   const r = db.prepare('INSERT INTO drafts (conv_id,text,created_at,for_msg_id) VALUES (?,?,?,?)').run(convId, text, Date.now(), lastIn?.id);
   hub.bus.emit('update', { convId });
+  // Складне (не гроші/закупки) - веде гілка підтримки Claude, Вадиму не сигналимо (Вадим 30.12: «там же треба ти»).
+  // Вона бере такі чати з GET /api/agent/handoffs; якщо за 30 хв ніхто не відповів - звичайне зведення Вадиму.
+  if (autoAll && pm && !pm.vadym) return;
   await require('./crmbot').offerDraft(r.lastInsertRowid);
-  if (autoAll && pm) await require('./crmbot').notify(`🙋 Потрібен ти: ${require('./crmbot').head(convId)}\nПричина: ${pm[1] || 'не впевнений'}. Чернетка вище.`).catch(() => {});
+  if (autoAll && pm) await require('./crmbot').notify(`🙋 Потрібен ти: ${require('./crmbot').head(convId)}\nПричина: ${pm.reason || 'не впевнений'}. Чернетка вище.`).catch(() => {});
 }
 
 // Автовідповідь для всіх (cfg AUTO_REPLY=1): канали AUTO_CHANNELS, крім груп, AUTO_EXCLUDE (id розмов через кому)
@@ -219,7 +223,7 @@ function autoAllowed(conv, msgs) {
   // Людина/гілка підтримки щойно писала сама (телефон, Telegram Web, «погоджено Вадимом») - 20 хв не втручатися
   const manual = msgs.some(m => m.direction === 'out' && /^(телефон\/|Claude \(погоджено)/.test(m.author || '') && !/^Вітаю!\s*Це Роман/.test(m.text || '') && m.ts > Date.now() - 20 * 60e3);
   // Розмову вже передали Вадиму - 6 год її веде людина
-  const handed = db.prepare(`SELECT 1 FROM auto_log WHERE conv_id=? AND kind='handoff' AND ts>?`).get(conv.id, Date.now() - 6 * 3600e3);
+  const handed = db.prepare(`SELECT 1 FROM auto_log WHERE conv_id=? AND kind LIKE 'handoff%' AND ts>?`).get(conv.id, Date.now() - 6 * 3600e3);
   return !manual && !handed;
 }
 function autoLog(convId, kind, reason, text) {
