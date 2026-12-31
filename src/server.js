@@ -112,6 +112,11 @@ app.get('/api/agent/auto-log', agentKey, (req, res) => res.json(db.prepare(`SELE
 app.get('/api/agent/handoffs', agentKey, (req, res) => res.json(db.prepare(`SELECT a.conv_id, a.ts, a.reason, a.text AS draft, c.channel, c.title, c.last_text, c.last_in_at
   FROM auto_log a JOIN conversations c ON c.id=a.conv_id WHERE a.kind='handoff' AND a.ts>? AND c.last_in_at > IFNULL(c.last_out_at,0)
   AND a.id=(SELECT MAX(id) FROM auto_log WHERE conv_id=a.conv_id AND kind='handoff') ORDER BY a.ts`).all(Date.now() - 12 * 3600e3)));
+app.get('/api/agent/tg/export', agentKey, async (req, res) => {
+  try { const t = hub.channels.telegram; if (!t) return res.status(503).json({ error: 'telegram' });
+    res.json(await t.exportHistory({ dialogs: Math.min(800, Number(req.query.dialogs) || 400), per: Math.min(400, Number(req.query.per) || 150), before: Number(req.query.before) || Date.now() }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.post('/api/agent/try-draft/:id', agentKey, async (req, res) => { try { res.json({ text: await require('./assistant').draft(Number(req.params.id), { dry: true, auto: req.query.auto === '1' }) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 // Чернетка від Claude -> Вадиму в бот з кнопками «Надіслати / Змінити / Пропустити»
 app.post('/api/agent/draft', agentKey, async (req, res) => {

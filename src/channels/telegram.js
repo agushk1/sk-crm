@@ -111,6 +111,19 @@ async function startTelegram(existing) {
       const peer = await client.getInputEntity(bigInt(conv.external_id));
       await client.invoke(new Api.messages.SetTyping({ peer, action: new Api.SendMessageTypingAction() }));
     },
+    // Вивантаження історії особистих діалогів підтримки для розбору стилю Вадима (31.12). Пропускає ботів, групи,
+    // збережені контакти (особисті) і робочу групу. Повертає пари «клієнт написав -> ми відповіли» до дати before.
+    async exportHistory({ dialogs = 400, per = 150, before = Date.now() } = {}) {
+      const out = [];
+      const ds = await client.getDialogs({ limit: dialogs });
+      for (const d of ds) {
+        if (!d.isUser || !d.entity || d.entity.bot || d.entity.contact || d.entity.self) continue;
+        const msgs = (await client.getMessages(d.entity, { limit: per })).reverse();
+        out.push({ chat: String(d.entity.id), msgs: msgs.filter(m => m.date * 1000 < before && (m.message || m.media)).map(m => ({ out: !!m.out, ts: m.date * 1000, t: m.message || '[вкладення]' })) });
+        await new Promise(r => setTimeout(r, 300));
+      }
+      return out;
+    },
     client,
   };
 
