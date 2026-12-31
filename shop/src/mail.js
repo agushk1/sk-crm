@@ -76,21 +76,50 @@ ${btn(cartLink(site, lines), 'Завершити замовлення')}
   }
 }
 
-// ---------- 2. відгук + персональний промокод ----------
+// ---------- 2. «Усе запрацювало?» + відгук (макет погоджено Вадимом 31.12: зірки, без промокоду) ----------
+// Шлемо лише вдень за Києвом (10:00-20:00), щоб лист не приходив уночі.
+const kyivHour = (t) => +new Date(t).toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Kyiv' });
+function reviewHtml(site, o) {
+  const B = `https://${site.domain}`, c = site.cfg.contacts || {};
+  const items = J(o.items, []), first = items[0] || {};
+  const p = first.article ? C.productRow(site, first.article, 'uk') : null;
+  const img = p ? J(p.images, [])[0] : null;
+  const title = (p && p.name_uk || first.title || '').split(' - ')[0];
+  const base = `${B}/review/${o.number}/${o.token}/`;
+  const star = (n) => `<td align="center" style="padding:0 4px"><a href="${base}?r=${n}" style="font-size:40px;line-height:44px;color:#f5a623;text-decoration:none">&#9733;</a></td>`;
+  const email = String(o.email).toLowerCase();
+  return `<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Усе запрацювало?</title></head>
+<body style="margin:0;padding:0;background:#f2f1f8;font-family:Arial,Helvetica,sans-serif;color:#26215c">
+<div style="display:none;max-height:0;overflow:hidden">Перевіримо, чи все гаразд із ${esc(title)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f1f8"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px">
+<tr><td style="padding:22px 28px 0"><img src="${B}${esc(site.cfg.logo || '')}" width="120" alt="${esc(site.name)}" style="display:block;border:0"></td></tr>
+<tr><td align="center" style="padding:22px 28px 0"><h1 style="margin:0;font-size:26px;line-height:32px;color:#26215c">Усе запрацювало?</h1>
+<p style="margin:10px 0 0;font-size:16px;line-height:24px;color:#4a4670">Нещодавно ви придбали у нас ${items.length > 1 ? 'кілька товарів' : 'товар'}. Хочемо переконатися, що все гаразд.</p></td></tr>
+<tr><td align="center" style="padding:20px 28px 4px"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#f6f5fc;border-radius:12px;width:100%"><tr>
+${img ? `<td width="72" style="padding:12px"><img src="${B}${esc(img)}" width="60" height="60" alt="" style="display:block;border-radius:8px"></td>` : ''}
+<td style="padding:12px;font-size:15px;line-height:20px"><b>${esc(title)}</b>${items.length > 1 ? ` <span style="color:#8a87a6">та ще ${items.length - 1}</span>` : ''}<br><span style="color:#8a87a6;font-size:13px">Замовлення №${o.number}</span></td></tr></table></td></tr>
+<tr><td align="center" style="padding:8px 24px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${[1, 2, 3, 4, 5].map(star).join('')}</tr></table>
+<p style="margin:6px 0 0;font-size:13px;color:#8a87a6">Натисніть на зірку, щоб оцінити</p></td></tr>
+<tr><td align="center" style="padding:14px 32px 0;font-size:15px;line-height:22px;color:#4a4670">або просто дайте відповідь на цей лист парою слів - додамо їх у відгуки на сайті</td></tr>
+<tr><td style="padding:24px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e8e6f3"><tr><td style="padding-top:18px;font-size:15px;line-height:22px;color:#26215c"><b>Щось не вийшло?</b> Напишіть нам - допоможемо швидко, а за потреби безкоштовно замінимо ключ.</td></tr></table></td></tr>
+<tr><td align="center" style="padding:14px 28px 0">
+<a href="${esc(c.telegram || 'https://t.me/roman_support_ua')}" style="display:inline-block;background:#534ab7;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 22px;border-radius:10px;margin:4px">Написати в Telegram</a>
+<a href="viber://chat?number=%2B380967363663" style="display:inline-block;background:#ffffff;color:#534ab7;border:2px solid #534ab7;text-decoration:none;font-weight:bold;font-size:15px;padding:10px 20px;border-radius:10px;margin:4px">Viber</a></td></tr>
+<tr><td style="padding:26px 28px 24px;font-size:14px;line-height:21px;color:#4a4670">З повагою, Роман<br>${esc(site.name)}<br><span style="color:#8a87a6">Viber/WhatsApp: ${esc(c.phone || '+380967363663')}</span></td></tr>
+</table>
+<p style="font-size:12px;color:#a09dbb;margin:14px 0 0">Ви отримали цей лист, бо купили на ${esc(site.domain)}. <a href="${B}/u/${encodeURIComponent(email)}/${sig(email)}/" style="color:#a09dbb">Не надсилати таких листів</a></p>
+</td></tr></table></body></html>`;
+}
 async function reviewJob(site, st, now) {
+  const h = kyivHour(now);
+  if (h < 10 || h >= 20) return;
   const rows = db.prepare("SELECT * FROM orders WHERE site=? AND status IN ('paid','issued') AND paid_at < ? AND paid_at > ? AND (upsell_of IS NULL) LIMIT 40").all(site.id, now - st.reviewMailHours * 3600e3, now - 7 * 864e5);
   for (const o of rows) {
     const m = J(o.mailed, {});
     if (m.review || m.reviewed) continue;
-    const promo = H.ensureNextPromo(site, o);
-    const base = `https://${site.domain}/review/${o.number}/${o.token}/`;
-    const stars = [5, 4, 3, 2, 1].map((n) => `<a href="${base}?r=${n}" style="font-size:30px;color:#f5a623;text-decoration:none">${'★'.repeat(n)}</a>`).join('<br>');
-    const html = layout(site, o.email, `<p>Вітаю${o.name ? ', ' + esc(o.name.split(' ')[0]) : ''}!</p>
-<p>Дякуємо за замовлення №${o.number}. Підкажіть, будь ласка, чи все вдалося з активацією? Оцініть покупку - це займе 10 секунд:</p>
-<p style="line-height:1.4">${stars}</p>
-<p>Якщо щось не працює - дайте відповідь на цей лист, допоможемо або замінимо ключ.</p>
-${promo ? `<p style="background:#f0eefc;border-radius:8px;padding:14px">Ваш особистий промокод на наступну покупку: <b>${esc(promo)}</b> (−${st.nextPromoPercent}%, діє ${st.nextPromoDays} днів).</p>` : ''}`);
-    const r = await send(site, 'review', o.number, o.email, `Як вам замовлення №${o.number}?`, html);
+    // ім'я не ставимо: з замовлення воно в називному відмінку («Олена, усе...»), а кличний автоматом виходить з помилками
+    const r = await send(site, 'review', o.number, o.email, `Усе запрацювало? Замовлення №${o.number}`, reviewHtml(site, o));
     if (r === 'later') return;
     m.review = now; db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), site.id, o.number);
   }
@@ -158,4 +187,4 @@ function start(ctx, helpers) {
   setInterval(tick, 5 * 60e3).unref();
 }
 
-module.exports = { send, sig, start, tick, layout };
+module.exports = { send, sig, start, tick, layout, reviewHtml };

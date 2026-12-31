@@ -399,6 +399,7 @@ router.get('/api/mail-preview/:kind', auth, (req, res) => {
     stock: '<p>Вітаю!</p><p>Товар, на який ви підписалися, знову в наявності:</p><p><b>Disney+ Premium - готовий акаунт (3 місяці)</b> - 899 грн</p>',
   };
   if (!samples[req.params.kind]) return res.status(404).end();
+  if (req.params.kind === 'review') return res.set('Content-Security-Policy', "default-src 'none'; img-src * data:; style-src 'unsafe-inline'").type('html').send(mail.reviewHtml(site, { number: 3143, token: 'preview', name: 'Олена', email: 'client@example.com', items: JSON.stringify([{ article: 'win11pro', title: 'Windows 11 Pro' }]) }));
   res.set('Content-Security-Policy', "default-src 'none'; img-src * data:; style-src 'unsafe-inline'").type('html').send(mail.layout(site, 'client@example.com', samples[req.params.kind]));
 });
 router.get('/api/subscriptions', auth, (req, res) => res.json(db.prepare('SELECT * FROM subscriptions WHERE site=? ORDER BY created_at DESC LIMIT 200').all(req.site.id)));

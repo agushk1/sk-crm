@@ -505,7 +505,7 @@ function reviewPage(site, page, order, r) {
   return head(site, page) + header(site, page) + `<section class="box ty" data-ty='${esc(JSON.stringify({ n: order.number, t: order.token, r }))}'>
 <h1>${ru ? 'Оцените покупку' : 'Оцініть покупку'}</h1><p class="muted">№${order.number}: ${esc(items.map((i) => i.title).join(', '))}</p>
 ${done ? `<p>${ru ? 'Спасибо, отзыв уже получен!' : 'Дякуємо, відгук уже отримано!'}</p>` : `<div class="ty-rev"><div class="rv-stars" data-stars>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-r="${n}" class="${n <= r ? 'on' : ''}" aria-label="${n}">★</button>`).join('')}</div>
-<input name="author" value="${esc((order.name || '').split(' ')[0])}" placeholder="${ru ? 'Имя' : "Ім'я"}" aria-label="name"><textarea rows="4" placeholder="${ru ? 'Что понравилось? Как прошла активация?' : 'Що сподобалось? Як пройшла активація?'}"></textarea>
+<input name="author" value="${esc((order.name || '').split(' ')[0])}" placeholder="${ru ? 'Имя' : "Ім'я"}" aria-label="name"><textarea rows="4"${r ? ' autofocus' : ''} placeholder="${ru ? 'Что понравилось? Как прошла активация?' : 'Що сподобалось? Як пройшла активація?'}"></textarea>
 <label class="chk"><input type="checkbox" name="store" checked> ${ru ? 'Также опубликовать как отзыв о магазине' : 'Також опублікувати як відгук про магазин'}</label>
 <button type="button" class="btn btn-lg" data-send-rv>${ru ? 'Отправить отзыв' : 'Надіслати відгук'}</button></div>`}
 <div class="ty-help"><b>${ru ? 'Что-то не работает? Напишите нам' : 'Щось не працює? Напишіть нам'}</b>${msgBtns(site, (ru ? 'Здравствуйте! Заказ №' : 'Вітаю! Замовлення №') + order.number)}</div></section>
