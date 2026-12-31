@@ -133,15 +133,16 @@ async function autoSend(conv, text, finished) {
   const bot = require('./crmbot');
   const note = (text.split(/\n*ДЛЯ ВАДИМА:/)[1] || '').trim();
   const body = clientPart(text);
-  if (body && body !== '-' && !(await humanWait(conv, body))) return;
+  if (body && body !== '-' && !(await humanWait(conv, body))) return false;
   if (body && body !== '-') {
     try { await bot.sendParts(conv.id, body, 'Claude (веде сам)', { human: true }); }
-    catch (e) { await bot.notify(`${bot.head(conv.id)}\n\nClaude не зміг надіслати: ${e.message}\nТекст:\n${body}`); return; }
+    catch (e) { await bot.notify(`${bot.head(conv.id)}\n\nClaude не зміг надіслати: ${e.message}\nТекст:\n${body}`); return false; }
   } else db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0)), alerted_at=NULL, unread=0 WHERE id=?').run(conv.id);
   if (finished) db.prepare('UPDATE conversations SET autopilot=0 WHERE id=?').run(conv.id);
   hub.bus.emit('update', { convId: conv.id });
   const msg = [body && body !== '-' ? `Claude відповів:\n${body}` : '', note ? `Потрібна твоя дія:\n${note}` : '', finished ? 'Питання вирішено - Claude більше не веде цю розмову.' : ''].filter(Boolean).join('\n\n');
   if (msg) await bot.notify(`🤖 ${bot.head(conv.id)}\n\n${msg}`);
+  return true;
 }
 
 // Номери замовлень у тексті: «№2886», «Замовлення N2886», «заказ #3101», «order 3101» або просто «3062»
@@ -202,7 +203,9 @@ async function draft(convId, opt = {}) {
   // Уже побажали гарного дня/свят нещодавно - вдруге не повторювати (31.12: двічі за 5 хв однаково)
   const wished = msgs.some(m => m.direction === 'out' && m.ts > Date.now() - 6 * 3600e3 && /гарного|тихого (дня|вечора|ночі)|з наступаючим|з новим роком/i.test(m.text || ''));
   const noRepeat = wished ? 'Ми ВЖЕ побажали клієнту гарного дня/свят у цій розмові - НЕ повторюй побажання. На подяку - коротко, напр. «Будь ласка)» або «Звертайтесь)».\n' : '';
-  const user = auto + handoff + noRepeat + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n${goods.length ? '\nТовари на сайті, що стосуються розмови (давай пряме посилання саме звідси):\n' + goods.join('\n') + '\n' : ''}\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
+  const greeted = msgs.some(m => m.direction === 'out' && m.ts > Date.now() - 3 * 3600e3);
+  const noGreet = greeted ? 'Ми вже спілкуємось у цій розмові - НЕ вітайся знову («Доброго дня!», «Вітаю!»), одразу по суті.\n' : '';
+  const user = auto + handoff + noRepeat + noGreet + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n${goods.length ? '\nТовари на сайті, що стосуються розмови (давай пряме посилання саме звідси):\n' + goods.join('\n') + '\n' : ''}\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
   let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
   const dm = text.match(/\n?ДАНІ:\s*([^\n]*)/);
   if (dm) {
@@ -231,8 +234,9 @@ async function draft(convId, opt = {}) {
     // Поки думали, хтось уже відповів - не дублювати
     const last = db.prepare('SELECT direction FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 1').get(convId);
     if (last && last.direction !== 'in') return;
-    autoLog(convId, 'auto', '', clientPart(text));
-    return autoSend(conv, text, false);
+    // у журнал - лише справді надіслане (поки чекали, клієнт міг дописати - тоді відповідає наступна чернетка)
+    if (await autoSend(conv, text, false)) autoLog(convId, 'auto', '', clientPart(text));
+    return;
   }
   if (autoAll && pm) autoLog(convId, pm.vadym ? 'handoff_vadym' : 'handoff', pm.reason, clientPart(text));
   // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
