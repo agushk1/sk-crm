@@ -69,6 +69,8 @@ async function sendParts(convId, text, who, opt = {}) {
       else buf.push(line);
     }
     if (buf.join('\n').trim()) parts.push(buf.join('\n').trim());
+    // Автовідповідь (Вадим 31.12: «злилось»): кожен абзац - окремим повідомленням, як пише людина
+    if (opt.human) parts = parts.flatMap(p => p.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean));
   }
   for (let i = 0; i < parts.length; i++) {
     // автовідповідь (Вадим 30.12: «ніби людина це пише») - «друкує...» стільки, скільки людина набирала б цей текст:
