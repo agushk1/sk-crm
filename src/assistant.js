@@ -235,6 +235,8 @@ async function draft(convId, opt = {}) {
   // Складне (не гроші/закупки) - веде гілка підтримки Claude, Вадиму не сигналимо (Вадим 30.12: «там же треба ти»).
   // Вона бере такі чати з GET /api/agent/handoffs; якщо за 30 хв ніхто не відповів - звичайне зведення Вадиму.
   if (autoAll && pm && !pm.vadym) return;
+  // Розмову вже передано підтримці (напр. форма гарантії) - чернетка лише для неї, Вадиму в бот не шлемо
+  if (cfg.get('AUTO_REPLY') === '1' && db.prepare(`SELECT 1 FROM auto_log WHERE conv_id=? AND kind='handoff' AND ts>?`).get(convId, Date.now() - 6 * 3600e3)) return;
   await require('./crmbot').offerDraft(r.lastInsertRowid);
   if (autoAll && pm) await require('./crmbot').notify(`🙋 Потрібен ти: ${require('./crmbot').head(convId)}\nПричина: ${pm.reason || 'не впевнений'}. Чернетка вище.`).catch(() => {});
 }

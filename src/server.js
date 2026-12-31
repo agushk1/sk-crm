@@ -259,6 +259,19 @@ app.get('/api/shop/orders/:shop/:number/delivery', shopKey, async (req, res) => 
   res.json(v);
 });
 
+// Форма «Ключ не працює» на сайті (31.12): звернення -> поштова розмова клієнта + черга підтримки (handoffs)
+app.post('/api/shop/claim', shopKey, (req, res) => {
+  const b = req.body || {}, shop = String(b.shop || 'SK').toUpperCase(), email = hub.normEmail(b.email), n = String(b.order_id || '').replace(/\D/g, '').slice(0, 8);
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || n.length < 3) return res.status(400).json({ error: 'bad' });
+  const subject = `Замовлення №${n} | Звернення: ключ не працює`;
+  const text = `Тема: ${subject}\n[Форма гарантії на сайті]\nЗамовлення: ${shop} №${n}\nПроблема: ${String(b.problem || '-').slice(0, 120)}\n` +
+    (b.error ? `Помилка/опис: ${String(b.error).slice(0, 1500)}\n` : '') + (b.contact ? `Зв'язок: ${String(b.channel || '')} ${String(b.contact).slice(0, 100)}\n` : '') + 'Клієнт просить відповідь на пошту.';
+  const convId = hub.ingest('email', email, { email, name: email }, { direction: 'in', text, externalId: 'claim-' + shop + n + '-' + Date.now(),
+    author: email, meta: { subject, to: SHOP_FROM[shop] || SHOP_FROM.SK, claim: true } });
+  if (convId) db.prepare('INSERT INTO auto_log (conv_id,ts,kind,reason,text) VALUES (?,?,?,?,?)').run(convId, Date.now(), 'handoff', `форма гарантії: ${String(b.problem || '').slice(0, 80)}`, null);
+  res.json({ ok: true, conv_id: convId });
+});
+
 // Листи магазину через пошту CRM: не більше 60 на годину і 3 на адресу за добу (рахуємо з бази, переживає перезапуск)
 const MAIL_KINDS = ['cart', 'expiry', 'review', 'order'], SHOP_FROM = { SK: 'support@smart-keys.com.ua', BK: 'support@buykey.com.ua' };
 app.post('/api/shop/mail', shopKey, async (req, res) => {
