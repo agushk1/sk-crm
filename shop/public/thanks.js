@@ -23,7 +23,7 @@
       var wrap = send.closest('.ty-rev'), ta = wrap.querySelector('textarea'), au = wrap.querySelector('[name=author]'), st = wrap.querySelector('[name=store]');
       send.disabled = true;
       post('/api/review', { n: D.n, token: D.t, rating: rating, text: ta ? ta.value : '', author: au ? au.value : '', store: st ? st.checked : false }).then(function (r) {
-        wrap.innerHTML = '<p class="ok-msg">' + (rating >= 4 ? (ru ? 'Спасибо за отзыв! Он уже на сайте.' : 'Дякуємо за відгук! Він уже на сайті.') : (ru ? 'Спасибо! Мы свяжемся с вами и всё исправим.' : 'Дякуємо! Ми зв’яжемося з вами і все виправимо.')) + '</p>';
+        wrap.innerHTML = '<p class="ok-msg">' + (rating >= 4 ? (ru ? 'Спасибо за отзыв! Он уже на сайте.' : 'Дякуємо за відгук! Він уже на сайті.') : (ru ? 'Спасибо за честную оценку, отзыв уже на сайте. Мы свяжемся с вами и всё исправим.' : 'Дякуємо за чесну оцінку, відгук уже на сайті. Ми зв’яжемося з вами і все виправимо.')) + '</p>';
       }).catch(function (x) { send.disabled = false; alertBox(send, (x && x.error) || 'Помилка'); });
     }
     var cp = e.target.closest('[data-copy-key]');

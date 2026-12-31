@@ -86,16 +86,17 @@ function reviewHtml(site, o) {
   const img = p ? J(p.images, [])[0] : null;
   const title = (p && p.name_uk || first.title || '').split(' - ')[0];
   const base = `${B}/review/${o.number}/${o.token}/`;
-  const star = (n) => `<td align="center" style="padding:0 4px"><a href="${base}?r=${n}" style="font-size:40px;line-height:44px;color:#f5a623;text-decoration:none">&#9733;</a></td>`;
+  // Зірки й лого - картинками: темний режим Gmail перефарбовує текст (зірки ставали коричневими) і ховав темне лого на темному тлі (тест 31.12)
+  const star = (n) => `<td align="center" style="padding:0 3px"><a href="${base}?r=${n}" style="text-decoration:none"><img src="${B}/static/mail/star.png" width="44" height="44" alt="${n}&#9733;" style="display:block;border:0"></a></td>`;
   const email = String(o.email).toLowerCase();
   return `<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Усе запрацювало?</title></head>
 <body style="margin:0;padding:0;background:#f2f1f8;font-family:Arial,Helvetica,sans-serif;color:#26215c">
 <div style="display:none;max-height:0;overflow:hidden">Перевіримо, чи все гаразд із ${esc(title)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f1f8"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px">
-<tr><td style="padding:22px 28px 0"><img src="${B}${esc(site.cfg.logo || '')}" width="120" alt="${esc(site.name)}" style="display:block;border:0"></td></tr>
+<tr><td style="padding:22px 28px 0"><img src="${B}/static/mail/logo-mail.png" width="140" height="48" alt="${esc(site.name)}" style="display:block;border:0"></td></tr>
 <tr><td align="center" style="padding:22px 28px 0"><h1 style="margin:0;font-size:26px;line-height:32px;color:#26215c">Усе запрацювало?</h1>
-<p style="margin:10px 0 0;font-size:16px;line-height:24px;color:#4a4670">Нещодавно ви придбали у нас ${items.length > 1 ? 'кілька товарів' : 'товар'}. Хочемо переконатися, що все гаразд.</p></td></tr>
+<p style="margin:10px 0 0;font-size:16px;line-height:24px;color:#4a4670">Дякуємо за покупку в ${esc(site.name)}! Хочемо переконатися, що з ${items.length > 1 ? 'вашим замовленням' : esc(title)} усе гаразд.</p></td></tr>
 <tr><td align="center" style="padding:20px 28px 4px"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#f6f5fc;border-radius:12px;width:100%"><tr>
 ${img ? `<td width="72" style="padding:12px"><img src="${B}${esc(img)}" width="60" height="60" alt="" style="display:block;border-radius:8px"></td>` : ''}
 <td style="padding:12px;font-size:15px;line-height:20px"><b>${esc(title)}</b>${items.length > 1 ? ` <span style="color:#8a87a6">та ще ${items.length - 1}</span>` : ''}<br><span style="color:#8a87a6;font-size:13px">Замовлення №${o.number}</span></td></tr></table></td></tr>

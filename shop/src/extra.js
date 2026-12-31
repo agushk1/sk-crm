@@ -239,13 +239,15 @@ module.exports = function (app, C) {
     const items = J(o.items, []);
     const author = String(b.author || o.name || '').trim().split(/\s+/)[0].slice(0, 40) || 'Покупець';
     // 4-5 зірок - одразу на сайт (Вадим: відгуків «максимально багато»), 1-3 - на перевірку в адмінці
-    // оцінка 4-5 без тексту теж одразу на сайт - як є, без вигаданих слів (31.12)
-    const approved = rating >= 4 ? 1 : 0;
+    // Вадим 31.12: усі відгуки, і 1-3 зірки теж, одразу на сайт («хай клієнт знає, що тут все реально»), без вигаданих слів;
+    // про 1-3 зірки (і будь-яку оцінку з текстом) CRM повідомляє Вадима і заводить розмову з клієнтом
+    const approved = 1;
     db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,?)')
       .run(req.site.id, items[0] ? items[0].article : null, o.lang || 'uk', author, rating, text, new Date().toISOString(), approved);
     if (b.store) db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,?)').run(req.site.id, null, o.lang || 'uk', author, rating, text, new Date().toISOString(), approved);
     m.reviewed = Date.now();
     db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), req.site.id, o.number);
+    pay.crmPost('/api/shop/review', { shop: req.site.id.toUpperCase(), number: o.number, email: o.email, author, rating, text, product: items.map((i) => i.title).join(', ') }).catch((e) => console.error('crm review', e.message));
     res.json({ ok: true, published: !!approved });
   });
   app.get('/review/:n/:token/', (req, res, next) => {

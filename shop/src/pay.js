@@ -192,4 +192,4 @@ async function serverConversion(site, o) {
   await Promise.allSettled(tasks);
 }
 
-module.exports = { createInvoice, createSubscription, subscriptionStatus, removeSubscription, merchantDetails, verifyWebhook, syncOrder, syncStatus, notifyBot, monoToken, serverConversion, crmGet, crmMail };
+module.exports = { createInvoice, createSubscription, subscriptionStatus, removeSubscription, merchantDetails, verifyWebhook, syncOrder, syncStatus, notifyBot, monoToken, serverConversion, crmGet, crmMail, crmPost };
