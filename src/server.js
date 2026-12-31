@@ -277,6 +277,26 @@ app.post('/api/shop/claim', shopKey, (req, res) => {
   res.json({ ok: true, conv_id: convId });
 });
 
+// Відгук з листа «Усе запрацювало?» / сторінки «Дякую» (Вадим 31.12): на сайті він уже опублікований.
+// 1-3 зірки - сповіщення Вадиму в бот і розмова з клієнтом у CRM (як вхідний лист), щоб одразу допомогти.
+app.post('/api/shop/review', shopKey, async (req, res) => {
+  const b = req.body || {}, shop = String(b.shop || 'SK').toUpperCase(), email = hub.normEmail(b.email);
+  const rating = Math.max(1, Math.min(5, parseInt(b.rating, 10) || 5)), n = String(b.number || '').replace(/\D/g, '').slice(0, 8);
+  const text = String(b.text || '').trim().slice(0, 1500), author = String(b.author || '').slice(0, 40), product = String(b.product || '').slice(0, 200);
+  console.log('[shop-review]', shop, n, rating);
+  if (rating > 3) return res.json({ ok: true });
+  const stars = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+  let convId = null;
+  if (email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    const subject = `Замовлення №${n} | Відгук ${rating} з 5`;
+    convId = hub.ingest('email', email, { email, name: author || email }, { direction: 'in', ts: Date.now(),
+      text: `Тема: ${subject}\n[Відгук на сайті, уже опублікований] ${rating} з 5 зірок, ${shop} №${n} (${product})\n${text || '(без тексту)'}`,
+      externalId: `review-${shop}${n}-${Date.now()}`, author: email, meta: { subject, to: SHOP_FROM[shop] || SHOP_FROM.SK, review: rating } });
+  }
+  await require('./crmbot').notify(`${stars} Відгук ${shop} №${n} - ${rating} з 5, уже на сайті\n${author ? author + ': ' : ''}${text || '(без тексту)'}\n${product}\nКлієнт: ${email || '-'}${convId ? ' (розмова в CRM)' : ''}`).catch(e => console.error('[shop-review]', e.message));
+  res.json({ ok: true, conv_id: convId });
+});
+
 // Листи магазину через пошту CRM: не більше 60 на годину і 3 на адресу за добу (рахуємо з бази, переживає перезапуск)
 const MAIL_KINDS = ['cart', 'expiry', 'review', 'order'], SHOP_FROM = { SK: 'support@smart-keys.com.ua', BK: 'support@buykey.com.ua' };
 app.post('/api/shop/mail', shopKey, async (req, res) => {
