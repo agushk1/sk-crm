@@ -345,11 +345,22 @@ module.exports = function (app, C) {
     const h = (claimHits.get(ip) || []).filter((t) => now - t < 3600e3); if (h.length >= 5) return res.status(429).json({ ok: false }); h.push(now); claimHits.set(ip, h);
     const ep = req.site.cfg.botEndpoint || process.env.BOT_ENDPOINT;
     const body = { t: 'sk_claim', site: req.site.domain, order_id: o, email: e, problem: String(b.problem || '').slice(0, 120), error: String(b.error || '').slice(0, 1500), channel: String(b.channel || '').slice(0, 20), contact: String(b.contact || '').slice(0, 100), lang: b.lang === 'ru' ? 'ru' : 'uk' };
-    try {
+    // паралельно - звернення в CRM (поштова розмова в черзі підтримки); помилка CRM форму не ламає
+    const crm = (async () => {
+      const key = process.env.CRM_SHOP_KEY;
+      if (!key || !['sk', 'bk'].includes(req.site.id) || req.site.cfg.staging) return null;
+      const r = await fetch((process.env.CRM_URL || 'https://crm.smart-keys.com.ua') + '/api/shop/claim', { method: 'POST', headers: { 'X-Shop-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ shop: req.site.id.toUpperCase(), order_id: o, email: e, problem: body.problem, error: body.error, channel: body.channel, contact: body.contact }), signal: AbortSignal.timeout(12000) });
+      console.log('claim crm', req.site.id, o, r.status);
+      return r.ok;
+    })().catch((x) => { console.error('claim crm', x.message); return false; });
+    const bot = (async () => {
       const r = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), redirect: 'manual' });
       console.log('claim', req.site.id, o, r.status);
-      res.json({ ok: r.status < 400 });
-    } catch (x) { console.error('claim', x.message); res.status(502).json({ ok: false }); }
+      return r.status < 400;
+    })().catch((x) => { console.error('claim', x.message); return false; });
+    const [okBot, okCrm] = await Promise.all([bot, crm]);
+    if (okBot || okCrm) return res.json({ ok: true });
+    res.status(502).json({ ok: false });
   });
 
   // ---------- PWA: іконка на головний екран телефона ----------
