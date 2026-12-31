@@ -239,9 +239,10 @@ module.exports = function (app, C) {
     const items = J(o.items, []);
     const author = String(b.author || o.name || '').trim().split(/\s+/)[0].slice(0, 40) || 'Покупець';
     // 4-5 зірок - одразу на сайт (Вадим: відгуків «максимально багато»), 1-3 - на перевірку в адмінці
-    const approved = rating >= 4 && text.length >= 2 ? 1 : 0;
+    // оцінка 4-5 без тексту теж одразу на сайт - як є, без вигаданих слів (31.12)
+    const approved = rating >= 4 ? 1 : 0;
     db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,?)')
-      .run(req.site.id, items[0] ? items[0].article : null, o.lang || 'uk', author, rating, text || (rating >= 4 ? 'Все чудово' : ''), new Date().toISOString(), approved);
+      .run(req.site.id, items[0] ? items[0].article : null, o.lang || 'uk', author, rating, text, new Date().toISOString(), approved);
     if (b.store) db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,?)').run(req.site.id, null, o.lang || 'uk', author, rating, text, new Date().toISOString(), approved);
     m.reviewed = Date.now();
     db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), req.site.id, o.number);
