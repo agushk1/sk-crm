@@ -106,6 +106,11 @@ async function startTelegram(existing) {
       return sent.id;
     },
     // «друкує...» (Telegram тримає ~5 с, тому викликаємо повторно)
+    async react(conv, msgId, emoticon) {
+      const bigInt = require('big-integer');
+      const peer = await client.getInputEntity(bigInt(conv.external_id));
+      await client.invoke(new Api.messages.SendReaction({ peer, msgId: Number(msgId), reaction: [new Api.ReactionEmoji({ emoticon })] }));
+    },
     async typing(conv) {
       const bigInt = require('big-integer');
       const peer = await client.getInputEntity(bigInt(conv.external_id));

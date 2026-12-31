@@ -172,6 +172,8 @@ async function draft(convId, opt = {}) {
     'Хоче купити - ОДРАЗУ в першій відповіді дай пряме посилання на потрібний товар і ціну з блоку «Товари на сайті» (не головну сторінку, не «знайдіть на сайті»). ' +
     '«Якщо щось буде незрозуміло - пишіть» - не частіше одного разу за розмову. Побажання гарного дня/вечора - лише коли розмова справді завершується (подякував, все працює, попрощався), не посеред розмови. ' +
     'На «ок, зараз оформлю» - коротко й тепло, напр.: «Чудово, чекаю». Строк видачі («за кілька хвилин», «одразу») НЕ обіцяй, якщо блок «Наявність» не підтверджує, що товар є і видається автоматично - тоді просто «після оплати надішлемо на пошту». Товар позначено в «Наявності» як закінчений - ПЕРЕДАТИ ВАДИМУ.\n' +
+    'Смайли-емодзі в тексті НЕ став. Дужку «)» в кінці дружньої фрази можна, як Вадим (не в кожному повідомленні і не в проблемних ситуаціях). ' +
+    'Можна поставити реакцію на повідомлення клієнта (напр. на «дякую», «оплатив», «все працює») - окремим рядком у самому кінці «РЕАКЦІЯ: 👍» (лише 👍, ❤, 🙏, 🔥), не частіше разу на кілька повідомлень.\n' +
     'ВІДСТУПИ (Вадим 31.12: «відступи, а не слитно»): у месенджерах абзац - 1-2 короткі речення, між абзацами ПОРОЖНІЙ рядок; посилання - окремим абзацом. Ніколи не пиши суцільною стіною тексту.\n' +
     'Формат: у Telegram/WhatsApp/Viber - кілька коротких абзаців через порожній рядок (кожен абзац піде окремим повідомленням), без підпису, без канцеляриту. ' +
     'Пошта - звертання на початку і підпис «З повагою,\nРоман Smart Keys».\n' +
@@ -211,8 +213,11 @@ async function draft(convId, opt = {}) {
     }
   }
   text = text.replace(/\n*ВІДГУК:\s*$/, '').trim();
+  const rm = text.match(/\n?\s*РЕАКЦІЯ:\s*(👍|❤️?|🙏|🔥)\s*$/);
+  if (rm) text = text.slice(0, rm.index).trim();
   const pm = autoAll && text.match(/^\s*ПЕРЕДАТИ(\s+ВАДИМУ)?:?\s*([^\n]*)\n*/);
   if (pm) { text = text.slice(pm[0].length).trim(); pm.vadym = !!pm[1]; pm.reason = pm[2]; }
+  if (rm && !opt.dry && (conv.autopilot || (autoAll && !pm))) react(convId, rm[1]).catch(e => console.error('[react]', e.message));
   if (opt.dry) return autoAll ? (pm ? `[ПЕРЕДАТИ ${pm.vadym ? 'ВАДИМУ' : 'ПІДТРИМЦІ'}: ${pm.reason}]\n` : '[АВТО]\n') + text : text;
   const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);
   if (rv) { text = text.slice(0, rv.index).trim(); await review(convId, rv[1].trim()).catch(e => console.error('[review]', e.message)); }
@@ -256,6 +261,14 @@ function autoAllowed(conv, msgs) {
   // Розмову вже передали Вадиму - 6 год її веде людина
   const handed = db.prepare(`SELECT 1 FROM auto_log WHERE conv_id=? AND kind LIKE 'handoff%' AND ts>?`).get(conv.id, Date.now() - 6 * 3600e3);
   return !manual && !handed;
+}
+// Реакція на останнє вхідне (Telegram, WhatsApp) - лише в автовідповіді/«Веде Claude»
+async function react(convId, emo) {
+  const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
+  if (!conv || !(conv.autopilot || cfg.get('AUTO_REPLY') === '1')) return;
+  const ch = hub.channels[conv.channel]; if (!ch || !ch.react) return;
+  const m = db.prepare(`SELECT external_id FROM messages WHERE conv_id=? AND direction='in' AND external_id IS NOT NULL ORDER BY ts DESC LIMIT 1`).get(convId);
+  if (m) await ch.react(conv, m.external_id, emo === '❤' ? '❤️' : emo);
 }
 function autoLog(convId, kind, reason, text) {
   try { db.prepare('INSERT INTO auto_log (conv_id,ts,kind,reason,text) VALUES (?,?,?,?,?)').run(convId, Date.now(), kind, reason || null, text || null); } catch (e) { console.error('[auto]', e.message); }

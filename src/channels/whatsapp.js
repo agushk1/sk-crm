@@ -59,6 +59,7 @@ module.exports = async function startWhatsApp(force) {
     hub.channels.whatsapp = {
       async send(conv, text) { const r = await sock.sendMessage(conv.external_id, { text }); sock.sendPresenceUpdate('paused', conv.external_id).catch(() => {}); return r.key.id; },
       // «друкує...» для автовідповіді
+      async react(conv, msgId, text) { await sock.sendMessage(conv.external_id, { react: { text, key: { remoteJid: conv.external_id, fromMe: false, id: String(msgId) } } }); },
       async typing(conv) { await sock.sendPresenceUpdate('available').catch(() => {}); await sock.sendPresenceUpdate('composing', conv.external_id); },
     };
   }
