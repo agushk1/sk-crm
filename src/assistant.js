@@ -248,6 +248,8 @@ function autoAllowed(conv, msgs) {
   if (!String(cfg.get('AUTO_CHANNELS') || 'telegram,whatsapp,viber').split(',').includes(conv.channel)) return false;
   if (String(conv.external_id).startsWith('-')) return false;
   if (String(cfg.get('AUTO_EXCLUDE') || '').split(',').map(x => x.trim()).includes(String(conv.id))) return false;
+  // Клієнт цілком (усі його канали, і нові теж) - AUTO_EXCLUDE_CLIENTS, id клієнтів через кому
+  if (conv.client_id && String(cfg.get('AUTO_EXCLUDE_CLIENTS') || '').split(',').map(x => x.trim()).includes(String(conv.client_id))) return false;
   // Людина/гілка підтримки щойно писала сама (телефон, Telegram Web, «погоджено Вадимом») - 20 хв не втручатися
   const manual = msgs.some(m => m.direction === 'out' && /^(телефон\/|Claude \(погоджено)/.test(m.author || '') && !/^Вітаю!\s*Це Роман/.test(m.text || '') && m.ts > Date.now() - 20 * 60e3);
   // Розмову вже передали Вадиму - 6 год її веде людина
