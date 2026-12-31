@@ -137,12 +137,6 @@
      "uk": "HBO Max",
      "ru": "HBO Max",
      "img": "/content/images/45/110x110l80nn0/73817214466563.jpg"
-    },
-    {
-     "path": "/spotify/",
-     "uk": "Spotify",
-     "ru": "Spotify",
-     "img": "/content/images/24/110x110l80nn0/87622530160808.jpg"
     }
    ],
    "icon": "📺",
@@ -259,22 +253,10 @@
    "ru": "Игры",
    "children": [
     {
-     "path": "/xbox-game-pass/",
-     "uk": "Xbox Game Pass",
-     "ru": "Xbox Game Pass",
-     "img": "/content/images/26/110x110l80nn0/16465098714579.jpg"
-    },
-    {
      "path": "/roblox/",
      "uk": "Roblox",
      "ru": "Roblox",
      "img": "/content/images/27/110x110l80nn0/24964132058170.jpg"
-    },
-    {
-     "path": "/discord-nitro/",
-     "uk": "Discord Nitro",
-     "ru": "Discord Nitro",
-     "img": "/content/images/28/110x110l80nn0/28704907707637.jpg"
     }
    ],
    "icon": "🎮"
@@ -392,11 +374,6 @@
     "Office 2016 Pro Plus",
     "O16",
     "/microsoft-office-2016-professional-plus/"
-   ],
-   "office-2013": [
-    "Office 2013 Pro Plus",
-    "O13",
-    "/microsoft-office-2013-professional-plus/"
    ],
    "microsoft-365-family": [
     "Microsoft 365 Family",
