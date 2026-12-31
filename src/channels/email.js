@@ -56,6 +56,19 @@ async function startEmail() {
     } finally { lock.release(); }
   }
 
+  // Наш перший лист цій адресі з номером замовлення в темі («Замовлення №N | Ваші ключі» від бота) - за 10 днів
+  async function findSent(addr, number) {
+    if (!sentPath) return null;
+    const lock = await client.getMailboxLock(sentPath);
+    try {
+      const uids = await client.search({ to: addr, subject: String(number), since: new Date(Date.now() - 10 * 864e5) }, { uid: true });
+      if (!uids.length) return null;
+      for await (const msg of client.fetch(String(Math.min(...uids)), { uid: true, envelope: true }, { uid: true }))
+        if (msg.envelope && msg.envelope.messageId && new RegExp('\\b' + number + '\\b').test(msg.envelope.subject || '')) return { messageId: msg.envelope.messageId, subject: msg.envelope.subject };
+      return null;
+    } finally { lock.release(); }
+  }
+
   // Нова розмова з поштою - дотягнути наші листи цій адресі з «Надісланих» за 14 днів (лист міг піти раніше, ніж клієнт написав)
   async function backfillSent(addr) {
     if (!sentPath) return;
@@ -129,9 +142,15 @@ async function startEmail() {
       return info.messageId;
     },
     // Новий лист від магазину (кошик, підписка, відгук, замовлення) - лист і відповідь клієнта йдуть у його розмову
-    async sendNew({ from, to, subject, html, text, kind }) {
-      const info = await smtp.sendMail({ from: `Роман · Smart Keys <${from}>`, to, subject, html, text,
-        headers: kind === 'order' ? {} : { 'List-Unsubscribe': `<mailto:${from}?subject=unsubscribe>` } });
+    async sendNew({ from, to, subject, html, text, kind, ref }) {
+      // «Усе запрацювало?» (Вадим 31.12) - у ту саму лінію листування, що й лист бота з ключем: Gmail покаже його в розмові,
+      // у «Вхідних», а не в «Промоакціях». Тому й без List-Unsubscribe (посилання відписки є в самому листі).
+      let thread = null;
+      if (kind === 'review' && ref) thread = await findSent(to, ref).catch(e => { console.error('[email] thread', e.message); return null; });
+      const headers = kind === 'order' || kind === 'review' ? {} : { 'List-Unsubscribe': `<mailto:${from}?subject=unsubscribe>` };
+      if (thread) subject = /^re:/i.test(thread.subject) ? thread.subject : 'Re: ' + thread.subject;
+      const info = await smtp.sendMail({ from: `Роман · Smart Keys <${from}>`, to, subject, html, text, headers,
+        ...(thread ? { inReplyTo: thread.messageId, references: thread.messageId } : {}) });
       hub.ingest('email', to, { email: to }, { direction: 'out', text: `Тема: ${subject}\n${text || String(html || '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim()}`, externalId: info.messageId,
         author: `магазин:${kind}`, meta: { subject, messageId: info.messageId, to: from } });
       return info.messageId;

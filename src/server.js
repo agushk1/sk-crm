@@ -290,7 +290,7 @@ app.post('/api/shop/mail', shopKey, async (req, res) => {
   if (n(Date.now() - 3600e3) >= 60) return res.status(429).json({ error: 'ліміт 60 листів на годину' });
   if (n(Date.now() - 86400e3, "AND c.channel='email' AND c.external_id=?", to) >= 3) return res.status(429).json({ error: 'ліміт 3 листи на адресу за добу' });
   try {
-    const id = await ch.sendNew({ from: SHOP_FROM[shop], to, subject: String(b.subject).slice(0, 200), html: b.html || undefined, text: b.text || undefined, kind: b.kind });
+    const id = await ch.sendNew({ from: SHOP_FROM[shop], to, subject: String(b.subject).slice(0, 200), html: b.html || undefined, text: b.text || undefined, kind: b.kind, ref: b.ref ? String(b.ref).replace(/\D/g, '').slice(0, 10) : '' });
     console.log('[shop-mail]', shop, b.kind, b.ref || '', id);
     res.json({ ok: true, id });
   } catch (e) { res.status(502).json({ error: e.message }); }
