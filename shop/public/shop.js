@@ -121,15 +121,17 @@
     var c = cart();
     if (!c.length) { box.innerHTML = '<p>' + box.getAttribute('data-empty') + '</p>'; form.hidden = true; return; }
     post('/api/cart', { items: c, lang: lang, promo: form.promo.value, email: form.email.value }).then(function (r) {
+      // Windows + Office сервер звів у комплект - кошик у браузері теж тримає комплект (видалення, кількість, оформлення)
+      if (r.items) { save(r.items.map(function (i) { return { sku: i.sku, qty: i.qty }; })); }
       box.innerHTML = r.lines.map(function (l) {
-        return '<div class="cart-line">' + (l.image ? '<img src="' + l.image + '" alt="">' : '') + '<a class="t" href="' + (l.path || '#') + '">' + l.title + '</a><span>' + l.qty + ' × ' + money(l.price) + '</span><button data-del="' + l.article + '" aria-label="x">×</button></div>';
+        return '<div class="cart-line">' + (l.image ? '<img src="' + l.image + '" alt="">' : '') + '<a class="t" href="' + (l.path || '#') + '">' + l.title + (l.sep ? '<small class="cl-save">' + (ru ? 'Комплект: отдельно ' : 'Комплект: окремо ') + money(l.sep) + ', ' + (ru ? 'экономия ' : 'економія ') + money(l.sep - l.price) + '</small>' : '') + '</a><span>' + l.qty + ' × ' + money(l.price) + '</span><button data-del="' + l.article + '" aria-label="x">×</button></div>';
       }).join('') + (r.discount ? '<div class="cart-total muted">' + (ru ? 'Скидка' : 'Знижка') + ' ' + (r.promo || '') + ': −' + money(r.discount) + '</div>' : '') + '<div class="cart-total">' + (ru ? 'Итого' : 'Разом') + ': ' + money(r.total) + '</div>';
       form.hidden = !r.lines.length;
       var hd = form.querySelector('.co-h'); if (hd && r.lines.length) { var nm = r.lines.filter(function (l) { return l.manual; }).length; hd.textContent = hd.getAttribute(nm === 0 ? 'data-auto' : nm === r.lines.length ? 'data-man' : 'data-mix'); hd.classList.toggle('co-h-man', nm > 0); }
       if (form.promo.value && r.promoErr && r.promoErr !== 'email' && form.promo.value === AP()) { setAP(''); form.promo.value = ''; drawCart(); return; }
       if (form.promo.value && r.promoErr) box.insertAdjacentHTML('beforeend', '<div class="cart-total err">' + (r.promoErr === 'email' ? (ru ? 'Этот промокод привязан к почте - введите её ниже' : 'Цей промокод прив’язаний до пошти - введіть її нижче') : (ru ? 'Промокод не действует' : 'Промокод не діє')) + '</div>');
       var x = document.getElementById('cart-x');
-      if (x) x.innerHTML = (r.extra || []).length ? '<h3>' + (ru ? 'С этим покупают' : 'З цим купують') + '</h3>' + '<div class="cx-g">' + r.extra.map(function (p) { return '<div class="cx-i"><a class="cx-im" href="' + p.path + '">' + (p.image ? '<img src="' + p.image + '" alt="" width="160" height="160" loading="lazy">' : '') + '</a><a class="cx-n" href="' + p.path + '">' + p.name + '</a><b>' + money(p.price) + '</b><button type="button" class="btn btn-sm" data-cx="' + p.sku + '">' + (ru ? 'В корзину' : 'Додати') + '</button></div>'; }).join('') + '</div>' : '';
+      if (x) x.innerHTML = (r.extra || []).length ? '<h3>' + (ru ? 'С этим покупают' : 'З цим купують') + '</h3>' + '<div class="cx-g">' + r.extra.map(function (p) { return '<div class="cx-i"><a class="cx-im" href="' + p.path + '">' + (p.image ? '<img src="' + p.image + '" alt="" width="160" height="160" loading="lazy">' : '') + '</a><a class="cx-n" href="' + p.path + '">' + p.name + '</a>' + (p.bundleAdd ? '<b>+' + money(p.bundleAdd) + '<small class="cx-b">' + (ru ? 'в комплекте с Windows, отдельно ' : 'у комплекті з Windows, окремо ') + money(p.price) + '</small></b>' : '<b>' + money(p.price) + '</b>') + '<button type="button" class="btn btn-sm" data-cx="' + p.sku + '">' + (ru ? 'В корзину' : 'Додати') + '</button></div>'; }).join('') + '</div>' : '';
       if (!box.dataset.ev) { box.dataset.ev = 1; fn('co', String(r.lines.length)); g('event', 'begin_checkout', { currency: 'UAH', value: r.total, items: r.lines.map(function (l) { return { id: l.article, item_id: l.article, price: l.price, quantity: l.qty, google_business_vertical: 'retail' }; }), ecomm_prodid: r.lines.map(function (l) { return l.article; }), ecomm_pagetype: 'cart', ecomm_totalvalue: r.total }); }
     });
   }
@@ -209,6 +211,17 @@
       fn('q', sku);
       post(sub ? '/api/subscribe' : '/api/checkout', body).then(function (r) { fn('qpay'); location.href = r.redirect; })
         .catch(function (x) { er.textContent = (x && x.error) || (ru ? 'Ошибка, попробуйте ещё раз' : 'Помилка, спробуйте ще раз'); er.hidden = false; b.disabled = false; });
+    });
+  }
+  // галочка «+ Office 2024» на Windows: кнопки (кошик, 1 клік, мобільна панель) кладуть артикул комплекту, ціна - комплекту
+  var ao = document.querySelector('[data-addon]');
+  if (ao && P) {
+    var base = { sku: P.sku, name: P.name, price: P.price }, bp = document.querySelector('.buy .big-price'), bp0 = bp && bp.innerHTML, mbp = document.querySelector('.m-buy b'), mbp0 = mbp && mbp.innerHTML;
+    ao.querySelector('input').addEventListener('change', function () {
+      var on = this.checked, sku = on ? ao.getAttribute('data-addon') : base.sku;
+      document.querySelectorAll('[data-add][data-with-qty],[data-quick]').forEach(function (b) { b.setAttribute(b.hasAttribute('data-quick') ? 'data-quick' : 'data-add', sku); });
+      P.sku = sku; P.name = on ? ao.getAttribute('data-name') : base.name; P.price = on ? +ao.getAttribute('data-total') : base.price;
+      if (bp) bp.innerHTML = on ? money(P.price) : bp0; if (mbp) mbp.innerHTML = on ? money(P.price) : mbp0;
     });
   }
   var subMode = function () { var r = document.querySelector('[name=buymode]:checked'); return r && r.value === 'sub'; };

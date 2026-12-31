@@ -154,13 +154,55 @@ app.use((req, res, next) => {
 function productRow(site, sku, lang) {
   return db.prepare(`SELECT p.*, pg.path FROM products p LEFT JOIN pages pg ON pg.site=p.site AND pg.sku=p.sku AND pg.type='product' AND pg.lang=? AND pg.published=1 WHERE p.site=? AND p.sku=?`).get(lang, site.id, sku);
 }
+// Комплекти в кошику (Вадим 31.12): Windows + Office з «Разом дешевше», покладені окремо, сервер зводить в артикул комплекту
+// за ціною комплекту (999 замість 1 238). Замовлення йде з артикулом комплекту - бот, собівартість і фід ті самі, що й для готового комплекту.
+// Пари беруться з site.cfg.bundles: /<windows>/ + сторінка Office -> /<windows>-<office>/. Комплект має бути в наявності.
+function bundlePairs(site) {
+  const B = site.cfg.bundles;
+  if (!B || site.cfg.cartBundles === false) return [];
+  const skuAt = db.prepare("SELECT p.sku, p.in_stock FROM pages pg JOIN products p ON p.site=pg.site AND p.sku=pg.sku WHERE pg.site=? AND pg.path=? AND pg.type='product' AND pg.published=1");
+  const out = [];
+  for (const w of Object.keys(B.windows)) for (const [o, v] of Object.entries(B.office)) {
+    const ws = skuAt.get(site.id, `/${w}/`), os = skuAt.get(site.id, v[2]), bs = skuAt.get(site.id, `/${w}-${o}/`);
+    if (ws && os && bs && bs.in_stock) out.push({ w: ws.sku, o: os.sku, b: bs.sku });
+  }
+  return out;
+}
+// items [{sku, qty}] -> items, де кожна пара Windows + Office (за кількістю) замінена комплектом; bundled - скільки комплектів зібрано
+function mergeBundles(site, items) {
+  const list = (items || []).slice(0, 50).map((i) => ({ sku: String(i.sku), qty: Math.max(1, Math.min(99, parseInt(i.qty, 10) || 1)) }));
+  const pairs = bundlePairs(site);
+  if (!pairs.length) return { items: list, bundled: 0, pairs };
+  const q = {}; for (const i of list) q[i.sku] = (q[i.sku] || 0) + i.qty;
+  const add = {}; let bundled = 0;
+  // порядок кошика: перший Windows з першим Office, далі наступні
+  for (const it of list) for (const p of pairs) {
+    if (p.w !== it.sku && p.o !== it.sku) continue;
+    const n = Math.min(q[p.w] || 0, q[p.o] || 0);
+    if (n > 0) { q[p.w] -= n; q[p.o] -= n; add[p.b] = (add[p.b] || 0) + n; bundled += n; }
+  }
+  if (!bundled) return { items: list, bundled: 0, pairs };
+  // місце комплекту - там, де в кошику стояла перша з його частин; залишки частин лишаються окремими рядками
+  const order = [];
+  for (const it of list) {
+    const pb = pairs.find((p) => add[p.b] && (p.w === it.sku || p.o === it.sku));
+    if (pb && !order.includes(pb.b)) order.push(pb.b);
+    if (!order.includes(it.sku)) order.push(it.sku);
+  }
+  const out = order.map((sku) => ({ sku, qty: (q[sku] || 0) + (add[sku] || 0) })).filter((i) => i.qty > 0);
+  return { items: out, bundled, pairs };
+}
 function priceCart(site, items, promo, lang, email) {
   const lines = [];
-  for (const it of (items || []).slice(0, 50)) {
+  const mb = mergeBundles(site, items);
+  items = mb.items;
+  for (const it of items) {
     const p = productRow(site, String(it.sku), lang);
     if (!p || !p.in_stock) continue;
     const qty = Math.max(1, Math.min(99, parseInt(it.qty, 10) || 1));
-    lines.push({ article: p.sku, title: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, qty, price: p.price, path: p.path, image: J(p.images, [])[0] || '', manual: p.delivery === 'manual' || require('./stock').out(site, p.sku, qty) });
+    const bp = mb.pairs.find((x) => x.b === p.sku), parts = bp && [productRow(site, bp.w, lang), productRow(site, bp.o, lang)];
+    const sep = parts && parts[0] && parts[1] ? parts[0].price + parts[1].price : 0; // «окремо» для рядка комплекту
+    lines.push({ article: p.sku, title: (lang === 'ru' ? p.name_ru : p.name_uk) || p.name_uk, qty, price: p.price, path: p.path, image: J(p.images, [])[0] || '', manual: p.delivery === 'manual' || require('./stock').out(site, p.sku, qty), ...(sep > p.price ? { sep } : {}) });
   }
   const sum = lines.reduce((a, l) => a + l.price * l.qty, 0);
   let discount = 0, code = null, promoErr = null;
@@ -172,13 +214,24 @@ function priceCart(site, items, promo, lang, email) {
     if (pc && okUses && (okEmail || !email)) { code = pc.code; discount = Math.floor((sum * pc.percent) / 100); if (pc.email && !email) promoErr = 'email'; }
     else promoErr = pc ? 'limit' : 'unknown';
   }
-  return { lines, sum, discount, promo: code, total: sum - discount, promoErr };
+  return { lines, sum, discount, promo: code, total: sum - discount, promoErr, items: mb.bundled ? items : undefined, bundled: mb.bundled || 0 };
 }
 app.post('/api/cart', (req, res) => {
   const lang = req.body.lang === 'ru' ? 'ru' : 'uk';
   const c = priceCart(req.site, req.body.items, req.body.promo, lang, req.body.email);
   // «З цим купують»: ті ж пари, що й апсел на «Дякую», але без знижки
   c.extra = c.lines.length ? X.upsellFor(req.site, { items: JSON.stringify(c.lines) }, lang, 4).map(({ sku, name, price, image, path }) => ({ sku, name, price, image, path })) : [];
+  // Office до Windows у кошику: показуємо, скільки він додасть у комплекті (999 - 449 = 550), а не повну ціну
+  const pairs = bundlePairs(req.site), inCart = new Set(c.lines.map((l) => l.article));
+  // частини комплекту, який уже в кошику, не пропонуємо ще раз
+  const parts = new Set(pairs.filter((p) => inCart.has(p.b)).flatMap((p) => [p.w, p.o]));
+  c.extra = c.extra.filter((e) => !parts.has(e.sku));
+  for (const e of c.extra) {
+    const pr = pairs.find((p) => p.o === e.sku && inCart.has(p.w)), b = pr && productRow(req.site, pr.b, lang), w = pr && productRow(req.site, pr.w, lang);
+    if (b && w && b.price - w.price < e.price) e.bundleAdd = b.price - w.price;
+  }
+  // підказки, що складаються в комплект, - першими
+  c.extra.sort((a, b2) => (b2.bundleAdd ? 1 : 0) - (a.bundleAdd ? 1 : 0));
   res.json(c);
 });
 app.get('/api/products', (req, res) => {
@@ -355,7 +408,8 @@ app.get(['/search/', '/ru/search/', '/katalog/search/', '/ru/katalog/search/'], 
 
 app.get(['/store-reviews/', '/ru/store-reviews/'], (req, res) => {
   const lang = req.path.startsWith('/ru/') ? 'ru' : 'uk';
-  const list = db.prepare('SELECT * FROM reviews WHERE site=? AND sku IS NULL AND approved=1 ORDER BY created_at DESC').all(req.site.id);
+  // 31.12 (Вадим «1-4 ок»): усі відгуки - і про магазин, і з товарів, щоб число збігалося з «N відгуків про Smart Keys» біля кнопки
+  const list = db.prepare('SELECT * FROM reviews WHERE site=? AND approved=1 ORDER BY created_at DESC').all(req.site.id);
   res.send(R.storeReviewsPage(req.site, { lang, path: req.path, title: (lang === 'ru' ? 'Отзывы о магазине' : 'Відгуки про магазин') + ' | ' + req.site.name, h1: lang === 'ru' ? 'Отзывы о магазине' : 'Відгуки про магазин', breadcrumbs: JSON.stringify([{ name: R.T[lang].home, url: lang === 'ru' ? '/ru/' : '/' }, { name: lang === 'ru' ? 'Отзывы о магазине' : 'Відгуки про магазин', url: req.path }]) }, list));
 });
 
@@ -396,6 +450,14 @@ app.get(/.*/, (req, res, next) => {
       const st = require('./settings').get(site.id);
       const SUBL = { '1m': lang === 'ru' ? 'месяц' : 'місяць', '3m': lang === 'ru' ? '3 месяца' : '3 місяці', '6m': lang === 'ru' ? '6 месяцев' : '6 місяців', '1y': lang === 'ru' ? 'год' : 'рік' };
       const x = prod.sub_interval && st.subDiscount >= 0 ? { subPrice: require('./extra').discounted(prod.price, st.subDiscount), subDiscount: st.subDiscount, subLabel: SUBL[prod.sub_interval] || prod.sub_interval } : {};
+      // 31.12 (Вадим): на сторінці Windows галочка «+ Office 2024 за 550» - кнопки кладуть артикул комплекту
+      const addKey = site.cfg.bundleAddon;
+      if (addKey && site.cfg.bundles && site.cfg.bundles.office[addKey] && prod.in_stock) {
+        const B = site.cfg.bundles, pr = bundlePairs(site).find((p) => p.w === prod.sku && productRow(site, p.o, lang) && pageAt(site, B.office[addKey][2]) && pageAt(site, B.office[addKey][2]).sku === p.o);
+        const b = pr && productRow(site, pr.b, lang), o = pr && productRow(site, pr.o, lang);
+        if (b && o && b.price > prod.price && b.price < prod.price + o.price)
+          x.addon = { sku: b.sku, add: b.price - prod.price, total: b.price, sep: prod.price + o.price, office: B.office[addKey][0], name: (lang === 'ru' ? b.name_ru : b.name_uk) || b.name_uk, manual: b.delivery === 'manual' };
+      }
       // 22.12 (Вадим): загальна оцінка і свіжі відгуки біля кнопок - лише SK; у розмітку товару для Google не йде
       if (site.id === 'sk') {
         x.allRev = db.prepare('SELECT count(*) n, avg(COALESCE(rating,5)) a FROM reviews WHERE site=? AND approved=1').get(site.id);

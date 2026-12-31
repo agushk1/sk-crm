@@ -49,6 +49,57 @@ if (fs.existsSync(seed('cat-top'))) {
     }
   }
 }
+// Нові розділи (31.12, Вадим «1-4 ок»): seed/<id>-new-cats.json {шлях: {products, image, parent, uk:{...}, ru:{...}}}.
+// Створюються один раз, якщо сторінки ще немає; далі розділ ведеться з адмінки (сід не перебиває).
+if (fs.existsSync(seed('new-cats'))) {
+  const ins = db.prepare(`INSERT OR IGNORE INTO pages(site,path,lang,type,title,description,keywords,robots,canonical,h1,og,alternates,breadcrumbs,body_html,data,published,in_sitemap,sort,updated_at)
+    VALUES(@site,@path,@lang,'category',@title,@description,@keywords,'all',@canonical,@h1,@og,@alternates,@breadcrumbs,@body,@data,1,1,0,@now)`);
+  const dom = db.prepare('SELECT domain FROM sites WHERE id=?').get(id).domain;
+  for (const [p, c] of Object.entries(JSON.parse(fs.readFileSync(seed('new-cats'), 'utf8')))) {
+    const im = db.prepare('SELECT images FROM products WHERE site=? AND sku=?').get(id, c.image);
+    const img = im ? (JSON.parse(im.images || '[]')[0] || '') : '';
+    for (const lang of ['uk', 'ru']) {
+      const t = c[lang], pre = lang === 'ru' ? '/ru' : '', path = pre + p, abs = (u) => `https://${dom}${u}`;
+      const crumbs = [{ name: t.home, url: pre + '/' }].concat(c.parent ? [{ name: c.parent[1], url: pre + c.parent[0] }] : [], [{ name: t.crumb, url: path }]);
+      const og = { 'og:locale': lang === 'ru' ? 'ru_RU' : 'ua_UA', 'og:site_name': cfg.name || id, 'og:title': t.title, 'og:url': abs(path), 'og:description': t.description, ...(img ? { 'og:image': abs(img) } : {}), 'og:type': 'product.group' };
+      const r = ins.run({ site: id, path, lang, title: t.title, description: t.description, keywords: t.keywords, canonical: abs(path), h1: t.h1, og: JSON.stringify(og), alternates: JSON.stringify({ uk: abs(p), ru: abs('/ru' + p) }), breadcrumbs: JSON.stringify(crumbs), body: t.body, data: JSON.stringify({ products: c.products }), now: Date.now() });
+      if (r.changes) console.log('new cat', path);
+    }
+  }
+}
+// Суперечності в текстах (31.12, Вадим «1-4 ок»): seed/<id>-text-fixes.json [[регулярка, заміна]] по body_html і data сторінок.
+// Ідемпотентно: після заміни старий текст більше не знаходиться.
+if (fs.existsSync(seed('text-fixes'))) {
+  const fx = JSON.parse(fs.readFileSync(seed('text-fixes'), 'utf8')).map(([a, b]) => [new RegExp(a, 'g'), b]);
+  const rows = db.prepare('SELECT path, body_html, data FROM pages WHERE site=?').all(id);
+  const put = db.prepare('UPDATE pages SET body_html=?, data=?, updated_at=? WHERE site=? AND path=?');
+  let k = 0;
+  db.transaction(() => {
+    for (const r of rows) {
+      let b = r.body_html || '', d = r.data || '';
+      for (const [re, to] of fx) { b = b.replace(re, to); d = d.replace(re, to); }
+      if (b !== (r.body_html || '') || d !== (r.data || '')) { put.run(b, d, Date.now(), id, r.path); k++; }
+    }
+  })();
+  if (k) console.log('text fixes', k);
+}
+// «Окремо вони коштують X, у комплекті - Y, економія Z» в описах комплектів - за поточними цінами складових
+if (cfg.bundles) {
+  const B = cfg.bundles, price = db.prepare("SELECT p.price FROM pages pg JOIN products p ON p.site=pg.site AND p.sku=pg.sku WHERE pg.site=? AND pg.path=?");
+  const put = db.prepare('UPDATE pages SET body_html=?, updated_at=? WHERE site=? AND path=?');
+  let k = 0;
+  for (const w of Object.keys(B.windows)) for (const [o, v] of Object.entries(B.office)) for (const pre of ['', '/ru']) {
+    const path = `${pre}/${w}-${o}/`, row = db.prepare('SELECT body_html FROM pages WHERE site=? AND path=?').get(id, path);
+    const pw = price.get(id, `/${w}/`), po = price.get(id, v[2]), pb = price.get(id, `/${w}-${o}/`);
+    if (!row || !row.body_html || !pw || !po || !pb || pw.price + po.price <= pb.price) continue;
+    const sep = pw.price + po.price, save = sep - pb.price;
+    const b = row.body_html
+      .replace(/Окремо вони коштують \d+ грн, у комплекті - \d+ грн, економія \d+ грн/g, `Окремо вони коштують ${sep} грн, у комплекті - ${pb.price} грн, економія ${save} грн`)
+      .replace(/По отдельности они стоят \d+ грн, в комплекте - \d+ грн, экономия \d+ грн/g, `По отдельности они стоят ${sep} грн, в комплекте - ${pb.price} грн, экономия ${save} грн`);
+    if (b !== row.body_html) { put.run(b, Date.now(), id, path); k++; }
+  }
+  if (k) console.log('bundle prices in text', k);
+}
 // Мініатюри статей для списків і мобільні банери головної (окремі картинки на Хорошопі)
 if (fs.existsSync(seed('media-extra'))) {
   const mx = JSON.parse(fs.readFileSync(seed('media-extra'), 'utf8'));

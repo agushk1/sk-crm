@@ -1,4 +1,7 @@
 {
-  "/office/": ["office2024proplus", "office2021proplus"],
-  "/windows/": ["win11pro", "win11home"]
+  "/office/": ["office2024proplus", "office2021proplus", "office2019proplus", "office2016proplus", "m365personal", "m365family"],
+  "/windows/": ["win11pro", "win11home", "win10pro", "win10home", "win11pro-office2024", "win11home-office2024", "win11pro-office2021", "win11pro-office2019"],
+  "/windows-11/": ["win11pro", "win11home", "win11pro-office2024", "win11home-office2024", "win11pro-office2021", "win11home-office2021", "win11pro-m365personal", "win11home-m365personal"],
+  "/windows-10/": ["win10pro", "win10home", "win10pro-office2024", "win10home-office2024", "win10pro-office2021", "win10home-office2021", "win10pro-m365personal", "win10home-m365personal"],
+  "/ofisni-prohramy/": ["office2024proplus", "office2021proplus", "office2019proplus", "office2016proplus", "m365personal", "m365family"]
 }

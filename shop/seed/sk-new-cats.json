@@ -1,0 +1,25 @@
+{
+  "/komplekty-windows-office/": {
+    "products": ["win11pro-office2024", "win11home-office2024", "win10pro-office2024", "win10home-office2024", "win11pro-office2021", "win11home-office2021", "win10pro-office2021", "win10home-office2021", "win11pro-m365personal", "win11home-m365personal", "win10pro-m365personal", "win10home-m365personal", "win11pro-office2019", "win11home-office2019", "win10pro-office2019", "win10home-office2019", "win11pro-office2016", "win11home-office2016", "win10pro-office2016", "win10home-office2016", "win11pro-m365family", "win11home-m365family", "win10pro-m365family", "win10home-m365family"],
+    "image": "win11pro-office2024",
+    "parent": ["/windows/", "Windows"],
+    "uk": {
+      "title": "Комплекти Windows + Office - два ключі разом дешевше | Smart Keys",
+      "description": "Комплекти Windows 11 або 10 разом з Office 2024, 2021, 2019, 2016 чи Microsoft 365. Два ключі в одному замовленні дешевше, ніж окремо, доставка на e-mail або в месенджер, гарантія 12 місяців.",
+      "keywords": "windows office комплект, windows 11 office 2024 ключ, windows та office разом, ключ windows і office",
+      "h1": "Комплекти Windows + Office",
+      "crumb": "Комплекти Windows + Office",
+      "home": "Головна",
+      "body": "<h2>Як вибрати комплект</h2><p><strong>Windows 11 Pro + Office 2024 Pro Plus</strong> - найновіші версії для роботи і навчання: Word, Excel, PowerPoint, Outlook, Access. <strong>Windows 11 Home</strong> підходить для дому та ігор, <strong>Pro</strong> - для роботи (BitLocker, віддалений робочий стіл, підключення до домену). Для старіших ПК без TPM 2.0 обирайте комплект з <strong>Windows 10</strong>.</p><p><strong>Office 2021 і 2019</strong> - безстрокові версії з тим самим набором програм за меншу ціну. <strong>Microsoft 365</strong> - підписка на рік з 1 ТБ OneDrive і найновішими оновленнями.</p><h2>Що ви отримуєте</h2><ul><li>Два ключі в одному замовленні - дешевше, ніж купувати окремо.</li><li>Ключі приходять на e-mail або в месенджер автоматично, також уночі, разом з інструкцією й посиланням на інсталятор.</li><li>Гарантія 12 місяців: якщо ключ не активується або активація злетить, замінимо його або повернемо кошти.</li><li>Якщо в кошику лежать Windows і Office окремо, ціна комплекту рахується сама.</li></ul>"
+    },
+    "ru": {
+      "title": "Комплекты Windows + Office - два ключа вместе дешевле | Smart Keys",
+      "description": "Комплекты Windows 11 или 10 вместе с Office 2024, 2021, 2019, 2016 или Microsoft 365. Два ключа в одном заказе дешевле, чем по отдельности, доставка на e-mail или в мессенджер, гарантия 12 месяцев.",
+      "keywords": "windows office комплект, windows 11 office 2024 ключ, windows и office вместе, ключ windows и office",
+      "h1": "Комплекты Windows + Office",
+      "crumb": "Комплекты Windows + Office",
+      "home": "Главная",
+      "body": "<h2>Как выбрать комплект</h2><p><strong>Windows 11 Pro + Office 2024 Pro Plus</strong> - новейшие версии для работы и учёбы: Word, Excel, PowerPoint, Outlook, Access. <strong>Windows 11 Home</strong> подходит для дома и игр, <strong>Pro</strong> - для работы (BitLocker, удалённый рабочий стол, подключение к домену). Для старых ПК без TPM 2.0 выбирайте комплект с <strong>Windows 10</strong>.</p><p><strong>Office 2021 и 2019</strong> - бессрочные версии с тем же набором программ за меньшую цену. <strong>Microsoft 365</strong> - подписка на год с 1 ТБ OneDrive и новейшими обновлениями.</p><h2>Что вы получаете</h2><ul><li>Два ключа в одном заказе - дешевле, чем покупать по отдельности.</li><li>Ключи приходят на e-mail или в мессенджер автоматически, в том числе ночью, вместе с инструкцией и ссылкой на установщик.</li><li>Гарантия 12 месяцев: если ключ не активируется или активация слетит, заменим его или вернём деньги.</li><li>Если в корзине лежат Windows и Office по отдельности, цена комплекта считается сама.</li></ul>"
+    }
+  }
+}

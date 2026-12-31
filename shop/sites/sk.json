@@ -53,6 +53,12 @@
    "ru": "Windows",
    "children": [
     {
+     "path": "/komplekty-windows-office/",
+     "uk": "Комплекти Windows + Office",
+     "ru": "Комплекты Windows + Office",
+     "img": "/content/images/4/600x600l80mc0/57092314435716.jpg"
+    },
+    {
      "path": "/windows-11/",
      "uk": "Windows 11",
      "ru": "Windows 11",
@@ -324,14 +330,14 @@
   },
   {
    "icon": "✉",
-   "uk": "Швидка доставка",
-   "ru": "Быстрая доставка",
+   "uk": "Ключ за 5 хвилин, також уночі",
+   "ru": "Ключ за 5 минут, и ночью тоже",
    "img": "/content/images/4/160x160l80nn0/43097985977912.jpg"
   },
   {
    "icon": "🛡",
-   "uk": "Гарантія якості",
-   "ru": "Гарантия качества",
+   "uk": "Гарантія 12 місяців",
+   "ru": "Гарантия 12 месяцев",
    "img": "/content/images/5/160x160l80nn0/50825403766992.jpg"
   },
   {
@@ -341,6 +347,7 @@
    "img": "/content/images/6/160x160l80nn0/93442413055280.jpg"
   }
  ],
+ "bundleAddon": "office-2024",
  "bundles": {
   "windows": {
    "windows-11-pro": [
@@ -400,7 +407,7 @@
   "visible": 4
  },
  "logoWhite": "/content/images/2/200x100l90nn0/76625840228878.jpg",
- "homeBundlesPath": "/windows/",
+ "homeBundlesPath": "/komplekty-windows-office/",
  "gcrMerchant": 5866728273,
  "upsell": {
   "windows": [

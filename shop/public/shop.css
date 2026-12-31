@@ -494,3 +494,9 @@ a:hover>.circ{border-color:#3a3691}
  .m-promo button{white-space:nowrap}
  .cat-m + .sorting{height:30px;margin-bottom:8px}.cat-m + .sorting .sel select{font-size:14px}
 }
+/* 31.12 комплект: галочка «+ Office» на Windows і економія в кошику */
+.addon{display:flex;gap:10px;align-items:flex-start;border:1px dashed var(--brand);border-radius:12px;padding:11px 12px;margin:4px 0 14px;cursor:pointer;background:#fbfaff}
+.addon input{margin-top:3px;width:18px;height:18px;accent-color:var(--brand);flex:none}.addon span{display:flex;flex-direction:column;gap:2px}.addon b{color:var(--dark)}.addon small{color:var(--muted);font-size:12px}
+.addon:has(input:checked){border-style:solid;background:#f7f6fe}
+.cl-save{display:block;color:#1a8f3c;font-size:12px;font-weight:600;margin-top:2px}.cx-b{display:block;font-weight:400;color:var(--muted);font-size:11px}
+@media(max-width:768px){.addon{padding:8px 10px;margin:0 0 10px}.addon b{font-size:15px}}
