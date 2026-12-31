@@ -91,7 +91,7 @@ function reviewHtml(site, o) {
   // Для тих, у кого mailto нічого не відкриває (комп'ютер без поштової програми), під зірками - «або оцініть на сайті».
   const sup = (c.email) || ('support@' + site.domain);
   const mt = (n) => `mailto:${sup}?subject=${encodeURIComponent(`Відгук до замовлення №${o.number}`)}&body=${encodeURIComponent(`Оцінка: ${n} з 5\n\nВаш відгук: `)}`;
-  const star = (n) => `<td align="center" style="padding:0 3px"><a href="${mt(n)}" style="text-decoration:none"><img src="${B}/static/mail/star.png" width="44" height="44" alt="${n}&#9733;" style="display:block;border:0"></a></td>`;
+  const star = (n) => `<td align="center" style="padding:0 3px"><a href="${mt(n)}" style="text-decoration:none"><img src="${B}/static/mail/star-empty.png" width="44" height="44" alt="${n}&#9734;" style="display:block;border:0"></a></td>`;
   const email = String(o.email).toLowerCase();
   return `<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Усе запрацювало?</title></head>
 <body style="margin:0;padding:0;background:#f2f1f8;font-family:Arial,Helvetica,sans-serif;color:#26215c">
