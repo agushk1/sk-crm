@@ -57,16 +57,20 @@ async function startEmail() {
   }
 
   // Наш перший лист цій адресі з номером замовлення в темі («Замовлення №N | Ваші ключі» від бота) - за 10 днів
+  // Окреме коротке з'єднання: основне буває зайняте IDLE або перепідключається («Connection not available», тест 31.12)
   async function findSent(addr, number) {
     if (!sentPath) return null;
-    const lock = await client.getMailboxLock(sentPath);
+    const c = new ImapFlow({ host, port: 993, secure: true, auth: { user: MAIL_USER, pass: MAIL_PASS }, logger: false });
+    c.on('error', e => console.error('[email] thread imap', e.message));
+    await c.connect();
+    const lock = await c.getMailboxLock(sentPath);
     try {
-      const uids = await client.search({ to: addr, subject: String(number), since: new Date(Date.now() - 10 * 864e5) }, { uid: true });
+      const uids = await c.search({ to: addr, subject: String(number), since: new Date(Date.now() - 10 * 864e5) }, { uid: true });
       if (!uids.length) return null;
-      for await (const msg of client.fetch(String(Math.min(...uids)), { uid: true, envelope: true }, { uid: true }))
+      for await (const msg of c.fetch(String(Math.min(...uids)), { uid: true, envelope: true }, { uid: true }))
         if (msg.envelope && msg.envelope.messageId && new RegExp('\\b' + number + '\\b').test(msg.envelope.subject || '')) return { messageId: msg.envelope.messageId, subject: msg.envelope.subject };
       return null;
-    } finally { lock.release(); }
+    } finally { lock.release(); await c.logout().catch(() => {}); }
   }
 
   // Нова розмова з поштою - дотягнути наші листи цій адресі з «Надісланих» за 14 днів (лист міг піти раніше, ніж клієнт написав)
