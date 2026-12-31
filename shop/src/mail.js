@@ -87,7 +87,11 @@ function reviewHtml(site, o) {
   const title = (p && p.name_uk || first.title || '').split(' - ')[0];
   const base = `${B}/review/${o.number}/${o.token}/`;
   // Зірки й лого - картинками: темний режим Gmail перефарбовує текст (зірки ставали коричневими) і ховав темне лого на темному тлі (тест 31.12)
-  const star = (n) => `<td align="center" style="padding:0 3px"><a href="${base}?r=${n}" style="text-decoration:none"><img src="${B}/static/mail/star.png" width="44" height="44" alt="${n}&#9733;" style="display:block;border:0"></a></td>`;
+  // Вадим 31.12: зірка відкриває відповідь у пошті клієнта з уже вписаною оцінкою - клієнт дописує слова і надсилає; CRM публікує сама.
+  // Для тих, у кого mailto нічого не відкриває (комп'ютер без поштової програми), під зірками - «або оцініть на сайті».
+  const sup = (c.email) || ('support@' + site.domain);
+  const mt = (n) => `mailto:${sup}?subject=${encodeURIComponent(`Відгук до замовлення №${o.number}`)}&body=${encodeURIComponent(`Оцінка: ${n} з 5\n\nВаш відгук: `)}`;
+  const star = (n) => `<td align="center" style="padding:0 3px"><a href="${mt(n)}" style="text-decoration:none"><img src="${B}/static/mail/star.png" width="44" height="44" alt="${n}&#9733;" style="display:block;border:0"></a></td>`;
   const email = String(o.email).toLowerCase();
   return `<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Усе запрацювало?</title></head>
 <body style="margin:0;padding:0;background:#f2f1f8;font-family:Arial,Helvetica,sans-serif;color:#26215c">
@@ -101,8 +105,8 @@ function reviewHtml(site, o) {
 ${img ? `<td width="72" style="padding:12px"><img src="${B}${esc(img)}" width="60" height="60" alt="" style="display:block;border-radius:8px"></td>` : ''}
 <td style="padding:12px;font-size:15px;line-height:20px"><b>${esc(title)}</b>${items.length > 1 ? ` <span style="color:#8a87a6">та ще ${items.length - 1}</span>` : ''}<br><span style="color:#8a87a6;font-size:13px">Замовлення №${o.number}</span></td></tr></table></td></tr>
 <tr><td align="center" style="padding:8px 24px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${[1, 2, 3, 4, 5].map(star).join('')}</tr></table>
-<p style="margin:6px 0 0;font-size:13px;color:#8a87a6">Натисніть на зірку, щоб оцінити</p></td></tr>
-<tr><td align="center" style="padding:14px 32px 0;font-size:15px;line-height:22px;color:#4a4670">або просто дайте відповідь на цей лист парою слів - додамо їх у відгуки на сайті</td></tr>
+<p style="margin:6px 0 0;font-size:13px;color:#8a87a6">Натисніть на зірку - відкриється відповідь з вашою оцінкою, допишіть пару слів і надішліть. Додамо у відгуки на сайті.</p>
+<p style="margin:8px 0 0;font-size:13px"><a href="${base}" style="color:#534ab7">Або оцініть на сайті</a></p></td></tr>
 <tr><td style="padding:24px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e8e6f3"><tr><td style="padding-top:18px;font-size:15px;line-height:22px;color:#26215c"><b>Щось не вийшло?</b> Напишіть нам - допоможемо швидко, а за потреби безкоштовно замінимо ключ.</td></tr></table></td></tr>
 <tr><td align="center" style="padding:14px 28px 0">
 <a href="${esc(c.telegram || 'https://t.me/roman_support_ua')}" style="display:inline-block;background:#534ab7;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 22px;border-radius:10px;margin:4px">Написати в Telegram</a>

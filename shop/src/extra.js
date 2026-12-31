@@ -250,6 +250,30 @@ module.exports = function (app, C) {
     pay.crmPost('/api/shop/review', { shop: req.site.id.toUpperCase(), number: o.number, email: o.email, author, rating, text, product: items.map((i) => i.title).join(', ') }).catch((e) => console.error('crm review', e.message));
     res.json({ ok: true, published: !!approved });
   });
+  // Відгук з пошти: клієнт натиснув зірку в листі «Усе запрацювало?», дописав текст і надіслав (Вадим 31.12).
+  // CRM розбирає лист і шле сюди; справжність - одноразовий код, який перевіряємо зворотним запитом у CRM.
+  app.post('/api/review-mail', async (req, res) => {
+    const b = req.body || {};
+    try {
+      const v = await fetch((process.env.CRM_URL || 'https://crm.smart-keys.com.ua') + '/hooks/crm-verify/' + encodeURIComponent(String(b.nonce || '')), { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+      if (!v || !v.ok) return res.status(403).json({ error: 'nonce' });
+    } catch { return res.status(503).json({ error: 'crm' }); }
+    const o = db.prepare('SELECT * FROM orders WHERE site=? AND number=?').get(req.site.id, parseInt(b.n, 10) || 0);
+    if (!o || String(o.email).toLowerCase() !== String(b.email || '').toLowerCase()) return res.status(404).json({ error: 'order/email' });
+    if (!isPaid(o)) return res.status(400).json({ error: 'not paid' });
+    const m = J(o.mailed, {});
+    if (m.reviewed) return res.json({ ok: true, again: true });
+    const rating = Math.max(1, Math.min(5, parseInt(b.rating, 10) || 5));
+    const text = String(b.text || '').trim().slice(0, 2000);
+    const items = J(o.items, []);
+    const author = String(o.name || '').trim().split(/\s+/)[0].slice(0, 40) || 'Покупець';
+    const at = new Date().toISOString();
+    db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,1)').run(req.site.id, items[0] ? items[0].article : null, o.lang || 'uk', author, rating, text, at);
+    db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,1)').run(req.site.id, null, o.lang || 'uk', author, rating, text, at);
+    m.reviewed = Date.now();
+    db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), req.site.id, o.number);
+    res.json({ ok: true, published: true });
+  });
   app.get('/review/:n/:token/', (req, res, next) => {
     const o = getOrder(req.site, req.params.n, req.params.token);
     if (!o) return next();
