@@ -117,6 +117,14 @@ app.get('/api/agent/tg/export', agentKey, async (req, res) => {
     res.json(await t.exportHistory({ dialogs: Math.min(800, Number(req.query.dialogs) || 400), per: Math.min(400, Number(req.query.per) || 150), before: Number(req.query.before) || Date.now() }));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// Питання Вадиму від гілки підтримки: окреме повідомлення в бот зі звуком «🙋 Потрібен ти» (01.01)
+app.post('/api/agent/ask', agentKey, async (req, res) => {
+  const b = req.body || {}, text = String(b.text || '').trim().slice(0, 3500);
+  if (!text) return res.status(400).json({ error: 'text' });
+  const bot = require('./crmbot'), convId = Number(b.conv_id) || null;
+  const r = await bot.notify(`🙋 Потрібен ти${convId ? ': ' + bot.head(convId) : ''}\n\n${text}`);
+  res.json({ ok: !!(r && r.some(Boolean)) });
+});
 app.post('/api/agent/try-draft/:id', agentKey, async (req, res) => { try { res.json({ text: await require('./assistant').draft(Number(req.params.id), { dry: true, auto: req.query.auto === '1' }) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 // Чернетка від Claude -> Вадиму в бот з кнопками «Надіслати / Змінити / Пропустити»
 app.post('/api/agent/draft', agentKey, async (req, res) => {
@@ -293,7 +301,7 @@ app.post('/api/shop/review', shopKey, async (req, res) => {
       text: `Тема: ${subject}\n[Відгук на сайті, уже опублікований] ${rating} з 5 зірок, ${shop} №${n} (${product})\n${text || '(без тексту)'}`,
       externalId: `review-${shop}${n}-${Date.now()}`, author: email, meta: { subject, to: SHOP_FROM[shop] || SHOP_FROM.SK, review: rating } });
   }
-  await require('./crmbot').notify(`${stars} Відгук ${shop} №${n} - ${rating} з 5, уже на сайті\n${author ? author + ': ' : ''}${text || '(без тексту)'}\n${product}\nКлієнт: ${email || '-'}${convId ? ' (розмова в CRM)' : ''}`).catch(e => console.error('[shop-review]', e.message));
+  await require('./crmbot').notify(`${stars} Відгук ${shop} №${n} - ${rating} з 5, уже на сайті\n${author ? author + ': ' : ''}${text || '(без тексту)'}\n${product}\nКлієнт: ${email || '-'}${convId ? ' (розмова в CRM)' : ''}`, { disable_notification: true }).catch(e => console.error('[shop-review]', e.message));
   res.json({ ok: true, conv_id: convId });
 });
 

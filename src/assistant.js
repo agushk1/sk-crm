@@ -141,7 +141,8 @@ async function autoSend(conv, text, finished) {
   if (finished) db.prepare('UPDATE conversations SET autopilot=0 WHERE id=?').run(conv.id);
   hub.bus.emit('update', { convId: conv.id });
   const msg = [body && body !== '-' ? `Claude відповів:\n${body}` : '', note ? `Потрібна твоя дія:\n${note}` : '', finished ? 'Питання вирішено - Claude більше не веде цю розмову.' : ''].filter(Boolean).join('\n\n');
-  if (msg) await bot.notify(`🤖 ${bot.head(conv.id)}\n\n${msg}`);
+  // Копії автовідповідей - без звуку; зі звуком лише коли потрібна дія Вадима (Вадим 01.01: писати, коли треба допомога)
+  if (msg) await bot.notify(`${note ? '🙋' : '🤖'} ${bot.head(conv.id)}\n\n${msg}`, note ? {} : { disable_notification: true });
   return true;
 }
 
