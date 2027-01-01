@@ -178,7 +178,7 @@ async function serverConversion(site, o) {
   if (roas) {
     tasks.push(fetch(roas, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, redirect: 'manual', body: JSON.stringify({
       site: site.domain, order_id: String(o.number), value: o.amount, currency: 'UAH', gclid: o.gclid || '', gbraid: utm.gbraid || '', wbraid: utm.wbraid || '',
-      utm_source: utm.utm_source || '', utm_medium: utm.utm_medium || '', utm_campaign: utm.utm_campaign || '', utm_id: utm.utm_id || '', utm_content: utm.utm_content || '', utm_term: utm.utm_term || '',
+      utm_source: utm.utm_source || '', utm_medium: utm.utm_medium || '', utm_campaign: utm.utm_campaign || '', utm_id: utm.utm_id || (site.cfg.adsCampaignIds || {})[utm.utm_campaign || ''] || '', utm_content: utm.utm_content || '', utm_term: utm.utm_term || '',
       click_ts: utm.ts || '', landing: o.landing_page || '', page: '/order/', server: 1,
     }) }));
   }

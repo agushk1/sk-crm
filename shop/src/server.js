@@ -311,6 +311,7 @@ app.post('/api/checkout', async (req, res) => {
 const X = require('./extra')(app, { priceCart, productRow, placeOrder, nextNumber, sites, cardsFor: (...a) => cardsFor(...a), pageAt: (...a) => pageAt(...a) });
 require('./hscompat')(app, { X, productRow });
 require('./adsconv')(app);
+require('./adsconv').mountSpend(app);
 
 // Вебхук MonoPay: статус рахунку. Підпис X-Sign перевіряємо публічним ключем мерчанта.
 app.post('/api/mono/webhook', async (req, res) => {

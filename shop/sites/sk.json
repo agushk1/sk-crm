@@ -407,5 +407,9 @@
   "adobecc": "1m"
  },
  "roasEndpoint": "https://script.google.com/macros/s/AKfycbyOZDPoTcnUozcPbZqIi5r0wFaHhDYGCjzElEUuOIK2Ki9DKBjXbA1Dy_OTjgYTOF7fNw/exec",
- "mediaSource": ""
+ "mediaSource": "",
+ "adsCampaignIds": {
+  "SmartKeys_PMax_Full_UA": "24453127147",
+  "SmartKeys_Pmax_MaxConvValue_UA": "24354147039"
+ }
 }
