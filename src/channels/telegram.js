@@ -171,7 +171,8 @@ async function startTelegram(existing) {
       const files = want ? await grab(m) : [];
       if (row) {
         if (files.length) db.prepare('UPDATE messages SET meta=? WHERE id=?').run(JSON.stringify({ ...JSON.parse(row.meta || '{}'), files }), row.id);
-        if (m.editDate && !m.out) hub.edit('telegram', who.id, String(m.id), (m.message || '') + (m.media ? '\n[вкладення]' : ''));
+        // лише свіжі правки (≤10 хв) - щоб старі відредаговані повідомлення не будили розмови при старті
+        if (m.editDate && !m.out && m.editDate * 1000 > Date.now() - 10 * 60e3) hub.edit('telegram', who.id, String(m.id), (m.message || '') + (m.media ? '\n[вкладення]' : ''));
         continue;
       }
       const recent = m.date * 1000 > Date.now() - 30 * 60e3; // свіже пропущене - як живе, щоб сторож написав чернетку
