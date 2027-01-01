@@ -419,7 +419,16 @@ router.get('/api/funnel', auth, (req, res) => {
     orders: db.prepare("SELECT strftime('%Y-%m-%d %H', created_at/1000, 'unixepoch', '+2 hours') h, COUNT(*) n, SUM(paid_at IS NOT NULL) paid FROM orders WHERE site=? AND created_at>? GROUP BY h ORDER BY h").all(req.site.id, since),
   });
 });
-router.get('/api/orders-local', auth, (req, res) => res.json(db.prepare('SELECT number, created_at, status, amount, payment_method, email, channel, upsell_of, sub_id, next_promo FROM orders WHERE site=? ORDER BY number DESC LIMIT 100').all(req.site.id)));
+// 1.01 (Вадим: ROAS у звіті має рахуватись сам): мітки кампаній і час оплати; ?since=<мс> і ?limit= (до 5000) для звіту за дні з 22.12
+router.get('/api/orders-local', auth, (req, res) => {
+  const since = +req.query.since || 0, limit = Math.min(5000, Math.max(1, +req.query.limit || (since ? 5000 : 100)));
+  const rows = db.prepare('SELECT number, created_at, status, amount, payment_method, email, channel, upsell_of, sub_id, next_promo, paid_at, utm, gclid FROM orders WHERE site=? AND created_at>=? ORDER BY number DESC LIMIT ?').all(req.site.id, since, limit);
+  res.json(rows.map(({ utm, gclid, ...o }) => {
+    let u = {}; try { u = JSON.parse(utm || '{}') || {}; } catch {}
+    return { ...o, utm_source: u.utm_source || null, utm_medium: u.utm_medium || null, utm_campaign: u.utm_campaign || null, utm_id: u.utm_id || null, utm_term: u.utm_term || null,
+      gclid: !!gclid, gbraid: !!u.gbraid, wbraid: !!u.wbraid };
+  }));
+});
 // Лише на тестовому магазині: позначити тестове замовлення оплаченим/виданим, щоб перевірити «Дякую»
 router.post('/api/test-order/:n', auth, (req, res) => {
   if (process.env.SHOP_LIVE === '1') return res.status(403).json({ error: 'Лише в тестовому режимі' });
