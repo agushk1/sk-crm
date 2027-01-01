@@ -288,6 +288,20 @@ app.post('/api/shop/claim', shopKey, (req, res) => {
   res.json({ ok: true, conv_id: convId });
 });
 
+// Чи писав клієнт нам сам (будь-який канал) після оплати - тоді лист «Усе запрацювало?» не шлемо: йому вже допомогли або питання відкрите
+app.get('/api/shop/contact', shopKey, (req, res) => {
+  const email = hub.normEmail(req.query.email || ''), phone = String(req.query.phone || '').replace(/\D/g, '').slice(-9), since = Number(req.query.since) || Date.now() - 7 * 864e5;
+  const ids = new Set();
+  if (email) db.prepare('SELECT id FROM clients WHERE lower(email)=?').all(email).forEach(r => ids.add(r.id));
+  if (phone.length === 9) db.prepare("SELECT id FROM clients WHERE replace(replace(phone,'+',''),' ','') LIKE ?").all('%' + phone).forEach(r => ids.add(r.id));
+  const convs = new Set();
+  for (const id of ids) db.prepare('SELECT id FROM conversations WHERE client_id=?').all(id).forEach(r => convs.add(r.id));
+  if (email) db.prepare("SELECT id FROM conversations WHERE channel='email' AND external_id=?").all(email).forEach(r => convs.add(r.id));
+  let talked = false;
+  for (const c of convs) if (db.prepare("SELECT 1 FROM messages WHERE conv_id=? AND direction='in' AND ts>=? AND IFNULL(text,'') NOT LIKE '%Оцінка: _ з 5%'").get(c, since - 3600e3)) { talked = true; break; }
+  res.json({ talked, convs: convs.size });
+});
+
 // Відгук з листа «Усе запрацювало?» / сторінки «Дякую» (Вадим 31.12): на сайті він уже опублікований.
 // 1-3 зірки - сповіщення Вадиму в бот і розмова з клієнтом у CRM (як вхідний лист), щоб одразу допомогти.
 app.post('/api/shop/review', shopKey, async (req, res) => {
