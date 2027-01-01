@@ -18,11 +18,11 @@ function knowledge() {
     .map(f => fs.readFileSync(path.join(KNOW_DIR, f), 'utf8')).join('\n\n');
 }
 
-function context(convId) {
+function context(convId, before) {
   const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
   const cl = conv.client_id ? db.prepare('SELECT * FROM clients WHERE id=?').get(conv.client_id) : null;
   const orders = cl ? db.prepare('SELECT shop,number,product,amount,status,created_at FROM orders WHERE client_id=? ORDER BY created_at DESC LIMIT 15').all(cl.id) : [];
-  const msgs = db.prepare('SELECT direction,text,ts,author FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 30').all(convId).reverse();
+  const msgs = db.prepare('SELECT direction,text,ts,author FROM messages WHERE conv_id=? AND ts<=? ORDER BY ts DESC LIMIT 30').all(convId, before || 9e15).reverse();
   return { conv, cl, orders, msgs };
 }
 
@@ -152,7 +152,7 @@ async function autoSend(conv, text, finished) {
 const orderIds = t => [...[...String(t || '').matchAll(/(?:№|#|замовлення|заказ|order)\s*(?:[#№]|no\.?|n)?\s*(\d{3,6})/gi)].map(x => x[1]), ...(/^\s*№?\s*(\d{4,5})\s*$/.exec(t || '') || []).slice(1)];
 function linkFinance(cl, ids) { if (cl) for (const n of ids) { const o = db.prepare('SELECT id FROM orders WHERE number=? AND client_id IS NULL').all(String(n)); if (o.length === 1) db.prepare('UPDATE orders SET client_id=? WHERE id=?').run(cl.id, o[0].id); } }
 async function draft(convId, opt = {}) {
-  const { conv, cl, orders, msgs } = context(convId);
+  const { conv, cl, orders, msgs } = context(convId, opt.dry ? opt.before : 0);
   if (!opt.dry && (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored)) return;
   const card = cl ? `${require('./clients').purchases(cl.id)}. Клієнт: ${cl.name || '-'}, тел. ${cl.phone || '-'}, пошта ${cl.email || '-'}, статус «${cl.status}». Нотатки: ${cl.notes || '-'}. Поля: ${cl.fields}` : 'Клієнт невідомий';
   const ids = [...new Set(msgs.map(m => orderIds(m.text)).flat())].slice(-5);
