@@ -123,6 +123,11 @@ async function reviewSkip(site, o, now) {
   const email = String(o.email || '').toLowerCase();
   if (db.prepare("SELECT 1 FROM mail_log WHERE site=? AND kind='review' AND status='sent' AND email=? AND created_at>?").get(site.id, email, now - 30 * 864e5)) return 'asked';
   if (db.prepare("SELECT 1 FROM orders WHERE site=? AND email=? COLLATE NOCASE AND mailed LIKE '%\"reviewed\"%' AND paid_at>?").get(site.id, email, now - 60 * 864e5)) return 'reviewed';
+  // видано й не повернено (аркуш бота через CRM); ще не видано - «notissued», спитаємо пізніше
+  try {
+    const d = await pay.crmGet(`/api/shop/orders/${site.id.toUpperCase()}/${o.number}/delivery?email=${encodeURIComponent(email)}`);
+    if (d && !d.error) { if (/поверн|скасов|refund/i.test(d.status || '')) return 'refund'; if (!d.issued) return 'notissued'; }
+  } catch {}
   try {
     const r = await pay.crmGet(`/api/shop/contact?email=${encodeURIComponent(email)}&phone=${encodeURIComponent(o.phone || '')}&since=${o.paid_at || o.created_at}`);
     if (r && r.talked) return 'chat';
@@ -158,6 +163,7 @@ async function reviewJob(site, st, now) {
     const m = J(o.mailed, {});
     if (m.review || m.reviewed) continue;
     const skip = await reviewSkip(site, o, now);
+    if (skip === 'notissued') continue;
     if (skip) { m.review = now; m.reviewSkip = skip; db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), site.id, o.number); continue; }
     // ім'я не ставимо: з замовлення воно в називному відмінку («Олена, усе...»), а кличний автоматом виходить з помилками
     const r = await send(site, 'review', o.number, o.email, `Усе запрацювало? Замовлення №${o.number}`, reviewHtml(site, o));
