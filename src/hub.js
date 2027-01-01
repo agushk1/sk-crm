@@ -83,6 +83,23 @@ async function send(convId, text, author, opts = {}) {
   ingest(conv.channel, conv.external_id, null, { direction: 'out', text, externalId: extId || ('local-' + now()), author });
 }
 
+// Клієнт відредагував повідомлення (01.01: «h v» -> «@hvhbx4», а CRM бачила старе). Оновлюємо текст з позначкою;
+// якщо ми вже відповіли після нього - додаємо вхідне-примітку, щоб розмова знову чекала й відповідь врахувала зміну.
+function edit(channel, externalId, msgExtId, newText) {
+  const conv = db.prepare('SELECT * FROM conversations WHERE channel=? AND external_id=?').get(channel, String(externalId));
+  if (!conv) return;
+  const m = db.prepare('SELECT * FROM messages WHERE conv_id=? AND external_id=?').get(conv.id, String(msgExtId));
+  if (!m) return;
+  const clean = String(m.text || '').replace(/\n?\(змінено[^)]*\)$/, '');
+  if (clean.replace(/^↪[^\n]*\n/, '') === newText || clean === newText) return;
+  const quote = (clean.match(/^↪[^\n]*\n/) || [''])[0];
+  db.prepare('UPDATE messages SET text=? WHERE id=?').run(`${quote}${newText}\n(змінено, було: «${clean.replace(/^↪[^\n]*\n/, '').slice(0, 200)}»)`, m.id);
+  if (m.direction !== 'in') { bus.emit('update', { convId: conv.id }); return; }
+  const later = db.prepare(`SELECT 1 FROM messages WHERE conv_id=? AND direction='out' AND ts>?`).get(conv.id, m.ts);
+  if (later) ingest(channel, externalId, null, { direction: 'in', text: `[клієнт змінив своє повідомлення: «${clean.replace(/^↪[^\n]*\n/, '').slice(0, 200)}» → «${newText}»]`, externalId: `edit-${msgExtId}-${now()}`, author: m.author });
+  else { bus.emit('update', { convId: conv.id }); bus.emit('incoming', { convId: conv.id, live: true }); }
+}
+
 // Показати «друкує...» на ms мілісекунд (якщо канал уміє), потім повернутись
 async function typeFor(convId, ms) {
   const conv = db.prepare('SELECT * FROM conversations WHERE id=?').get(convId);
@@ -94,4 +111,4 @@ async function typeFor(convId, ms) {
   }
 }
 
-module.exports = { typeFor, bus, channels, ingest, send, getConv, findOrCreateClient, normPhone, normEmail };
+module.exports = { edit, typeFor, bus, channels, ingest, send, getConv, findOrCreateClient, normPhone, normEmail };

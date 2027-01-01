@@ -4,10 +4,18 @@ const cfg = require('../config');
 const { TelegramClient, Api } = require('telegram');
 const { StringSession } = require('telegram/sessions');
 const { NewMessage } = require('telegram/events');
+let EditedMessage; try { ({ EditedMessage } = require('telegram/events/EditedMessage')); } catch { EditedMessage = null; }
 const hub = require('../hub');
 const db = require('../db');
 const media = require('../media');
 
+// «Відповідь на» - цитата повідомлення, на яке відповів співрозмовник (з нашої бази)
+function quoteOf(convExt, m) {
+  const rid = m.replyTo && m.replyTo.replyToMsgId;
+  if (!rid) return '';
+  const q = db.prepare("SELECT m.text FROM messages m JOIN conversations c ON c.id=m.conv_id WHERE c.channel='telegram' AND c.external_id=? AND m.external_id=?").get(String(convExt), String(rid));
+  return q ? `↪ у відповідь на: «${String(q.text).replace(/\s+/g, ' ').slice(0, 120)}»\n` : '';
+}
 const QRCode = require('qrcode');
 const login = { status: 'idle', qr: null, needPassword: false, error: null, _pw: null };
 
@@ -88,6 +96,7 @@ async function startTelegram(existing) {
     };
     let text = m.message || '';
     if (m.media) text = (text ? text + '\n' : '') + '[вкладення]';
+    text = quoteOf(who.id, m) + text;
     const files = await grab(m);
     hub.ingest('telegram', who.id, who, {
       direction: m.out ? 'out' : 'in', text, ts: m.date * 1000, externalId: m.id,
@@ -95,6 +104,12 @@ async function startTelegram(existing) {
     });
   };
   client.addEventHandler(handle, new NewMessage({}));
+  // Відредаговані повідомлення (особисті чати)
+  if (EditedMessage) client.addEventHandler(async (event) => {
+    const m = event.message;
+    if (!m || !m.isPrivate) return;
+    hub.edit('telegram', String(m.chatId), String(m.id), (m.message || '') + (m.media ? '\n[вкладення]' : ''));
+  }, new EditedMessage({}));
 
   hub.channels.telegram = {
     async send(conv, text) {
@@ -154,11 +169,15 @@ async function startTelegram(existing) {
       // Дозавантажити вкладення за останні 7 днів, якщо раніше не зберегли
       const want = m.media && m.date * 1000 > Date.now() - 7 * 864e5 && (startup ? !(row && row.meta && row.meta.includes('files')) : !row);
       const files = want ? await grab(m) : [];
-      if (row) { if (files.length) db.prepare('UPDATE messages SET meta=? WHERE id=?').run(JSON.stringify({ ...JSON.parse(row.meta || '{}'), files }), row.id); continue; }
+      if (row) {
+        if (files.length) db.prepare('UPDATE messages SET meta=? WHERE id=?').run(JSON.stringify({ ...JSON.parse(row.meta || '{}'), files }), row.id);
+        if (m.editDate && !m.out) hub.edit('telegram', who.id, String(m.id), (m.message || '') + (m.media ? '\n[вкладення]' : ''));
+        continue;
+      }
       const recent = m.date * 1000 > Date.now() - 30 * 60e3; // свіже пропущене - як живе, щоб сторож написав чернетку
       if (!startup && !m.out) console.error('[telegram] дотягнуто пропущене', who.id, who.name, new Date(m.date * 1000).toISOString());
       hub.ingest('telegram', who.id, who, {
-        direction: m.out ? 'out' : 'in', text: (m.message || '') + (m.media ? ' [вкладення]' : ''),
+        direction: m.out ? 'out' : 'in', text: quoteOf(who.id, m) + (m.message || '') + (m.media ? ' [вкладення]' : ''),
         ts: m.date * 1000, externalId: m.id, author: m.out ? 'телефон/Telegram' : who.name, history: !(recent && !startup),
         meta: files.length ? { files } : undefined,
       });

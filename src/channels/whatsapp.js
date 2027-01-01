@@ -31,6 +31,16 @@ module.exports = async function startWhatsApp(force) {
         else console.log('[whatsapp] вийшли з акаунта - треба новий QR');
       }
     });
+    // Редагування в новіших версіях приходить як messages.update
+    sock.ev.on('messages.update', (ups) => {
+      for (const u of ups || []) {
+        const ed = u.update && u.update.message && (u.update.message.editedMessage?.message || u.update.message.protocolMessage?.editedMessage);
+        const et = ed && (ed.conversation || ed.extendedTextMessage?.text);
+        if (!et || !u.key || u.key.fromMe) continue;
+        const raw = u.key.remoteJid || '', alt = [u.key.remoteJidAlt, u.key.senderPn].find(j => j && j.endsWith('@s.whatsapp.net'));
+        hub.edit('whatsapp', raw.endsWith('@lid') && alt ? alt : raw, u.key.id, et);
+      }
+    });
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
       if (type !== 'notify' && type !== 'append') return;
       if (process.env.WA_DEBUG) for (const m of messages) console.log('[whatsapp] upsert', type, JSON.stringify(m.key));
@@ -43,6 +53,11 @@ module.exports = async function startWhatsApp(force) {
         const msg = m.message || {};
         let text = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.documentMessage?.fileName || '';
         if (msg.imageMessage || msg.documentMessage || msg.audioMessage || msg.videoMessage) text = (text ? text + ' ' : '') + '[вкладення]';
+        // Редагування: приходить protocolMessage з editedMessage - оновлюємо старе повідомлення
+        const ed = msg.protocolMessage && msg.protocolMessage.editedMessage;
+        if (ed) { const et = ed.conversation || ed.extendedTextMessage?.text || ''; if (et && msg.protocolMessage.key) hub.edit('whatsapp', jid, msg.protocolMessage.key.id, et); continue; }
+        const qm = msg.extendedTextMessage?.contextInfo?.quotedMessage;
+        if (qm) { const qt = qm.conversation || qm.extendedTextMessage?.text || qm.imageMessage?.caption || '[вкладення]'; text = `↪ у відповідь на: «${String(qt).replace(/\s+/g, ' ').slice(0, 120)}»\n` + text; }
         if (!text) continue;
         const phone = jid.endsWith('@s.whatsapp.net') ? jid.split('@')[0] : null;
         let files = [];
