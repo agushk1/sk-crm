@@ -133,7 +133,7 @@ async function reviewSkip(site, o, now) {
 async function reviewQueueJob(site, now) {
   const k = 'review:queue:' + site.id;
   const q = J((db.prepare('SELECT v FROM kv WHERE k=?').get(k) || {}).v, []);
-  if (!q.length) return;
+  if (!q.length || process.env.SHOP_MAIL_LIVE !== '1' || process.env.SHOP_LIVE !== '1') return; // ручний список - лише справжня відправка
   const rest = [];
   for (const it of q) {
     if (it.at > now) { rest.push(it); continue; }
@@ -152,7 +152,9 @@ async function reviewJob(site, st, now) {
   if (h < 10 || h >= 20) return;
   await reviewQueueJob(site, now);
   const rows = db.prepare("SELECT * FROM orders WHERE site=? AND status IN ('paid','issued') AND paid_at < ? AND paid_at > ? AND (upsell_of IS NULL) LIMIT 40").all(site.id, now - st.reviewMailHours * 3600e3, now - 7 * 864e5);
+  let sent = 0;
   for (const o of rows) {
+    if (sent >= 4) return; // не більше 4 листів за 5 хв - розтягуємо, щоб не виглядати розсилкою
     const m = J(o.mailed, {});
     if (m.review || m.reviewed) continue;
     const skip = await reviewSkip(site, o, now);
@@ -160,6 +162,7 @@ async function reviewJob(site, st, now) {
     // ім'я не ставимо: з замовлення воно в називному відмінку («Олена, усе...»), а кличний автоматом виходить з помилками
     const r = await send(site, 'review', o.number, o.email, `Усе запрацювало? Замовлення №${o.number}`, reviewHtml(site, o));
     if (r === 'later') return;
+    if (r === 'sent') sent++;
     m.review = now; db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), site.id, o.number);
   }
 }
