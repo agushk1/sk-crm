@@ -4,11 +4,11 @@ cat > /tmp/speed.js <<'JS'
 const D=require('/opt/crm/node_modules/better-sqlite3')('/opt/crm/data/crm.db',{readonly:true});
 const T0=Date.UTC(2026,11,30,15,45); // 30.12 17:45 Kyiv
 const EX=new Set([1,6,26,30,46,70,120,127,128,140,154,158,161,201,218,221]);
-const convs=D.prepare("select id,channel,external_id,name,ignored,autopilot from conversations").all();
+const convs=D.prepare("select id,channel,external_id,title name,ignored,autopilot from conversations").all();
 const hand=D.prepare("select conv_id,ts,kind from auto_log").all();
 const kyiv=t=>new Date(t+2*3600e3).toISOString().slice(5,16).replace('T',' ');
 const rows=[];
-for(const c of convs){ if(EX.has(c.id)||String(c.external_id).startsWith('-')) continue;
+for(const c of convs){ if(EX.has(c.id)||c.ignored||String(c.external_id).startsWith('-')) continue;
   const ms=D.prepare("select direction d,ts,author a,text from messages where conv_id=? and ts>? order by ts,id").all(c.id,T0-6*3600e3);
   let wait=null,lastOut=0,lastIn=0;
   for(const m of ms){
