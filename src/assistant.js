@@ -212,7 +212,10 @@ async function draft(convId, opt = {}) {
   const hi = autoAll && !opt.dry ? handedInfo(convId, msgs) : (opt.dry && opt.auto ? handedInfo(convId, msgs) : null);
   const handedTxt = hi ? `ЦЮ РОЗМОВУ ЗАРАЗ ВЕДЕ ${hi.kind === 'handoff_vadym' ? 'ВАДИМ' : 'ПІДТРИМКА'} (причина: ${hi.reason || '-'}). Відповідай сам ЛИШЕ на просте, де відповідь очевидна з листування: подяка, привітання, коротке уточнення, на яке вже є відповідь вище. ` +
     'Якщо клієнт просто чекає або підтверджує («ок», «добре», «чекаю», «зрозумів») і відповідь по суті ще за нами - поверни «-». Усе, що стосується самої проблеми (нове фото, помилка, дані, питання по суті), - знову «ПЕРЕДАТИ: <коротко що нового>», сам по суті не відповідай і не суперечь тому, що вже написала підтримка.\n' : '';
-  const user = auto + handoff + handedTxt + noRepeat + noGreet + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n${goods.length ? '\nТовари на сайті, що стосуються розмови (давай пряме посилання саме звідси):\n' + goods.join('\n') + '\n' : ''}\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
+  // Пошту веде гілка підтримки (Вадим 01.01: «візьми спілкування на пошті під свій контроль») - чернетка їй, Вадиму лише його питання
+  const mailSup = !conv.autopilot && conv.channel === 'email' && cfg.get('MAIL_TO_SUPPORT') === '1';
+  const mailTxt = mailSup ? 'ПОШТА: цю чернетку перегляне і надішле підтримка (не Вадим). Якщо питання вирішує ЛИШЕ Вадим (повернення грошей або номер картки, закупка, товару немає, опт, знижка, торг) - першим рядком «ПЕРЕДАТИ ВАДИМУ: <причина кількома словами>», далі чернетка. Розсилка, лист сервісу чи постачальника, не клієнт - «-».\n' : '';
+  const user = auto + handoff + handedTxt + mailTxt + noRepeat + noGreet + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n${goods.length ? '\nТовари на сайті, що стосуються розмови (давай пряме посилання саме звідси):\n' + goods.join('\n') + '\n' : ''}\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
   let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
   const dm = text.match(/\n?ДАНІ:\s*([^\n]*)/);
   if (dm) {
@@ -228,9 +231,12 @@ async function draft(convId, opt = {}) {
   text = text.replace(/\n*ВІДГУК:\s*$/, '').trim();
   const rm = text.match(/\n?\s*РЕАКЦІЯ:\s*(👍|❤️?|🙏|🔥)\s*$/);
   if (rm) text = text.slice(0, rm.index).trim();
+  let pmMail = null;
+  if (mailSup) { pmMail = text.match(/^\s*ПЕРЕДАТИ(\s+ВАДИМУ)?:?\s*([^\n]*)\n*/); if (pmMail) { text = text.slice(pmMail[0].length).trim(); pmMail.vadym = !!pmMail[1]; pmMail.reason = pmMail[2]; } }
   const pm = autoAll && text.match(/^\s*ПЕРЕДАТИ(\s+ВАДИМУ)?:?\s*([^\n]*)\n*/);
   if (pm) { text = text.slice(pm[0].length).trim(); pm.vadym = !!pm[1]; pm.reason = pm[2]; }
   if (rm && !opt.dry && (conv.autopilot || (autoAll && !pm))) react(convId, rm[1]).catch(e => console.error('[react]', e.message));
+  if (opt.dry && mailSup) return (pmMail && pmMail.vadym ? `[ПОШТА -> ВАДИМУ: ${pmMail.reason}]\n` : '[ПОШТА -> ПІДТРИМЦІ]\n') + text;
   if (opt.dry) return autoAll ? (pm ? `[ПЕРЕДАТИ ${pm.vadym ? 'ВАДИМУ' : 'ПІДТРИМЦІ'}: ${pm.reason}]\n` : '[АВТО]\n') + text : text;
   const rv = text.match(/\n?ВІДГУК:\s*([\s\S]+)$/);
   if (rv) { text = text.slice(0, rv.index).trim(); await review(convId, rv[1].trim()).catch(e => console.error('[review]', e.message)); }
@@ -252,6 +258,14 @@ async function draft(convId, opt = {}) {
   db.prepare(`UPDATE drafts SET status='old' WHERE conv_id=? AND status='new'`).run(convId);
   const r = db.prepare('INSERT INTO drafts (conv_id,text,created_at,for_msg_id) VALUES (?,?,?,?)').run(convId, text, Date.now(), lastIn?.id);
   hub.bus.emit('update', { convId });
+  if (mailSup) {
+    const v = pmMail && pmMail.vadym;
+    autoLog(convId, v ? 'handoff_vadym' : 'handoff', v ? pmMail.reason : `лист${pmMail && pmMail.reason ? ': ' + pmMail.reason : ''}`, clientPart(text));
+    if (!v) return;
+    await require('./crmbot').offerDraft(r.lastInsertRowid);
+    await require('./crmbot').notify(`🙋 Потрібен ти: ${require('./crmbot').head(convId)}\nПричина: ${pmMail.reason || '-'}. Чернетка вище.`).catch(() => {});
+    return;
+  }
   // Складне (не гроші/закупки) - веде гілка підтримки Claude, Вадиму не сигналимо (Вадим 30.12: «там же треба ти»).
   // Вона бере такі чати з GET /api/agent/handoffs; якщо за 30 хв ніхто не відповів - звичайне зведення Вадиму.
   if (autoAll && pm && !pm.vadym) return;
