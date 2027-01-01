@@ -83,7 +83,7 @@ app.get('/api/agent/waiting', agentKey, (req, res) => {
   res.json(db.prepare(`SELECT c.id, c.channel, c.title, c.last_text, c.last_in_at, c.last_out_at, cl.id AS client_id, cl.name, cl.status,
     (SELECT COUNT(*) FROM drafts d WHERE d.conv_id=c.id AND d.status='new') AS has_draft
     FROM conversations c LEFT JOIN clients cl ON cl.id=c.client_id
-    WHERE c.ignored=0 AND c.last_in_at > IFNULL(c.last_out_at,0) ORDER BY c.last_in_at`).all());
+    WHERE c.ignored=0 AND c.last_in_at > IFNULL((SELECT MAX(ts) FROM messages WHERE conv_id=c.id AND direction='out' AND IFNULL(author,'') <> 'Claude (веде сам, перевіряє)'),0) ORDER BY c.last_in_at`).all());
 });
 app.get('/api/agent/conv/:id', agentKey, (req, res) => {
   const c = db.prepare('SELECT * FROM conversations WHERE id=?').get(req.params.id); if (!c) return res.sendStatus(404);
@@ -110,7 +110,7 @@ app.get('/api/agent/drafts', agentKey, (req, res) => {
 app.get('/api/agent/auto-log', agentKey, (req, res) => res.json(db.prepare(`SELECT a.*, c.channel, c.title FROM auto_log a LEFT JOIN conversations c ON c.id=a.conv_id WHERE a.ts>=? ORDER BY a.ts`).all(Number(req.query.since) || Date.now() - 864e5)));
 // Передані підтримці (Claude) і ще без відповіді: чернетка, причина, скільки чекає
 app.get('/api/agent/handoffs', agentKey, (req, res) => res.json(db.prepare(`SELECT a.conv_id, a.ts, a.reason, a.text AS draft, c.channel, c.title, c.last_text, c.last_in_at
-  FROM auto_log a JOIN conversations c ON c.id=a.conv_id WHERE a.kind='handoff' AND a.ts>? AND c.last_in_at > IFNULL(c.last_out_at,0)
+  FROM auto_log a JOIN conversations c ON c.id=a.conv_id WHERE a.kind='handoff' AND a.ts>? AND c.last_in_at > IFNULL((SELECT MAX(ts) FROM messages WHERE conv_id=c.id AND direction='out' AND IFNULL(author,'') <> 'Claude (веде сам, перевіряє)'),0)
   AND a.id=(SELECT MAX(id) FROM auto_log WHERE conv_id=a.conv_id AND kind='handoff') ORDER BY a.ts`).all(Date.now() - 12 * 3600e3)));
 app.get('/api/agent/tg/export', agentKey, async (req, res) => {
   try { const t = hub.channels.telegram; if (!t) return res.status(503).json({ error: 'telegram' });
@@ -137,6 +137,9 @@ app.post('/api/agent/draft', agentKey, async (req, res) => {
 });
 // Надіслати клієнту напряму - лише коли Вадим уже погодив текст (його слово в розмові з Claude)
 app.post('/api/agent/send', agentKey, async (req, res) => {
+  // CRM щойно сама відповіла на останнє повідомлення клієнта - не дублювати (force:true - надіслати все одно)
+  const lo = db.prepare(`SELECT direction, author, ts FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 1`).get(Number(req.body.conv_id));
+  if (!req.body.force && lo && lo.direction === 'out' && lo.author === 'Claude (веде сам)' && lo.ts > Date.now() - 10 * 60e3) return res.status(409).json({ error: 'CRM вже відповіла на останнє повідомлення клієнта. Перечитай розмову; надіслати все одно - force:true' });
   try { await hub.send(Number(req.body.conv_id), String(req.body.text || '').trim(), 'Claude (погоджено Вадимом)', { subject: req.body.subject }); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });

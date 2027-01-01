@@ -121,7 +121,9 @@ async function humanWait(conv, body) {
   const lines = body.split('\n'), k = lines.findIndex(l => require('./crmbot').CMD.test(l.trim()));
   const first = (k > 0 ? lines.slice(0, k) : lines).join('\n');
   const typing = require('./crmbot').typingMs(first);
-  const target = Math.min(170e3, 20e3 + Math.random() * 20e3 + typing);
+  // Розмова вже йде (наша відповідь за 10 хв) - без паузи «прочитати», лише час набору (Вадим 01.01: далі до 1 хв)
+  const active = db.prepare(`SELECT 1 FROM messages WHERE conv_id=? AND direction='out' AND ts>?`).get(conv.id, Date.now() - 10 * 60e3);
+  const target = Math.min(170e3, (active ? 3e3 + Math.random() * 5e3 : 20e3 + Math.random() * 20e3) + typing);
   const wait = target - (Date.now() - lastIn.ts);
   if (wait > typing) await sleep(wait - typing);
   if (wait > 0) await hub.typeFor(conv.id, Math.min(wait, typing));
@@ -206,7 +208,10 @@ async function draft(convId, opt = {}) {
   const noRepeat = wished ? 'Ми ВЖЕ побажали клієнту гарного дня/свят у цій розмові - НЕ повторюй побажання. На подяку - коротко, напр. «Будь ласка)» або «Звертайтесь)».\n' : '';
   const greeted = msgs.some(m => m.direction === 'out' && m.ts > Date.now() - 3 * 3600e3);
   const noGreet = greeted ? 'Ми вже спілкуємось у цій розмові - НЕ вітайся знову («Доброго дня!», «Вітаю!»), одразу по суті.\n' : '';
-  const user = auto + handoff + noRepeat + noGreet + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n${goods.length ? '\nТовари на сайті, що стосуються розмови (давай пряме посилання саме звідси):\n' + goods.join('\n') + '\n' : ''}\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
+  const hi = autoAll && !opt.dry ? handedInfo(convId, msgs) : (opt.dry && opt.auto ? handedInfo(convId, msgs) : null);
+  const handedTxt = hi ? `ЦЮ РОЗМОВУ ЗАРАЗ ВЕДЕ ${hi.kind === 'handoff_vadym' ? 'ВАДИМ' : 'ПІДТРИМКА'} (причина: ${hi.reason || '-'}). Відповідай сам ЛИШЕ на просте, де відповідь очевидна з листування: подяка, привітання, коротке уточнення, на яке вже є відповідь вище. ` +
+    'Якщо клієнт просто чекає або підтверджує («ок», «добре», «чекаю», «зрозумів») і відповідь по суті ще за нами - поверни «-». Усе, що стосується самої проблеми (нове фото, помилка, дані, питання по суті), - знову «ПЕРЕДАТИ: <коротко що нового>», сам по суті не відповідай і не суперечь тому, що вже написала підтримка.\n' : '';
+  const user = auto + handoff + handedTxt + noRepeat + noGreet + grp + `Канал: ${LABEL[conv.channel]}\n${card}\nЗамовлення:\n${ord}\n${goods.length ? '\nТовари на сайті, що стосуються розмови (давай пряме посилання саме звідси):\n' + goods.join('\n') + '\n' : ''}\nЛистування:\n${chat}\n\nНапиши відповідь на останні повідомлення клієнта.${files.length ? '\n\nФото/скріншоти від клієнта (переглянь кожне інструментом Read перед відповіддю):\n' + files.join('\n') : ''}`;
   let text = (mode === 'cli' ? await viaCli(system, user) : await viaApi(system, user)).trim();
   const dm = text.match(/\n?ДАНІ:\s*([^\n]*)/);
   if (dm) {
@@ -239,7 +244,7 @@ async function draft(convId, opt = {}) {
     if (await autoSend(conv, text, false)) autoLog(convId, 'auto', '', clientPart(text));
     return;
   }
-  if (autoAll && pm) autoLog(convId, pm.vadym ? 'handoff_vadym' : 'handoff', pm.reason, clientPart(text));
+  if (autoAll && pm) { autoLog(convId, pm.vadym ? 'handoff_vadym' : 'handoff', pm.reason, clientPart(text)); holdMsg(conv).catch(e => console.error('[hold]', e.message)); }
   // Відповідати не треба (подякував тощо) - не нагадувати про цей чат до нового повідомлення
   if (!text || text === '-') { db.prepare('UPDATE conversations SET last_out_at=MAX(IFNULL(last_out_at,0),IFNULL(last_in_at,0)), alerted_at=NULL, unread=0 WHERE id=?').run(convId); hub.bus.emit('update', { convId }); return; }
   const lastIn = db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(convId);
@@ -265,10 +270,26 @@ function autoAllowed(conv, msgs) {
   // Клієнт цілком (усі його канали, і нові теж) - AUTO_EXCLUDE_CLIENTS, id клієнтів через кому
   if (conv.client_id && String(cfg.get('AUTO_EXCLUDE_CLIENTS') || '').split(',').map(x => x.trim()).includes(String(conv.client_id))) return false;
   // Людина/гілка підтримки щойно писала сама (телефон, Telegram Web, «погоджено Вадимом») - 20 хв не втручатися
-  const manual = msgs.some(m => m.direction === 'out' && /^(телефон\/|Claude \(погоджено)/.test(m.author || '') && !/^Вітаю!\s*Це Роман/.test(m.text || '') && m.ts > Date.now() - 20 * 60e3);
-  // Розмову вже передали Вадиму - 6 год її веде людина
-  const handed = db.prepare(`SELECT 1 FROM auto_log WHERE conv_id=? AND kind LIKE 'handoff%' AND ts>?`).get(conv.id, Date.now() - 6 * 3600e3);
-  return !manual && !handed;
+  // 01.01 (Вадим «5-8 ок»): пауза лише після Вадима з телефону/TG Web; після гілки підтримки і після передачі CRM не мовчить -
+  // просте відповідає сама, складне знову передає (див. handedInfo у промпті)
+  const manual = msgs.some(m => m.direction === 'out' && /^телефон\//.test(m.author || '') && !/^Вітаю!\s*Це Роман/.test(m.text || '') && m.ts > Date.now() - 20 * 60e3);
+  return !manual;
+}
+const HOLD_AUTHOR = 'Claude (веде сам, перевіряє)';
+// Розмову веде людина/підтримка: передача за 6 год або відповідь підтримки за 2 год
+function handedInfo(convId, msgs) {
+  const h = db.prepare(`SELECT kind, reason FROM auto_log WHERE conv_id=? AND kind LIKE 'handoff%' AND ts>? ORDER BY id DESC LIMIT 1`).get(convId, Date.now() - 6 * 3600e3);
+  const sup = msgs.some(m => m.direction === 'out' && /^Claude \(погоджено/.test(m.author || '') && m.ts > Date.now() - 2 * 3600e3);
+  return h || sup ? { kind: h ? h.kind : 'handoff', reason: h ? h.reason : 'веде підтримка' } : null;
+}
+// «Зараз перевірю і напишу» при передачі - одразу, але не двічі поспіль і не коли підтримка щойно писала
+async function holdMsg(conv) {
+  const last = db.prepare(`SELECT author, ts FROM messages WHERE conv_id=? AND direction='out' ORDER BY ts DESC LIMIT 1`).get(conv.id);
+  if (last && (last.author === HOLD_AUTHOR || (/^(Claude \(погоджено|телефон\/)/.test(last.author || '') && last.ts > Date.now() - 5 * 60e3))) return;
+  if (db.prepare(`SELECT 1 FROM messages WHERE conv_id=? AND author=? AND ts>?`).get(conv.id, HOLD_AUTHOR, Date.now() - 30 * 60e3)) return;
+  const body = 'Хвилинку, зараз перевірю і напишу';
+  if (!(await humanWait(conv, body))) return;
+  await require('./crmbot').sendParts(conv.id, body, HOLD_AUTHOR, { human: true }).catch(e => console.error('[hold]', e.message));
 }
 // Реакція на останнє вхідне (Telegram, WhatsApp) - лише в автовідповіді/«Веде Claude»
 async function react(convId, emo) {
@@ -292,7 +313,7 @@ function start() {
     clearTimeout(timers.get(convId));
     const ch = (db.prepare('SELECT channel FROM conversations WHERE id=?').get(convId) || {}).channel;
     const ap = (db.prepare('SELECT autopilot FROM conversations WHERE id=?').get(convId) || {}).autopilot || (cfg.get('AUTO_REPLY') === '1' && ch !== 'email');
-    timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? (ap ? 60 : 150) : ap ? 30 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
+    timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? (ap ? 60 : 150) : ap ? 15 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
   });
   hub.bus.on('outgoing', ({ convId, live }) => { if (live) clearTimeout(timers.get(convId)); });
   console.log('[claude] чернетки увімкнено, режим', mode);
@@ -301,4 +322,4 @@ function start() {
 // Текст чернетки без примітки для Вадима
 const clientPart = t => t.split(/\n*ДЛЯ ВАДИМА:/)[0].trim();
 const status = () => ({ mode });
-module.exports = { start, draft, clientPart, status, sheetOrders, sheetRows, linkOrders, orderIds, linkFinance };
+module.exports = { HOLD_AUTHOR, start, draft, clientPart, status, sheetOrders, sheetRows, linkOrders, orderIds, linkFinance };
