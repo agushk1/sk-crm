@@ -389,6 +389,21 @@ router.get('/api/mails/:id', auth, (req, res) => {
   res.set('Content-Security-Policy', "default-src 'none'; img-src * data:; style-src 'unsafe-inline'").type('html').send(m.html);
 });
 // Зразки листів для перегляду (на тестовому замовленні), нічого не надсилає
+// Ручний список листа «Усе запрацювало?»: [{n, at}] (at - мс), відправка лише 10-20 за Києвом, коли увімкнено mails.review і бойові листи
+router.get('/api/review-queue', auth, (req, res) => res.json(J(kvGet('review:queue:' + req.site.id), [])));
+router.put('/api/review-queue', auth, (req, res) => {
+  const q = (Array.isArray(req.body) ? req.body : []).map((x) => ({ n: parseInt(x.n, 10), at: Number(x.at) || Date.now() })).filter((x) => x.n > 0).slice(0, 200);
+  db.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run('review:queue:' + req.site.id, JSON.stringify(q));
+  res.json({ ok: true, n: q.length });
+});
+// Кандидати для ручного списку: оплачені за N днів + чому варто/не варто писати
+router.get('/api/review-candidates', auth, async (req, res) => {
+  const mail = require('./mail'), now = Date.now(), days = Math.min(14, +req.query.days || 7);
+  const rows = db.prepare("SELECT number, created_at, paid_at, status, name, email, phone, items, mailed, upsell_of FROM orders WHERE site=? AND status IN ('paid','issued') AND paid_at>? ORDER BY paid_at").all(req.site.id, now - days * 864e5);
+  const out = [];
+  for (const o of rows) { const m = J(o.mailed, {}); out.push({ number: o.number, paid_at: o.paid_at, name: o.name, email: o.email, phone: o.phone, items: J(o.items, []).map((i) => i.title), upsell_of: o.upsell_of, reviewed: !!m.reviewed, sent: !!db.prepare("SELECT 1 FROM mail_log WHERE site=? AND kind='review' AND ref=? AND status='sent'").get(req.site.id, String(o.number)), skip: await mail.reviewSkip(req.site, o, now) }); }
+  res.json(out);
+});
 router.get('/api/mail-preview/:kind', auth, (req, res) => {
   const mail = require('./mail');
   const site = req.site, base = `https://${site.domain}`;

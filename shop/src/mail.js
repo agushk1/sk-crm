@@ -33,9 +33,11 @@ const btn = (href, text) => `<p style="margin:22px 0"><a href="${href}" style="b
 const toText = (html) => html.replace(/<br\s*\/?>/g, '\n').replace(/<\/p>/g, '\n\n').replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, '$2 ($1)').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 
 // Один лист на (вид, ref): повторно не шлемо. Відписані не отримують нічого, крім листів про замовлення.
-async function send(site, kind, ref, email, subject, html) {
+async function send(site, kind, ref, email, subject, html, opt = {}) {
   email = String(email || '').toLowerCase();
-  if (db.prepare('SELECT 1 FROM mail_log WHERE site=? AND kind=? AND ref=? AND status IN (?,?)').get(site.id, kind, String(ref), 'sent', 'dry')) return 'dup';
+  // opt.force (ручна відправка зі списку): стара «чернетка» (dry) не заважає, лише справді надісланий лист
+  const dupSt = opt.force ? ['sent', 'sent'] : ['sent', 'dry'];
+  if (db.prepare('SELECT 1 FROM mail_log WHERE site=? AND kind=? AND ref=? AND status IN (?,?)').get(site.id, kind, String(ref), ...dupSt)) return 'dup';
   if (kind !== 'order' && db.prepare('SELECT 1 FROM unsub WHERE email=?').get(email)) return 'unsub';
   // Справжня відправка - лише з SHOP_MAIL_LIVE=1 (тексти й частоту погоджує Вадим), інакше «чернетка» в адмінці
   const live = process.env.SHOP_LIVE === '1' && process.env.SHOP_MAIL_LIVE === '1' && !site.cfg.staging && process.env.CRM_SHOP_KEY;
@@ -98,7 +100,7 @@ function reviewHtml(site, o) {
 <div style="display:none;max-height:0;overflow:hidden">Перевіримо, чи все гаразд із ${esc(title)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f1f8"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px">
-<tr><td style="padding:22px 28px 0"><img src="${B}/static/mail/logo-mail.png" width="140" height="48" alt="${esc(site.name)}" style="display:block;border:0"></td></tr>
+<tr><td style="padding:22px 28px 0">${site.id === 'sk' ? `<img src="${B}/static/mail/logo-mail.png" width="140" height="48" alt="${esc(site.name)}" style="display:block;border:0">` : `<img src="${B}${esc(site.cfg.logo || '')}" width="120" alt="${esc(site.name)}" style="display:block;border:0">`}</td></tr>
 <tr><td align="center" style="padding:22px 28px 0"><h1 style="margin:0;font-size:26px;line-height:32px;color:#26215c">Усе запрацювало?</h1>
 <p style="margin:10px 0 0;font-size:16px;line-height:24px;color:#4a4670">Дякуємо за покупку в ${esc(site.name)}! Хочемо переконатися, що з ${items.length > 1 ? 'вашим замовленням' : esc(title)} усе гаразд.</p></td></tr>
 <tr><td align="center" style="padding:20px 28px 4px"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#f6f5fc;border-radius:12px;width:100%"><tr>
@@ -116,13 +118,45 @@ ${img ? `<td width="72" style="padding:12px"><img src="${B}${esc(img)}" width="6
 <p style="font-size:12px;color:#a09dbb;margin:14px 0 0">Ви отримали цей лист, бо купили на ${esc(site.domain)}. <a href="${B}/u/${encodeURIComponent(email)}/${sig(email)}/" style="color:#a09dbb">Не надсилати таких листів</a></p>
 </td></tr></table></body></html>`;
 }
+// Чи варто питати: той самий покупець уже отримав такий лист за 30 днів, уже лишав відгук, або щойно говорив з нами (CRM) - не пишемо
+async function reviewSkip(site, o, now) {
+  const email = String(o.email || '').toLowerCase();
+  if (db.prepare("SELECT 1 FROM mail_log WHERE site=? AND kind='review' AND status='sent' AND email=? AND created_at>?").get(site.id, email, now - 30 * 864e5)) return 'asked';
+  if (db.prepare("SELECT 1 FROM orders WHERE site=? AND email=? COLLATE NOCASE AND mailed LIKE '%\"reviewed\"%' AND paid_at>?").get(site.id, email, now - 60 * 864e5)) return 'reviewed';
+  try {
+    const r = await pay.crmGet(`/api/shop/contact?email=${encodeURIComponent(email)}&phone=${encodeURIComponent(o.phone || '')}&since=${o.paid_at || o.created_at}`);
+    if (r && r.talked) return 'chat';
+  } catch {}
+  return null;
+}
+// Ручний список (Вадим 1.01: «завтра по тим, хто останній тиждень... на ручну»): [{n, at}] у kv review:queue:<site>, листи розтягнуті в часі
+async function reviewQueueJob(site, now) {
+  const k = 'review:queue:' + site.id;
+  const q = J((db.prepare('SELECT v FROM kv WHERE k=?').get(k) || {}).v, []);
+  if (!q.length) return;
+  const rest = [];
+  for (const it of q) {
+    if (it.at > now) { rest.push(it); continue; }
+    const o = db.prepare('SELECT * FROM orders WHERE site=? AND number=?').get(site.id, +it.n);
+    const m = o ? J(o.mailed, {}) : {};
+    if (!o || !['paid', 'issued'].includes(o.status) || m.reviewed) continue;
+    const r = await send(site, 'review', o.number, o.email, `Усе запрацювало? Замовлення №${o.number}`, reviewHtml(site, o), { force: true });
+    if (r === 'later') { rest.push({ ...it, at: now + 10 * 60e3 }); continue; }
+    m.review = now; m.reviewManual = r; db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), site.id, o.number);
+    console.log('[review-queue]', site.id, o.number, r);
+  }
+  db.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, JSON.stringify(rest));
+}
 async function reviewJob(site, st, now) {
   const h = kyivHour(now);
   if (h < 10 || h >= 20) return;
+  await reviewQueueJob(site, now);
   const rows = db.prepare("SELECT * FROM orders WHERE site=? AND status IN ('paid','issued') AND paid_at < ? AND paid_at > ? AND (upsell_of IS NULL) LIMIT 40").all(site.id, now - st.reviewMailHours * 3600e3, now - 7 * 864e5);
   for (const o of rows) {
     const m = J(o.mailed, {});
     if (m.review || m.reviewed) continue;
+    const skip = await reviewSkip(site, o, now);
+    if (skip) { m.review = now; m.reviewSkip = skip; db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), site.id, o.number); continue; }
     // ім'я не ставимо: з замовлення воно в називному відмінку («Олена, усе...»), а кличний автоматом виходить з помилками
     const r = await send(site, 'review', o.number, o.email, `Усе запрацювало? Замовлення №${o.number}`, reviewHtml(site, o));
     if (r === 'later') return;
@@ -192,4 +226,4 @@ function start(ctx, helpers) {
   setInterval(tick, 5 * 60e3).unref();
 }
 
-module.exports = { send, sig, start, tick, layout, reviewHtml };
+module.exports = { send, sig, start, tick, layout, reviewHtml, reviewSkip };
