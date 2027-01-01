@@ -128,7 +128,7 @@ async function humanWait(conv, body) {
   if (wait > typing) await sleep(wait - typing);
   if (wait > 0) await hub.typeFor(conv.id, Math.min(wait, typing));
   // Поки чекали: хтось уже відповів або клієнт дописав (на нове повідомлення буде нова відповідь) - не надсилати цю
-  const last = db.prepare('SELECT id, direction FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 1').get(conv.id);
+  const last = db.prepare("SELECT id, direction FROM messages WHERE conv_id=? AND IFNULL(author,'') <> ? ORDER BY ts DESC LIMIT 1").get(conv.id, HOLD_AUTHOR);
   return last && last.direction === 'in' && last.id === lastIn.id;
 }
 async function autoSend(conv, text, finished) {
@@ -153,7 +153,8 @@ const orderIds = t => [...[...String(t || '').matchAll(/(?:№|#|замовле�
 function linkFinance(cl, ids) { if (cl) for (const n of ids) { const o = db.prepare('SELECT id FROM orders WHERE number=? AND client_id IS NULL').all(String(n)); if (o.length === 1) db.prepare('UPDATE orders SET client_id=? WHERE id=?').run(cl.id, o[0].id); } }
 async function draft(convId, opt = {}) {
   const { conv, cl, orders, msgs } = context(convId, opt.dry ? opt.before : 0);
-  if (!opt.dry && (!msgs.length || msgs[msgs.length - 1].direction !== 'in' || conv.ignored)) return;
+  const realMsgs = msgs.filter(m => m.author !== HOLD_AUTHOR);
+  if (!opt.dry && (!realMsgs.length || realMsgs[realMsgs.length - 1].direction !== 'in' || conv.ignored)) return;
   const card = cl ? `${require('./clients').purchases(cl.id)}. Клієнт: ${cl.name || '-'}, тел. ${cl.phone || '-'}, пошта ${cl.email || '-'}, статус «${cl.status}». Нотатки: ${cl.notes || '-'}. Поля: ${cl.fields}` : 'Клієнт невідомий';
   const ids = [...new Set(msgs.map(m => orderIds(m.text)).flat())].slice(-5);
   const mailIds = msgs.map(m => (m.text || '').match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || []).flat();
@@ -210,7 +211,9 @@ async function draft(convId, opt = {}) {
   const greeted = msgs.some(m => m.direction === 'out' && m.ts > Date.now() - 3 * 3600e3);
   const noGreet = greeted ? 'Ми вже спілкуємось у цій розмові - НЕ вітайся знову («Доброго дня!», «Вітаю!»), одразу по суті.\n' : '';
   const hi = autoAll && !opt.dry ? handedInfo(convId, msgs) : (opt.dry && opt.auto ? handedInfo(convId, msgs) : null);
-  const handedTxt = hi ? `ЦЮ РОЗМОВУ ЗАРАЗ ВЕДЕ ${hi.kind === 'handoff_vadym' ? 'ВАДИМ' : 'ПІДТРИМКА'} (причина: ${hi.reason || '-'}). Відповідай сам ЛИШЕ на просте, де відповідь очевидна з листування: подяка, привітання, коротке уточнення, на яке вже є відповідь вище. ` +
+  const overTxt = opt.overdue && hi && hi.kind !== 'handoff_vadym' ? `ПІДТРИМКА НЕ ВІДПОВІЛА КЛІЄНТУ ВЖЕ ${opt.overdue} ХВ (розмову передали: ${hi.reason || '-'}). Клієнт не має чекати. Якщо можеш відповісти сам за знаннями й правилами (інструкція, крок, уточнення, типова помилка з розділу ситуацій) - відповідай по суті, одним кроком, не суперечачи тому, що вже написано вище. ` +
+    'Якщо без людини справді не обійтися (ключ треба видати/замінити, а спільного ключа в блоці немає; перевірити оплату чи замовлення, якого не видно) - «ПЕРЕДАТИ: <що саме треба>». Гроші, закупки, опт, знижки - як і раніше, «ПЕРЕДАТИ ВАДИМУ».\n' : '';
+  const handedTxt = overTxt ? overTxt : hi ? `ЦЮ РОЗМОВУ ЗАРАЗ ВЕДЕ ${hi.kind === 'handoff_vadym' ? 'ВАДИМ' : 'ПІДТРИМКА'} (причина: ${hi.reason || '-'}). Відповідай сам ЛИШЕ на просте, де відповідь очевидна з листування: подяка, привітання, коротке уточнення, на яке вже є відповідь вище. ` +
     'Якщо клієнт просто чекає або підтверджує («ок», «добре», «чекаю», «зрозумів») і відповідь по суті ще за нами - поверни «-». Усе, що стосується самої проблеми (нове фото, помилка, дані, питання по суті), - знову «ПЕРЕДАТИ: <коротко що нового>», сам по суті не відповідай і не суперечь тому, що вже написала підтримка.\n' : '';
   // Пошту веде гілка підтримки (Вадим 01.01: «візьми спілкування на пошті під свій контроль») - чернетка їй, Вадиму лише його питання
   // + розмови з винятків автовідповіді (AUTO_EXCLUDE): чернетка теж гілці підтримки, не Вадиму (01.01 Ілля 218 - «ключ не приймає» пішов Вадиму)
@@ -236,9 +239,9 @@ async function draft(convId, opt = {}) {
   const rm = text.match(/\n?\s*РЕАКЦІЯ:\s*(👍|❤️?|🙏|🔥)\s*$/);
   if (rm) text = text.slice(0, rm.index).trim();
   let pmMail = null;
-  if (mailSup) { pmMail = text.match(/^\s*ПЕРЕДАТИ(\s+ВАДИМУ)?:?\s*([^\n]*)\n*/); if (pmMail) { text = text.slice(pmMail[0].length).trim(); pmMail.vadym = !!pmMail[1]; pmMail.reason = pmMail[2]; } }
+  if (mailSup) { pmMail = text.match(/^\s*ПЕРЕДАТИ(\s+ВАДИМУ)?:?\s*([^\n]*)\n*/); if (pmMail) { text = text.slice(pmMail[0].length).trim(); pmMail.vadym = !!pmMail[1]; pmMail.reason = (opt.overdue ? `ПРОСТРОЧЕНО ${opt.overdue} хв: ` : '') + pmMail[2]; } }
   const pm = autoAll && text.match(/^\s*ПЕРЕДАТИ(\s+ВАДИМУ)?:?\s*([^\n]*)\n*/);
-  if (pm) { text = text.slice(pm[0].length).trim(); pm.vadym = !!pm[1]; pm.reason = pm[2]; }
+  if (pm) { text = text.slice(pm[0].length).trim(); pm.vadym = !!pm[1]; pm.reason = (opt.overdue ? `ПРОСТРОЧЕНО ${opt.overdue} хв: ` : '') + pm[2]; }
   if (rm && !opt.dry && (conv.autopilot || (autoAll && !pm))) react(convId, rm[1]).catch(e => console.error('[react]', e.message));
   if (opt.dry && mailSup) return (pmMail && pmMail.vadym ? `[ПОШТА -> ВАДИМУ: ${pmMail.reason}]\n` : '[ПОШТА -> ПІДТРИМЦІ]\n') + text;
   if (opt.dry) return autoAll ? (pm ? `[ПЕРЕДАТИ ${pm.vadym ? 'ВАДИМУ' : 'ПІДТРИМЦІ'}: ${pm.reason}]\n` : '[АВТО]\n') + text : text;
@@ -249,7 +252,7 @@ async function draft(convId, opt = {}) {
   if (conv.autopilot && !opt.dry) return autoSend(conv, text, finished);
   if (autoAll && !pm) {
     // Поки думали, хтось уже відповів - не дублювати
-    const last = db.prepare('SELECT direction FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 1').get(convId);
+    const last = db.prepare("SELECT direction FROM messages WHERE conv_id=? AND IFNULL(author,'') <> ? ORDER BY ts DESC LIMIT 1").get(convId, HOLD_AUTHOR);
     if (last && last.direction !== 'in') return;
     // у журнал - лише справді надіслане (поки чекали, клієнт міг дописати - тоді відповідає наступна чернетка)
     if (await autoSend(conv, text, false)) autoLog(convId, 'auto', '', clientPart(text));
@@ -335,6 +338,22 @@ function start() {
     timers.set(convId, setTimeout(() => draft(convId).catch(e => console.error('[claude]', e.message)), (ch === 'email' ? (ap ? 60 : 150) : ap ? 15 : Number(cfg.get('DRAFT_DELAY_SEC') || process.env.DRAFT_DELAY_SEC || 40)) * 1000));
   });
   hub.bus.on('outgoing', ({ convId, live }) => { if (live) clearTimeout(timers.get(convId)); });
+  // Страховка (01.01, Ілля 218 чекав 52 хв): передача в месенджері без відповіді 5 хв - CRM пробує відповісти сама,
+  // інакше повторна передача з позначкою «ПРОСТРОЧЕНО» (гілка підтримки бачить її в handoffs)
+  const tried = new Map();
+  setInterval(() => {
+    if (cfg.get('AUTO_REPLY') !== '1') return;
+    const rows = db.prepare(`SELECT DISTINCT c.id, c.last_in_at FROM auto_log a JOIN conversations c ON c.id=a.conv_id
+      WHERE a.kind='handoff' AND a.ts>? AND c.channel<>'email' AND c.autopilot=0 AND c.last_in_at BETWEEN ? AND ?`).all(Date.now() - 12 * 3600e3, Date.now() - 3 * 3600e3, Date.now() - 5 * 60e3);
+    for (const r of rows) {
+      if (tried.get(r.id) === r.last_in_at) continue;
+      const lastReal = (db.prepare(`SELECT MAX(ts) t FROM messages WHERE conv_id=? AND direction='out' AND IFNULL(author,'') <> ?`).get(r.id, HOLD_AUTHOR) || {}).t || 0;
+      const last = db.prepare('SELECT direction FROM messages WHERE conv_id=? ORDER BY ts DESC LIMIT 1').get(r.id);
+      if (lastReal >= r.last_in_at || !last || (last.direction !== 'in' && !db.prepare('SELECT 1 FROM messages WHERE conv_id=? AND author=? AND ts>=?').get(r.id, HOLD_AUTHOR, r.last_in_at))) { tried.set(r.id, r.last_in_at); continue; }
+      tried.set(r.id, r.last_in_at);
+      draft(r.id, { overdue: Math.round((Date.now() - r.last_in_at) / 60e3) }).catch(e => console.error('[overdue]', e.message));
+    }
+  }, 60e3);
   console.log('[claude] чернетки увімкнено, режим', mode);
 }
 

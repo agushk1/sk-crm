@@ -125,7 +125,7 @@ app.post('/api/agent/ask', agentKey, async (req, res) => {
   const r = await bot.notify(`🙋 Потрібен ти${convId ? ': ' + bot.head(convId) : ''}\n\n${text}`);
   res.json({ ok: !!(r && r.some(Boolean)) });
 });
-app.post('/api/agent/try-draft/:id', agentKey, async (req, res) => { try { res.json({ text: await require('./assistant').draft(Number(req.params.id), { dry: true, auto: req.query.auto === '1', before: Number(req.query.before) || 0 }) }); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.post('/api/agent/try-draft/:id', agentKey, async (req, res) => { try { res.json({ text: await require('./assistant').draft(Number(req.params.id), { dry: true, auto: req.query.auto === '1', before: Number(req.query.before) || 0, overdue: Number(req.query.overdue) || 0 }) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 // Чернетка від Claude -> Вадиму в бот з кнопками «Надіслати / Змінити / Пропустити»
 app.post('/api/agent/draft', agentKey, async (req, res) => {
   const { conv_id, text } = req.body || {}; if (!conv_id || !text) return res.status(400).json({ error: 'conv_id, text' });
