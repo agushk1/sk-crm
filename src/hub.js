@@ -90,7 +90,7 @@ function edit(channel, externalId, msgExtId, newText) {
   if (!conv) return;
   const m = db.prepare('SELECT * FROM messages WHERE conv_id=? AND external_id=?').get(conv.id, String(msgExtId));
   if (!m) return;
-  const clean = String(m.text || '').replace(/\n?\(змінено[^)]*\)$/, '');
+  const clean = String(m.text || '').replace(/\n\(змінено, було: «[\s\S]*»\)$/, '');
   if (clean.replace(/^↪[^\n]*\n/, '') === newText || clean === newText) return;
   const quote = (clean.match(/^↪[^\n]*\n/) || [''])[0];
   db.prepare('UPDATE messages SET text=? WHERE id=?').run(`${quote}${newText}\n(змінено, було: «${clean.replace(/^↪[^\n]*\n/, '').slice(0, 200)}»)`, m.id);
