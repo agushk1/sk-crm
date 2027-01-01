@@ -83,7 +83,7 @@ app.get('/api/agent/waiting', agentKey, (req, res) => {
   res.json(db.prepare(`SELECT c.id, c.channel, c.title, c.last_text, c.last_in_at, c.last_out_at, cl.id AS client_id, cl.name, cl.status,
     (SELECT COUNT(*) FROM drafts d WHERE d.conv_id=c.id AND d.status='new') AS has_draft
     FROM conversations c LEFT JOIN clients cl ON cl.id=c.client_id
-    WHERE c.ignored=0 AND c.last_in_at > IFNULL((SELECT MAX(ts) FROM messages WHERE conv_id=c.id AND direction='out' AND IFNULL(author,'') <> 'Claude (веде сам, перевіряє)'),0) ORDER BY c.last_in_at`).all());
+    WHERE c.ignored=0 AND (c.last_in_at > IFNULL((SELECT MAX(ts) FROM messages WHERE conv_id=c.id AND direction='out' AND IFNULL(author,'') <> 'Claude (веде сам, перевіряє)'),0) AND (c.last_in_at > IFNULL(c.last_out_at,0) OR EXISTS(SELECT 1 FROM messages WHERE conv_id=c.id AND author='Claude (веде сам, перевіряє)' AND ts>=c.last_in_at))) ORDER BY c.last_in_at`).all());
 });
 app.get('/api/agent/conv/:id', agentKey, (req, res) => {
   const c = db.prepare('SELECT * FROM conversations WHERE id=?').get(req.params.id); if (!c) return res.sendStatus(404);
@@ -110,7 +110,7 @@ app.get('/api/agent/drafts', agentKey, (req, res) => {
 app.get('/api/agent/auto-log', agentKey, (req, res) => res.json(db.prepare(`SELECT a.*, c.channel, c.title FROM auto_log a LEFT JOIN conversations c ON c.id=a.conv_id WHERE a.ts>=? ORDER BY a.ts`).all(Number(req.query.since) || Date.now() - 864e5)));
 // Передані підтримці (Claude) і ще без відповіді: чернетка, причина, скільки чекає
 app.get('/api/agent/handoffs', agentKey, (req, res) => res.json(db.prepare(`SELECT a.conv_id, a.ts, a.reason, a.text AS draft, c.channel, c.title, c.last_text, c.last_in_at
-  FROM auto_log a JOIN conversations c ON c.id=a.conv_id WHERE a.kind='handoff' AND a.ts>? AND c.last_in_at > IFNULL((SELECT MAX(ts) FROM messages WHERE conv_id=c.id AND direction='out' AND IFNULL(author,'') <> 'Claude (веде сам, перевіряє)'),0)
+  FROM auto_log a JOIN conversations c ON c.id=a.conv_id WHERE a.kind='handoff' AND a.ts>? AND (c.last_in_at > IFNULL((SELECT MAX(ts) FROM messages WHERE conv_id=c.id AND direction='out' AND IFNULL(author,'') <> 'Claude (веде сам, перевіряє)'),0) AND (c.last_in_at > IFNULL(c.last_out_at,0) OR EXISTS(SELECT 1 FROM messages WHERE conv_id=c.id AND author='Claude (веде сам, перевіряє)' AND ts>=c.last_in_at)))
   AND a.id=(SELECT MAX(id) FROM auto_log WHERE conv_id=a.conv_id AND kind='handoff') ORDER BY a.ts`).all(Date.now() - 12 * 3600e3)));
 app.get('/api/agent/tg/export', agentKey, async (req, res) => {
   try { const t = hub.channels.telegram; if (!t) return res.status(503).json({ error: 'telegram' });
