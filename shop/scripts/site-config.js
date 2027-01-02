@@ -323,3 +323,53 @@ try {
   const C = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed", "costs.json"), "utf8"))[id];
   if (C) { const u = db.prepare('UPDATE products SET cost=? WHERE site=? AND sku=?'); let n = 0; for (const [k, v] of Object.entries(C)) n += u.run(v, id, k).changes; console.log('costs', n); }
 } catch (e) { console.log('costs skip', e.message); }
+
+// Підготовка BK до Google Merchant (2.01.2027, Вадим: «мерчант там будемо робити не платний, а безкоштовний» на список правок):
+// сторінки Контакти / Обмін та повернення / оферта з ФОП (seed/bk-merchant.json, один раз на версію - далі веде адмінка),
+// «Для клієнтів» (порожня) -> «Обмін та повернення», без перекреслених цін, без «офіційний/оригінальний» і «знижка до 95%».
+if (fs.existsSync(seed('merchant'))) {
+  const M = JSON.parse(fs.readFileSync(seed('merchant'), 'utf8'));
+  const dom = db.prepare('SELECT domain FROM sites WHERE id=?').get(id).domain, abs = (p) => `https://${dom}${p}`;
+  const now = Date.now(); let k = 0;
+  db.transaction(() => {
+    for (const [p, t] of Object.entries(M.pages || {})) {
+      const key = 'seed:merchant:v1:' + id + ':' + p;
+      if (db.prepare('SELECT 1 FROM kv WHERE k=?').get(key)) continue;
+      const base = p.replace(/^\/ru\//, '/'), pre = t.lang === 'ru' ? '/ru' : '';
+      const crumbs = JSON.stringify([{ name: t.home, url: pre + '/' }, { name: t.h1, url: p }]);
+      const og = JSON.stringify({ 'og:locale': t.lang === 'ru' ? 'ru_RU' : 'ua_UA', 'og:site_name': cfg.name || id, 'og:title': t.title, 'og:url': abs(p), 'og:description': t.description, 'og:type': 'website' });
+      const u = db.prepare('UPDATE pages SET title=?, description=?, h1=?, body_html=?, og=?, published=1, updated_at=? WHERE site=? AND path=?').run(t.title, t.description, t.h1, t.body, og, now, id, p);
+      if (!u.changes) db.prepare(`INSERT INTO pages(site,path,lang,type,title,description,keywords,robots,canonical,h1,og,alternates,breadcrumbs,body_html,data,published,in_sitemap,sort,updated_at)
+        VALUES(?,?,?,'page',?,?,'','all',?,?,?,?,?,?,'{}',1,1,0,?)`).run(id, p, t.lang, t.title, t.description, abs(p), t.h1, og, JSON.stringify({ uk: abs(base), ru: abs('/ru' + base) }), crumbs, t.body, now);
+      db.prepare("INSERT INTO kv(k,v) VALUES(?, '1')").run(key); k++;
+    }
+    for (const [src, dst] of Object.entries(M.redirects || {})) for (const pre of ['', '/ru']) {
+      db.prepare('UPDATE pages SET published=0, in_sitemap=0 WHERE site=? AND path=?').run(id, pre + src);
+      k += db.prepare('INSERT OR IGNORE INTO redirects(site,src,dst,code) VALUES(?,?,?,301)').run(id, pre + src, pre + dst).changes;
+    }
+    k += db.prepare('UPDATE products SET old_price=NULL WHERE site=? AND old_price IS NOT NULL').run(id).changes;
+    // формулювання: «офіційна ліцензія» -> «ліцензія» (з великої, якщо слово стояло першим), без «знижка до 95%»
+    const fix = (s) => {
+      if (!s) return s;
+      let r = s.replace(/([Оо])фіційна активація/g, (m, o) => (o === 'О' ? 'О' : 'о') + 'нлайн-активація').replace(/([Оо])фициальная активация/g, (m, o) => (o === 'О' ? 'О' : 'о') + 'нлайн-активация')
+        .replace(/(^|[\s>«"(—-])([ОоOo]фіційн|[Оо]фициальн|[Оо]ригінальн|[Оо]ригинальн)[а-яіїєґ'ʼ]*\s+(?=ліценз|лиценз|ключ|цифров|підписк|подписк|OEM|oem|активац)/g,
+        (m, pre, a) => pre + (a[0] === a[0].toUpperCase() ? '\u0001' : ''));
+      r = r.replace(/\u0001(.)/g, (m, c) => c.toUpperCase());
+      r = r.replace(/<li>\s*(?:Знижка|Скидка) до \d+%[^<]*<\/li>/g, '')
+        .replace(/\s*(?:зі знижкою|со скидкой) до \d+%(?: від роздрібної ціни| от розничной цены)?/gi, '')
+        .replace(/(?:Знижка|Скидка) до \d+% (?:від роздрібної ціни|от розничной цены)[.,;]?\s*/g, '');
+      return r;
+    };
+    const F = ['title', 'description', 'h1', 'body_html', 'data', 'og'];
+    for (const row of db.prepare(`SELECT path, ${F.join(',')} FROM pages WHERE site=?`).all(id)) {
+      const nv = F.map((f) => fix(row[f]));
+      if (nv.some((v, i) => v !== row[F[i]])) { db.prepare(`UPDATE pages SET ${F.map((f) => f + '=?').join(',')}, updated_at=? WHERE site=? AND path=?`).run(...nv, now, id, row.path); k++; }
+    }
+    const nm = (s) => s && fix(s).replace(/\s*[-—]\s*(?:ліцензійний|лицензионный) ключ$/i, '').replace(/(?:ліцензія|лицензия) на (\d)/i, '$1');
+    for (const p of db.prepare('SELECT sku, name_uk, name_ru FROM products WHERE site=?').all(id)) {
+      const a = nm(p.name_uk), b = nm(p.name_ru);
+      if (a !== p.name_uk || b !== p.name_ru) { db.prepare('UPDATE products SET name_uk=?, name_ru=?, updated_at=? WHERE site=? AND sku=?').run(a, b, now, id, p.sku); k++; }
+    }
+  })();
+  if (k) console.log('merchant prep', k);
+}
