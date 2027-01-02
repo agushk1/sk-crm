@@ -100,6 +100,20 @@ if (cfg.bundles) {
   }
   if (k) console.log('bundle prices in text', k);
 }
+// 2.01.2027 (Вадим «1-15, 17 ок»): банер комплекту Win 11 Pro + Office 2024 на головній - 949 замість 999
+if (id === 'sk') {
+  const get = db.prepare('SELECT data FROM pages WHERE site=? AND path=?');
+  const put = db.prepare('UPDATE pages SET data=? WHERE site=? AND path=?');
+  const NB = { img: '/content/uploads/2027/01/komplekt-949-d1x-73dcd9.jpg', img2x: '/content/uploads/2027/01/komplekt-949-d2x-4f66ab.jpg', mimg: '/content/uploads/2027/01/komplekt-949-m-3b3f5a.jpg', alt: 'Комплект Windows 11 Pro + Office 2024 Pro Plus за 949 грн' };
+  let k = 0;
+  for (const p of ['/', '/ru/']) {
+    const row = get.get(id, p); if (!row) continue;
+    const d = JSON.parse(row.data || '{}'); let ch = false;
+    for (const b of d.banners || []) if (/windows-11-pro-office-2024\/$/.test(b.href || '') && b.img !== NB.img) { Object.assign(b, NB); ch = true; }
+    if (ch) { put.run(JSON.stringify(d), id, p); k++; }
+  }
+  if (k) console.log('bundle banner 949', k);
+}
 // Мініатюри статей для списків і мобільні банери головної (окремі картинки на Хорошопі)
 if (fs.existsSync(seed('media-extra'))) {
   const mx = JSON.parse(fs.readFileSync(seed('media-extra'), 'utf8'));
