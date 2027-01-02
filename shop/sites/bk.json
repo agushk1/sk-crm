@@ -100,11 +100,6 @@
      "ru": "Office 2016"
     },
     {
-     "path": "/office-2013/",
-     "uk": "Office 2013",
-     "ru": "Office 2013"
-    },
-    {
      "path": "/microsoft-visio/",
      "uk": "Visio",
      "ru": "Visio"
@@ -137,25 +132,6 @@
    "ru": "Autodesk",
    "icon": "📐",
    "children": [],
-   "front": true
-  },
-  {
-   "path": "/antyvirusy/",
-   "uk": "Антивіруси",
-   "ru": "Антивирусы",
-   "icon": "🛡",
-   "children": [
-    {
-     "path": "/eset/",
-     "uk": "ESET",
-     "ru": "ESET"
-    },
-    {
-     "path": "/bitdefender/",
-     "uk": "Bitdefender",
-     "ru": "Bitdefender"
-    }
-   ],
    "front": true
   },
   {
@@ -269,7 +245,6 @@
    "win10pro"
   ],
   "default": [
-   "esetessential",
    "win11pro",
    "office2024proplus"
   ]

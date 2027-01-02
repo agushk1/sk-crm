@@ -301,6 +301,46 @@ if (fs.existsSync(seed('new-products'))) {
   }
 }
 
+// BK = той самий асортимент, що на SK (Вадим 2.01.2027: «прибери тих яких нема, щоб був один і тот же асортимент»).
+// Один раз (kv): ховаємо товари, прибрані на SK (in_stock=0, сторінки published=0, 302 у найближчий розділ), не видаляємо.
+// Ціни Server Datacenter - до рівня SK (план 2.01, Вадим «додай всі»). Повернути товар - in_stock=1, published=1 і прибрати рядок з redirects.
+if (id === 'bk' && !db.prepare('SELECT 1 FROM kv WHERE k=?').get('seed:bk-same-as-sk-0102')) {
+  const HIDE = {
+    'eset-nod32-12m': '/', 'eset-nod32-24m': '/', 'eset-essential-12m': '/', 'eset-essential-24m': '/', 'eset-essential-12m-3': '/', 'eset-premium-12m': '/', 'eset-premium-24m': '/',
+    'bitdefender-ts-12m': '/', mcafeeis: '/', 'avastpremium-1y1pc': '/', avastultimate: '/', malwarebytes: '/', trendmicro: '/',
+    'anydesk-solo-1y': '/anydesk-standard-1-rik/', 'anydesk-advanced-1y': '/anydesk-standard-1-rik/',
+    'bk-easeus-pm-pro': '/prohramy/', 'bk-easeus-drw-pro-1y': '/prohramy/', 'bk-easeus-todo-backup-home': '/prohramy/', ccleaner: '/prohramy/', iobitasc: '/prohramy/', acronis: '/prohramy/',
+    purevpn: '/prohramy/', hmavpn: '/prohramy/', '1password': '/prohramy/',
+    capcutpro: '/dyzain-i-hrafika/', 'filmora-1y': '/dyzain-i-hrafika/', camtasia: '/dyzain-i-hrafika/',
+    office13proall: '/office-2021-professional-plus/',
+  };
+  const CATS = { '/antyvirusy/': '/', '/eset/': '/', '/bitdefender/': '/', '/office-2013/': '/office-2021/' };
+  const now = Date.now(); let k = 0;
+  const rd = db.prepare('INSERT OR REPLACE INTO redirects(site,src,dst,code) VALUES(?,?,?,302)');
+  db.transaction(() => {
+    for (const [sku, dst] of Object.entries(HIDE)) {
+      k += db.prepare('UPDATE products SET in_stock=0, updated_at=? WHERE site=? AND sku=?').run(now, id, sku).changes;
+      for (const pg of db.prepare("SELECT path, lang FROM pages WHERE site=? AND sku=? AND type='product'").all(id, sku)) {
+        db.prepare('UPDATE pages SET published=0, in_sitemap=0, updated_at=? WHERE site=? AND path=?').run(now, id, pg.path);
+        rd.run(id, pg.path, (pg.lang === 'ru' ? '/ru' : '') + dst);
+      }
+    }
+    for (const [p, dst] of Object.entries(CATS)) for (const [src, d] of [[p, dst], ['/ru' + p, '/ru' + dst]]) {
+      db.prepare('UPDATE pages SET published=0, in_sitemap=0, updated_at=? WHERE site=? AND path=?').run(now, id, src);
+      rd.run(id, src, d);
+    }
+    // AnyDesk Standard на SK без Google-фіду (27.12) - так само на BK
+    for (const pg of db.prepare("SELECT path, data FROM pages WHERE site=? AND sku='anydesk-standard-1y' AND type='product'").all(id)) {
+      const d = JSON.parse(pg.data || '{}'); d.feed = { ...(d.feed || {}), off: true };
+      db.prepare('UPDATE pages SET data=? WHERE site=? AND path=?').run(JSON.stringify(d), id, pg.path);
+    }
+    db.prepare('UPDATE products SET price=1299, updated_at=? WHERE site=? AND sku=?').run(now, id, 'winserver2022dc');
+    db.prepare('UPDATE products SET price=1499, updated_at=? WHERE site=? AND sku=?').run(now, id, 'winserverdc-2025');
+    db.prepare("INSERT INTO kv(k,v) VALUES(?, '1')").run('seed:bk-same-as-sk-0102');
+  })();
+  console.log('bk hidden like sk', k);
+}
+
 // Кружечки розділів без своєї картинки (BK) - картинка першого товару розділу в наявності, щоб не було порожніх кіл
 if (cfg.autoCatImg) {
   const pg = db.prepare("SELECT data FROM pages WHERE site=? AND path=? AND type='category'");

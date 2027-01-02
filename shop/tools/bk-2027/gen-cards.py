@@ -312,7 +312,7 @@ for sku, (name, slug, cat, kind) in VP.items():
         diff_uk = 'Standard - для одного менеджера і його плану; Professional додає керування ресурсами кількох проєктів і синхронізацію з Project Online.'
         diff_ru = 'Standard - для одного менеджера и его плана; Professional добавляет управление ресурсами нескольких проектов и синхронизацию с Project Online.'
     if kind == 'bind':
-        price = down99(SK(sku)['price'])
+        price = SK(sku)['price']  # прив'язка: дорога закупка, маржа ≥50% (Вадим 17.12) - ціна як на SK
         nm = (f'{name} - прив\'язка до акаунта Microsoft (безстроково)', f'{name} - привязка к аккаунту Microsoft (бессрочно)')
         how_uk = 'Ключ один раз активується у вашому акаунті Microsoft і лишається там назавжди. Після перевстановлення Windows чи заміни ПК просто входите в акаунт і завантажуєте програму знову з account.microsoft.com.'
         how_ru = 'Ключ один раз активируется в вашем аккаунте Microsoft и остаётся там навсегда. После переустановки Windows или замены ПК просто входите в аккаунт и скачиваете программу снова с account.microsoft.com.'
@@ -522,10 +522,66 @@ AD_NAME = {'3dsmax': '3ds Max', 'autocadlt': 'AutoCAD LT', 'revit': 'Revit', 'au
            'autocad': 'AutoCAD', 'autocadelectrical': 'AutoCAD Electrical', 'civil3d': 'Civil 3D', 'inventor': 'Inventor Professional', 'inventorprofessional': 'Inventor Professional', 'navisworksmanage': 'Navisworks Manage'}
 AD_COL = {'3dsmax': '#0696d7', 'maya': '#37a5cc', 'revit': '#186bff', 'civil3d': '#0f7c69', 'inventor': '#e8a10d', 'inventorprofessional': '#e8a10d', 'navisworksmanage': '#4a9d1f'}
 ad_skus = [s for s in open('add.txt').read().split() if SK(s).get('brand') == 'Autodesk']
+
+AD_X = {
+ 'advancesteel': ('Advance Steel', 'металоконструкції, креслення і відомості деталей сталевих каркасів', 'металлоконструкции, чертежи и ведомости деталей стальных каркасов'),
+ 'aliasautostudio': ('Alias AutoStudio', 'концепт-дизайн і поверхні класу A для авто та промислових виробів', 'концепт-дизайн и поверхности класса A для авто и промышленных изделий'),
+ 'arnold': ('Arnold', 'фотореалістичний рендер для 3ds Max, Maya і Houdini', 'фотореалистичный рендер для 3ds Max, Maya и Houdini'),
+ 'autocadmap3d': ('AutoCAD Map 3D', 'ГІС-дані, карти і топографія в середовищі AutoCAD', 'ГИС-данные, карты и топография в среде AutoCAD'),
+ 'autocadmechanical': ('AutoCAD Mechanical', 'машинобудівні креслення з бібліотеками стандартних деталей', 'машиностроительные чертежи с библиотеками стандартных деталей'),
+ 'autocadmep': ('AutoCAD MEP', 'інженерні мережі будівель: вентиляція, водопостачання, електрика', 'инженерные сети зданий: вентиляция, водоснабжение, электрика'),
+ 'autocadplant3d': ('AutoCAD Plant 3D', 'проєктування технологічних установок і трубопроводів', 'проектирование технологических установок и трубопроводов'),
+ 'autocadrasterdesign': ('AutoCAD Raster Design', 'робота зі сканами креслень і їх векторизація', 'работа со сканами чертежей и их векторизация'),
+ 'cfdultimate': ('CFD Ultimate', 'моделювання потоків рідин і газів, теплообміну', 'моделирование потоков жидкостей и газов, теплообмена'),
+ 'cloudworksharing': ('Cloud Worksharing', 'спільна робота над моделями Revit у хмарі', 'совместная работа над моделями Revit в облаке'),
+ 'fabricationcadmep': ('Fabrication CADmep', 'деталізація інженерних систем для виготовлення', 'детализация инженерных систем для изготовления'),
+ 'fabricationcamduct': ('Fabrication CAMduct', 'розкрій і виробництво повітропроводів', 'раскрой и производство воздуховодов'),
+ 'fabricationestmep': ('Fabrication ESTmep', 'кошториси на інженерні системи', 'сметы на инженерные системы'),
+ 'factorydesignutilities': ('Factory Design Utilities', 'планування цехів і заводського обладнання', 'планирование цехов и заводского оборудования'),
+ 'flame': ('Flame', 'композитинг і візуальні ефекти для кіно й реклами', 'композитинг и визуальные эффекты для кино и рекламы'),
+ 'flexsim': ('FlexSim', '3D-симуляція виробництва, складів і логістики', '3D-симуляция производства, складов и логистики'),
+ 'flowproductiontracking': ('Flow Production Tracking', 'керування задачами й рецензіями у продакшн-студіях', 'управление задачами и ревью в продакшн-студиях'),
+ 'formaforbuildings': ('Forma for Buildings', 'ранні концепції будівель і аналіз ділянки', 'ранние концепции зданий и анализ участка'),
+ 'formaforconstruction': ('Forma for Construction', 'керування будівельним проєктом і документацією', 'управление строительным проектом и документацией'),
+ 'formasitedesign': ('Forma Site Design', 'планування забудови ділянки з аналізом сонця і вітру', 'планирование застройки участка с анализом солнца и ветра'),
+ 'fusionmoldflowadviser': ('Fusion with Moldflow Adviser', 'перевірка литва пластмас прямо з Fusion', 'проверка литья пластмасс прямо из Fusion'),
+ 'fusionnetfabb': ('Fusion with Netfabb', 'підготовка моделей до 3D-друку', 'подготовка моделей к 3D-печати'),
+ 'golaem': ('Golaem', 'симуляція натовпу для анімації і VFX', 'симуляция толпы для анимации и VFX'),
+ 'gradingoptimizationcivil3d': ('Grading Optimization for Civil 3D', 'оптимізація вертикального планування в Civil 3D', 'оптимизация вертикальной планировки в Civil 3D'),
+ 'infodrainage': ('InfoDrainage', 'проєктування систем водовідведення і дощової каналізації', 'проектирование систем водоотведения и ливневой канализации'),
+ 'infowaterpro': ('InfoWater Pro', 'моделювання мереж водопостачання', 'моделирование сетей водоснабжения'),
+ 'infoworksicmultimate': ('InfoWorks ICM Ultimate', 'моделювання каналізації, паводків і річок', 'моделирование канализации, паводков и рек'),
+ 'infoworkswspro': ('InfoWorks WS Pro', 'розрахунок мереж водопостачання', 'расчёт сетей водоснабжения'),
+ 'infraworks': ('InfraWorks', 'концептуальне проєктування інфраструктури в 3D', 'концептуальное проектирование инфраструктуры в 3D'),
+ 'inventorcamultimate': ('Inventor CAM Ultimate', 'програми для ЧПК-верстатів з моделей Inventor', 'программы для ЧПУ-станков из моделей Inventor'),
+ 'inventornastran': ('Inventor Nastran', 'розрахунки міцності методом скінченних елементів', 'расчёты прочности методом конечных элементов'),
+ 'inventornesting': ('Inventor Nesting', 'оптимальний розкрій листового матеріалу', 'оптимальный раскрой листового материала'),
+ 'inventortoleranceanalysis': ('Inventor Tolerance Analysis', 'аналіз допусків у складаннях', 'анализ допусков в сборках'),
+ 'moldflowadviserultimate': ('Moldflow Adviser Ultimate', 'аналіз литва пластмас під тиском', 'анализ литья пластмасс под давлением'),
+ 'moldflowinsight': ('Moldflow Insight', 'глибокі розрахунки литва пластмас', 'глубокие расчёты литья пластмасс'),
+ 'moldflowinsightultimate': ('Moldflow Insight Ultimate', 'повний набір розрахунків литва пластмас', 'полный набор расчётов литья пластмасс'),
+ 'moldflowsynergy': ('Moldflow Synergy', 'підготовка і перегляд розрахунків Moldflow', 'подготовка и просмотр расчётов Moldflow'),
+ 'motionbuilder': ('MotionBuilder', 'робота з захопленням руху і анімація персонажів', 'работа с захватом движения и анимация персонажей'),
+ 'netfabbpremium': ('Netfabb Premium', 'підготовка і перевірка моделей для адитивного виробництва', 'подготовка и проверка моделей для аддитивного производства'),
+ 'optquest': ('OptQuest', 'оптимізація сценаріїв симуляції FlexSim', 'оптимизация сценариев симуляции FlexSim'),
+ 'pointlayout': ('Point Layout', 'перенесення точок з моделі на будмайданчик', 'перенос точек из модели на стройплощадку'),
+ 'powerinspectultimate': ('PowerInspect Ultimate', 'контроль геометрії деталей вимірювальними машинами', 'контроль геометрии деталей измерительными машинами'),
+ 'powershapeultimate': ('PowerShape Ultimate', 'моделювання складних форм для прес-форм і штампів', 'моделирование сложных форм для пресс-форм и штампов'),
+ 'projectexplorercivil3d': ('Project Explorer for Civil 3D', 'перегляд і звіти по об\'єктах моделі Civil 3D', 'просмотр и отчёты по объектам модели Civil 3D'),
+ 'recappro': ('ReCap Pro', 'обробка хмар точок лазерного сканування', 'обработка облаков точек лазерного сканирования'),
+ 'robotstructuralanalysisprofessional': ('Robot Structural Analysis Professional', 'розрахунок будівельних конструкцій', 'расчёт строительных конструкций'),
+ 'structuralbridgedesign': ('Structural Bridge Design', 'розрахунок мостів і мостових конструкцій', 'расчёт мостов и мостовых конструкций'),
+ 'twinmotionforrevit': ('Twinmotion for Revit', 'швидка візуалізація моделей Revit у реальному часі', 'быстрая визуализация моделей Revit в реальном времени'),
+ 'vaultprofessional': ('Vault Professional', 'керування проєктними даними і версіями файлів', 'управление проектными данными и версиями файлов'),
+ 'vehicletracking': ('Vehicle Tracking', 'перевірка траєкторій руху транспорту і паркінгів', 'проверка траекторий движения транспорта и парковок'),
+ 'vredprofessional': ('VRED Professional', 'візуалізація і VR-презентації автомобілів та виробів', 'визуализация и VR-презентации автомобилей и изделий'),
+}
+for k, (n, u, r) in AD_X.items(): AD_NAME[k] = n; AD_USE[k] = (u, r)
+ad_skus = ad_skus + [s for s in json.load(open('rest.json')) if s not in ad_skus]
 for sku in ad_skus:
     m = re.match(r'([a-z0-9]+?)(20\d\d)?$', sku); base, yr = m.group(1), m.group(2) or ''
     if base == '3dsma': base = '3dsmax'
-    key = 'inventor' if base.startswith('inventor') else base
+    key = base if base in AD_USE else ('inventor' if base.startswith('inventor') else base)
     name = AD_NAME.get(base) or AD_NAME[key]; full = f'Autodesk {name}' + (f' {yr}' if yr else '')
     use = AD_USE[key]
     price = 599 if base == 'autocadlt' else down99(SK(sku)['price'])
@@ -560,7 +616,7 @@ for p in P:
         p['ru']['description'] = d
 
 # ---------- перевірки ----------
-BAD = re.compile(r'офіційн|официальн|оригінальн|оригинальн|знижк|скидк|100%|купити|купить|ціна|цена', re.I)
+BAD = re.compile(r'офіційн|официальн|оригінальн|оригинальн|знижк|скидк|100%|купити|купить|\bціна|\bцена', re.I)
 BAD2 = re.compile(r'офіційн|официальн|оригінальн|оригинальн|знижк|скидк|100%', re.I)
 slugs = set()
 for p in P:
