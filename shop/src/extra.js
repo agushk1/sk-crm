@@ -266,7 +266,9 @@ module.exports = function (app, C) {
     const rating = Math.max(1, Math.min(5, parseInt(b.rating, 10) || 5));
     const text = String(b.text || '').trim().slice(0, 2000);
     const items = J(o.items, []);
-    const author = String(o.name || '').trim().split(/\s+/)[0].slice(0, 40) || 'Покупець';
+    // ім'я з підпису листа клієнта; ім'я із замовлення часто лише префікс пошти (коротка форма)
+    const nm = String(o.name || '').trim().split(/\s+/)[0];
+    const author = (String(b.author || '').trim().slice(0, 40) || (nm && !String(o.email).toLowerCase().startsWith(nm.toLowerCase()) ? nm.slice(0, 40) : '') || 'Покупець');
     const at = new Date().toISOString();
     db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,1)').run(req.site.id, items[0] ? items[0].article : null, o.lang || 'uk', author, rating, text, at);
     db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,1)').run(req.site.id, null, o.lang || 'uk', author, rating, text, at);
