@@ -2,7 +2,7 @@
 // node tools/bk-cards.js ; потім скопіювати в seed/bk-cards/
 const { chromium } = require('playwright');
 const fs = require('fs');
-const L = [
+let L = [
   ['primevideo', '#1a98ff', 'P', 'Amazon', 'Prime Video', '1 місяць · акаунт', 'Prime Video на 1 місяць', 'Готовий акаунт на e-mail'],
   ['hbomax', '#5b2bd0', 'H', 'Warner Bros.', 'HBO Max', '3 місяці · Standard', 'HBO Max на 3 місяці', 'Готовий акаунт на e-mail'],
   ['sweettv', '#e4007c', 'S', 'Sweet TV', 'Sweet TV', 'Тариф M · 1 місяць', 'Sweet TV тариф M', 'Код активації на e-mail'],
@@ -27,7 +27,9 @@ const L = [
   ['visio2019', '#3955a3', 'V', 'Microsoft', 'Visio 2019', 'Professional', 'Visio 2019 Professional', 'Ключ на 1 ПК, безстроково'],
   ['project2019', '#31752f', 'P', 'Microsoft', 'Project 2019', 'Professional', 'Project 2019 Professional', 'Ключ на 1 ПК, безстроково'],
 ];
-const page = (c, ch, brand, name, sub, cap, cap2) => `<!doctype html><html><head><meta charset="utf-8"><style>
+// node tools/bk-cards.js list.json - намалювати картки зі списку [[sku, колір, літера, бренд, назва, підпис, заголовок, підзаголовок], ...]
+if (process.argv[2]) L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const page = (c, ch, brand, name, sub, cap, cap2, pill) => `<!doctype html><html><head><meta charset="utf-8"><style>
 *{margin:0;box-sizing:border-box}body{width:600px;height:600px;font-family:'Inter','Segoe UI',Arial,sans-serif;position:relative;overflow:hidden;
 background:radial-gradient(circle at 15% 10%, ${c}40, transparent 55%),radial-gradient(circle at 90% 85%, #c9d8ff, transparent 55%),#f4f5fa}
 .bk{position:absolute;left:150px;top:62px;width:300px;height:380px;border-radius:26px;background:${c}33;transform:rotate(8deg)}
@@ -38,7 +40,7 @@ background:radial-gradient(circle at 15% 10%, ${c}40, transparent 55%),radial-gr
 .pl{position:absolute;left:30px;bottom:30px;display:flex;gap:8px}.pl span{border:1.5px solid #ffffffaa;border-radius:20px;padding:4px 12px;font-size:13px}
 .c1{position:absolute;left:0;right:0;bottom:52px;text-align:center;font-weight:800;font-size:21px;color:#17172b}
 .c2{position:absolute;left:0;right:0;bottom:28px;text-align:center;font-size:15px;color:#555}
-</style></head><body><div class="bk"></div><div class="cd"><div class="ic">${ch}</div><div class="br">${brand}</div><div class="nm">${name}</div><div class="sb">${sub}</div><div class="pl"><span>${/акаунт|Готовий акаунт/.test(sub + cap2) ? 'Акаунт на e-mail' : 'Ключ на e-mail'}</span></div></div>
+</style></head><body><div class="bk"></div><div class="cd"><div class="ic">${ch}</div><div class="br">${brand}</div><div class="nm">${name}</div><div class="sb">${sub}</div><div class="pl"><span>${pill || (/акаунт|Готовий акаунт/.test(sub + cap2) ? 'Акаунт на e-mail' : 'Ключ на e-mail')}</span></div></div>
 <div class="c1">${cap}</div><div class="c2">${cap2}</div></body></html>`;
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 600, height: 600 } });
