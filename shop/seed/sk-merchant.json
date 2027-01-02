@@ -1,0 +1,20 @@
+{
+ "pages": {
+  "/kontaktna-informatsiya/": {
+   "lang": "uk",
+   "title": "Контакти - Smart Keys",
+   "description": "Контакти магазину цифрових ключів Smart Keys: ФОП Галкін Вадим Сергійович, м. Чернігів. Телефон, email, Telegram, Viber і WhatsApp підтримки.",
+   "h1": "Контактна інформація",
+   "home": "Головна",
+   "body": "<p>Інтернет-магазин Smart Keys (smart-keys.com.ua) продає цифрові ключі активації програмного забезпечення та підписки на онлайн-сервіси з доставкою на e-mail.</p>\n<h2>Продавець</h2>\n<p>ФОП Галкін Вадим Сергійович<br/>\nАдреса: Україна, м. Чернігів, вул. Кримська, 2</p>\n<h2>Зв'язок з нами</h2>\n<p>Телефон, Viber, WhatsApp: <a href=\"tel:+380967363663\">+380 96 736 36 63</a><br/>\nTelegram: <a href=\"https://t.me/roman_support_ua\">@roman_support_ua</a><br/>\nEmail: <a href=\"mailto:support@smart-keys.com.ua\">support@smart-keys.com.ua</a></p>\n<p>Замовлення з автовидачею обробляються автоматично в будь-який час. У месенджерах відповідаємо щодня, зазвичай за кілька хвилин.</p>\n<p>Умови покупки - у <a href=\"/privacypolicy/\">публічній оферті</a>, гарантія та повернення коштів - на сторінці <a href=\"/obmin-ta-povernennya/\">«Обмін та повернення»</a>.</p>"
+  },
+  "/ru/kontaktna-informatsiya/": {
+   "lang": "ru",
+   "title": "Контакты - Smart Keys",
+   "description": "Контакты магазина цифровых ключей Smart Keys: ФЛП Галкин Вадим Сергеевич, г. Чернигов. Телефон, email, Telegram, Viber и WhatsApp поддержки.",
+   "h1": "Контактная информация",
+   "home": "Главная",
+   "body": "<p>Интернет-магазин Smart Keys (smart-keys.com.ua) продаёт цифровые ключи активации программного обеспечения и подписки на онлайн-сервисы с доставкой на e-mail.</p>\n<h2>Продавец</h2>\n<p>ФЛП Галкин Вадим Сергеевич<br/>\nАдрес: Украина, г. Чернигов, ул. Крымская, 2</p>\n<h2>Связь с нами</h2>\n<p>Телефон, Viber, WhatsApp: <a href=\"tel:+380967363663\">+380 96 736 36 63</a><br/>\nTelegram: <a href=\"https://t.me/roman_support_ua\">@roman_support_ua</a><br/>\nEmail: <a href=\"mailto:support@smart-keys.com.ua\">support@smart-keys.com.ua</a></p>\n<p>Заказы с автовыдачей обрабатываются автоматически в любое время. В мессенджерах отвечаем ежедневно, обычно за несколько минут.</p>\n<p>Условия покупки - в <a href=\"/ru/privacypolicy/\">публичной оферте</a>, гарантия и возврат денег - на странице <a href=\"/ru/obmin-ta-povernennya/\">«Обмен и возврат»</a>.</p>"
+  }
+ }
+}
