@@ -302,7 +302,7 @@ app.get('/api/shop/contact', shopKey, (req, res) => {
   res.json({ talked, convs: convs.size });
 });
 
-// Відгук з листа «Усе запрацювало?» / сторінки «Дякую» (Вадим 31.12): на сайті він уже опублікований.
+// Відгук з листа «Усе запрацювало?» / сторінки «Дякую» (Вадим 31.12): на сайті він чекає перевірки (Вадим 2.01).
 // 1-3 зірки - сповіщення Вадиму в бот і розмова з клієнтом у CRM (як вхідний лист), щоб одразу допомогти.
 app.post('/api/shop/review', shopKey, async (req, res) => {
   const b = req.body || {}, shop = String(b.shop || 'SK').toUpperCase(), email = hub.normEmail(b.email);
@@ -315,10 +315,10 @@ app.post('/api/shop/review', shopKey, async (req, res) => {
   if (email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     const subject = `Замовлення №${n} | Відгук ${rating} з 5`;
     convId = hub.ingest('email', email, { email, name: author || email }, { direction: 'in', ts: Date.now(),
-      text: `Тема: ${subject}\n[Відгук на сайті, уже опублікований] ${rating} з 5 зірок, ${shop} №${n} (${product})\n${text || '(без тексту)'}`,
+      text: `Тема: ${subject}\n[Відгук на сайті, чекає перевірки] ${rating} з 5 зірок, ${shop} №${n} (${product})\n${text || '(без тексту)'}`,
       externalId: `review-${shop}${n}-${Date.now()}`, author: email, meta: { subject, to: SHOP_FROM[shop] || SHOP_FROM.SK, review: rating } });
   }
-  await require('./crmbot').notify(`${stars} Відгук ${shop} №${n} - ${rating} з 5, уже на сайті\n${author ? author + ': ' : ''}${text || '(без тексту)'}\n${product}\nКлієнт: ${email || '-'}${convId ? ' (розмова в CRM)' : ''}`, { disable_notification: true }).catch(e => console.error('[shop-review]', e.message));
+  await require('./crmbot').notify(`${stars} Відгук ${shop} №${n} - ${rating} з 5, чекає перевірки\n${author ? author + ': ' : ''}${text || '(без тексту)'}\n${product}\nКлієнт: ${email || '-'}${convId ? ' (розмова в CRM)' : ''}`, { disable_notification: true }).catch(e => console.error('[shop-review]', e.message));
   res.json({ ok: true, conv_id: convId });
 });
 

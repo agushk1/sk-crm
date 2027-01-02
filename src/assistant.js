@@ -53,7 +53,7 @@ async function viaApi(system, user) {
   return res.content.filter(b => b.type === 'text').map(b => b.text).join('');
 }
 
-// Відгук клієнта -> бот автовидачі (Apps Script) робить чернетку з кнопками ⭐ і публікує на сайт лише після натискання Вадима
+// Відгук клієнта словами в чаті -> сайт, на перевірку (approved=0)
 async function review(convId, text) {
   const url = cfg.get('REVIEW_URL');
   if (!url || text.length < 8) return;
@@ -68,8 +68,11 @@ async function review(convId, text) {
   if (meta) site = /buykey/i.test(meta.to) ? 'BK' : 'SK';
   if (!id && conv.client_id) { const o = db.prepare('SELECT shop, number FROM orders WHERE client_id=? ORDER BY created_at DESC LIMIT 1').get(conv.client_id); if (o) { id = o.number; site = site || o.shop; } }
   const cl = conv.client_id ? db.prepare('SELECT name FROM clients WHERE id=?').get(conv.client_id) : null;
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
-    body: JSON.stringify({ t: 'crm_review', nonce: require('./nonce').issue(), site, id, name: (cl && cl.name || '').split(/\s+/)[0], text }) });
+  // Вадим 2.01: не через бот (той публікував одразу 5 зірок), а на сайт на перевірку - публікує Claude після перегляду
+  if (!id) { db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(key, String(Date.now())); console.log('[review]', convId, 'без номера замовлення'); return; }
+  const dom = site === 'BK' ? 'buykey.com.ua' : 'smart-keys.com.ua';
+  const r = await fetch(`https://${dom}/api/review-mail`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat: 1, nonce: require('./nonce').issue(), n: id, text, author: (cl && cl.name || '').split(/\s+/)[0] }) });
   db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run(key, String(Date.now()));
   console.log('[review]', convId, site, id, r.status);
 }

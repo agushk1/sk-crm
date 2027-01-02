@@ -89,14 +89,14 @@ async function startEmail() {
   }
 
   // Відповідь на лист «Усе запрацювало?»: клієнт натиснув зірку (mailto з «Оцінка: N з 5») і дописав текст (Вадим 31.12).
-  // Публікуємо одразу на сайті замовлення; 1-3 зірки - сповіщення Вадиму. Ключ review:... не дає CRM опублікувати це ще раз.
+  // Вадим 2.01: відгук іде на сайт НА ПЕРЕВІРКУ (approved=0), публікує Claude після перегляду; 1-3 зірки - сповіщення Вадиму. Ключ review:... не дає CRM опублікувати це ще раз.
   async function starReview(cid, p, ours) {
     const body = String(p.text || '');
     const m = body.match(/Оцінка:\s*([1-5])\s*з\s*5/);
     const num = String(p.subject || '').match(/№\s*(\d{3,6})/) || body.match(/замовлення\s*№\s*(\d{3,6})/i);
     if (!m || !num) return;
     const rating = +m[1], n = num[1], shop = /buykey/i.test(ours || '') ? 'BK' : 'SK';
-    const text = stripQuote(body).split('\n').filter(l => !/Оцінка:\s*[1-5]\s*з\s*5/.test(l)).join('\n')
+    const text = stripQuote(body).split(/\n-- ?\n|\n--\n|\n(?:З повагою|С уважением|Best regards|Regards)[,\s]/)[0].split('\n').filter(l => !/Оцінка:\s*[1-5]\s*з\s*5/.test(l)).join('\n')
       .replace(/^\s*(Ваш відгук|Відгук)[^:\n]*:\s*/im, '').replace(/^\s*\(?кілька слів\)?:?\s*/im, '').trim().slice(0, 1500);
     const last = db.prepare(`SELECT id FROM messages WHERE conv_id=? AND direction='in' ORDER BY ts DESC LIMIT 1`).get(cid);
     if (last) db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('review:' + cid + ':' + last.id, String(Date.now()));
@@ -108,7 +108,7 @@ async function startEmail() {
     console.log('[star-review]', shop, n, rating, r.status, JSON.stringify(j).slice(0, 120));
     if (rating <= 3) {
       const stars = '★'.repeat(rating) + '☆'.repeat(5 - rating);
-      await require('../crmbot').notify(`${stars} Відгук ${shop} №${n} з пошти - ${rating} з 5${j.ok ? ', уже на сайті' : ' (на сайт не вийшов: ' + (j.error || r.status) + ')'}\n${text || '(без тексту)'}\nКлієнт: ${addr} (розмова в CRM)`);
+      await require('../crmbot').notify(`${stars} Відгук ${shop} №${n} з пошти - ${rating} з 5${j.ok ? ', чекає перевірки' : ' (на сайт не вийшов: ' + (j.error || r.status) + ')'}\n${text || '(без тексту)'}\nКлієнт: ${addr} (розмова в CRM)`);
     }
   }
 
