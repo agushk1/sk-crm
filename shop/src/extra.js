@@ -241,7 +241,8 @@ module.exports = function (app, C) {
     // 4-5 зірок - одразу на сайт (Вадим: відгуків «максимально багато»), 1-3 - на перевірку в адмінці
     // Вадим 31.12: усі відгуки, і 1-3 зірки теж, одразу на сайт («хай клієнт знає, що тут все реально»), без вигаданих слів;
     // про 1-3 зірки (і будь-яку оцінку з текстом) CRM повідомляє Вадима і заводить розмову з клієнтом
-    const approved = 1;
+    // Вадим 2.01: усі відгуки спершу перевіряє Claude (адмінка /admin/api/reviews, approved=0 -> 1), погані оцінки не ховати
+    const approved = 0;
     db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,?)')
       .run(req.site.id, items[0] ? items[0].article : null, o.lang || 'uk', author, rating, text, new Date().toISOString(), approved);
     if (b.store) db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,?)').run(req.site.id, null, o.lang || 'uk', author, rating, text, new Date().toISOString(), approved);
@@ -259,7 +260,8 @@ module.exports = function (app, C) {
       if (!v || !v.ok) return res.status(403).json({ error: 'nonce' });
     } catch { return res.status(503).json({ error: 'crm' }); }
     const o = db.prepare('SELECT * FROM orders WHERE site=? AND number=?').get(req.site.id, parseInt(b.n, 10) || 0);
-    if (!o || String(o.email).toLowerCase() !== String(b.email || '').toLowerCase()) return res.status(404).json({ error: 'order/email' });
+    // chat: відгук словами з чату CRM (Telegram/Viber/пошта без зірки) - пошта може не збігатися, оцінки може не бути
+    if (!o || (!b.chat && String(o.email).toLowerCase() !== String(b.email || '').toLowerCase())) return res.status(404).json({ error: 'order/email' });
     if (!isPaid(o)) return res.status(400).json({ error: 'not paid' });
     const m = J(o.mailed, {});
     if (m.reviewed) return res.json({ ok: true, again: true });
@@ -270,11 +272,11 @@ module.exports = function (app, C) {
     const nm = String(o.name || '').trim().split(/\s+/)[0];
     const author = (String(b.author || '').trim().slice(0, 40) || (nm && !String(o.email).toLowerCase().startsWith(nm.toLowerCase()) ? nm.slice(0, 40) : '') || 'Покупець');
     const at = new Date().toISOString();
-    db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,1)').run(req.site.id, items[0] ? items[0].article : null, o.lang || 'uk', author, rating, text, at);
-    db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,1)').run(req.site.id, null, o.lang || 'uk', author, rating, text, at);
+    db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,0)').run(req.site.id, items[0] ? items[0].article : null, o.lang || 'uk', author, rating, text, at);
+    db.prepare('INSERT INTO reviews(site,sku,lang,author,rating,text,created_at,approved) VALUES (?,?,?,?,?,?,?,0)').run(req.site.id, null, o.lang || 'uk', author, rating, text, at);
     m.reviewed = Date.now();
     db.prepare('UPDATE orders SET mailed=? WHERE site=? AND number=?').run(JSON.stringify(m), req.site.id, o.number);
-    res.json({ ok: true, published: true });
+    res.json({ ok: true, published: false, pending: true });
   });
   app.get('/review/:n/:token/', (req, res, next) => {
     const o = getOrder(req.site, req.params.n, req.params.token);
