@@ -383,6 +383,7 @@ if (fs.existsSync(seed('merchant'))) {
         VALUES(?,?,?,'page',?,?,'','all',?,?,?,?,?,?,'{}',1,1,0,?)`).run(id, p, t.lang, t.title, t.description, abs(p), t.h1, og, JSON.stringify({ uk: abs(base), ru: abs('/ru' + base) }), crumbs, t.body, now);
       db.prepare("INSERT INTO kv(k,v) VALUES(?, '1')").run(key); k++;
     }
+    if (M.cleanup) {
     for (const [src, dst] of Object.entries(M.redirects || {})) for (const pre of ['', '/ru']) {
       db.prepare('UPDATE pages SET published=0, in_sitemap=0 WHERE site=? AND path=?').run(id, pre + src);
       k += db.prepare('INSERT OR IGNORE INTO redirects(site,src,dst,code) VALUES(?,?,?,301)').run(id, pre + src, pre + dst).changes;
@@ -410,6 +411,7 @@ if (fs.existsSync(seed('merchant'))) {
       const a = nm(p.name_uk), b = nm(p.name_ru);
       if (a !== p.name_uk || b !== p.name_ru) { db.prepare('UPDATE products SET name_uk=?, name_ru=?, updated_at=? WHERE site=? AND sku=?').run(a, b, now, id, p.sku); k++; }
     }
+    } // cleanup - лише BK; SK (seed/sk-merchant.json) - тільки сторінка Контакти (Вадим 9.12: ФОП у Контактах і оферті)
   })();
   if (k) console.log('merchant prep', k);
 }
