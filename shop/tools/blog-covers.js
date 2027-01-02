@@ -1,7 +1,9 @@
 // Малює мініатюри статей BK 900x600 (seed/bk-blog-covers.json: шлях, заголовок, іконка, мітка) у /tmp/bk-blog; потім скопіювати в seed/bk-blog/.
 const { chromium } = require('playwright');
 const fs = require('fs');
-const posts = JSON.parse(fs.readFileSync(require('path').join(__dirname, '..', 'seed', 'bk-blog-covers.json'), 'utf8'));
+// node tools/blog-covers.js [list.json [outdir]] - інший список (той самий формат) і папка
+const posts = JSON.parse(fs.readFileSync(process.argv[2] || require('path').join(__dirname, '..', 'seed', 'bk-blog-covers.json'), 'utf8'));
+const OUT = process.argv[3] || '/tmp/bk-blog';
 const O = '#ff6f00';
 const IC = {
  win: `<g fill="${O}"><rect x="0" y="0" width="46" height="46" rx="4"/><rect x="54" y="0" width="46" height="46" rx="4"/><rect x="0" y="54" width="46" height="46" rx="4"/><rect x="54" y="54" width="46" height="46" rx="4"/></g>`,
@@ -28,13 +30,13 @@ h1{position:absolute;left:64px;right:64px;bottom:110px;font-size:50px;line-heigh
 </style></head><body><div class="c1"></div><div class="c2"></div><svg class="ic" viewBox="-5 -5 110 110">${IC[ic]}</svg><span class="tag">${esc(tag)}</span><h1>${esc(t)}</h1><div class="ln"></div><div class="br">buykey.com.ua</div></body></html>`;
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 900, height: 600 } });
-  fs.mkdirSync('/tmp/bk-blog', { recursive: true });
+  fs.mkdirSync(OUT, { recursive: true });
   for (const [path, t, ic, tag] of posts) {
     await p.setContent(html(t, ic, tag));
     // підігнати шрифт, якщо заголовок задовгий
     await p.evaluate(() => { const h = document.querySelector('h1'); let s = 50; while (h.offsetHeight > 240 && s > 34) { s -= 2; h.style.fontSize = s + 'px'; } });
     const name = path.replace(/^\/ru\//, 'ru-').replace(/\//g, '') + '.jpg';
-    await p.screenshot({ path: '/tmp/bk-blog/' + name, type: 'jpeg', quality: 82 });
+    await p.screenshot({ path: OUT + '/' + name, type: 'jpeg', quality: 82 });
   }
   await b.close();
 })();
