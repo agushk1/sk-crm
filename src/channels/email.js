@@ -103,7 +103,7 @@ async function startEmail() {
     const domain = shop === 'BK' ? 'buykey.com.ua' : 'smart-keys.com.ua';
     const addr = (p.from?.value?.[0]?.address || '').toLowerCase();
     const r = await fetch(`https://${domain}/api/review-mail`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({ nonce: require('../nonce').issue(), n, email: addr, rating, text }) });
+      body: JSON.stringify({ nonce: require('../nonce').issue(), n, email: addr, rating, text, author: String(p.from?.value?.[0]?.name || '').trim().split(/\s+/)[0].slice(0, 40) }) });
     const j = await r.json().catch(() => ({}));
     console.log('[star-review]', shop, n, rating, r.status, JSON.stringify(j).slice(0, 120));
     if (rating <= 3) {
